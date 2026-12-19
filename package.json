@@ -1,0 +1,6 @@
+{
+  "name": "relic-run-lan", "version": "0.3.0", "private": true,
+  "description": "A projector and phone game for one room",
+  "engines": {"node": ">=18.16"},
+  "scripts": {"start": "node server.js", "test": "node --test test/*.test.js", "practice": "node practice.js", "live": "node test/live.js", "balance": "node test/balance.js"}
+}

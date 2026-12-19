@@ -1,0 +1,821 @@
+[
+  [
+    "quiz",
+    "Which animal is a mammal?",
+    [
+      "Dolphin",
+      "Shark",
+      "Salmon",
+      "Trout"
+    ],
+    {
+      "prompt": "Melyik állat emlős?",
+      "answer": [
+        "Delfin",
+        "Cápa",
+        "Lazac",
+        "Pisztráng"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which word is a palindrome?",
+    [
+      "Level",
+      "Lever",
+      "Lemon",
+      "Linen"
+    ],
+    {
+      "prompt": "Melyik szó olvasható visszafelé is ugyanúgy?",
+      "answer": [
+        "Görög",
+        "Diófa",
+        "Csiga",
+        "Könyv"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "What is the largest ocean by surface area?",
+    [
+      "Pacific",
+      "Indian",
+      "Atlantic",
+      "Arctic"
+    ],
+    {
+      "prompt": "Melyik a Föld legnagyobb területű óceánja?",
+      "answer": [
+        "Csendes-óceán",
+        "Indiai-óceán",
+        "Atlanti-óceán",
+        "Jeges-tenger"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which instrument has pedals, strings and a keyboard?",
+    [
+      "Piano",
+      "Violin",
+      "Harp",
+      "Trumpet"
+    ],
+    {
+      "prompt": "Melyik hangszernek van pedálja, húrja és billentyűzete is?",
+      "answer": [
+        "Zongora",
+        "Hegedű",
+        "Hárfa",
+        "Trombita"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which of these numbers is a perfect square?",
+    [
+      "81",
+      "91",
+      "51",
+      "71"
+    ],
+    {
+      "prompt": "Melyik szám négyzetszám?"
+    }
+  ],
+  [
+    "quiz",
+    "What does the Roman numeral L stand for?",
+    [
+      "50",
+      "100",
+      "500",
+      "10"
+    ],
+    {
+      "prompt": "Mennyit ér az L római számként?"
+    }
+  ],
+  [
+    "quiz",
+    "Which country uses the forint?",
+    [
+      "Hungary",
+      "Poland",
+      "Romania",
+      "Austria"
+    ],
+    {
+      "prompt": "Melyik ország pénzneme a forint?",
+      "answer": [
+        "Magyarország",
+        "Lengyelország",
+        "Románia",
+        "Ausztria"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which artist painted the Mona Lisa?",
+    [
+      "Leonardo da Vinci",
+      "Vincent van Gogh",
+      "Claude Monet",
+      "Michelangelo"
+    ],
+    {
+      "prompt": "Ki festette a Mona Lisát?"
+    }
+  ],
+  [
+    "quiz",
+    "What is the largest planet in our solar system?",
+    [
+      "Jupiter",
+      "Saturn",
+      "Neptune",
+      "Uranus"
+    ],
+    {
+      "prompt": "Melyik a Naprendszer legnagyobb bolygója?",
+      "answer": [
+        "Jupiter",
+        "Szaturnusz",
+        "Neptunusz",
+        "Uránusz"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "What is the name for a triangle with three equal sides?",
+    [
+      "Equilateral",
+      "Scalene",
+      "Right",
+      "Obtuse"
+    ],
+    {
+      "prompt": "Hogy hívjuk azt a háromszöget, amelynek mindhárom oldala egyenlő hosszú?",
+      "answer": [
+        "Egyenlő oldalú",
+        "Általános",
+        "Derékszögű",
+        "Tompaszögű"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which chess piece can jump over others on a normal move?",
+    [
+      "Knight",
+      "Bishop",
+      "Queen",
+      "Rook"
+    ],
+    {
+      "prompt": "Melyik sakkfigura ugorhat át más bábukat egy szokásos lépéssel?",
+      "answer": [
+        "Huszár",
+        "Futó",
+        "Vezér",
+        "Bástya"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which language uses the words tack and hej?",
+    [
+      "Swedish",
+      "Italian",
+      "French",
+      "Spanish"
+    ],
+    {
+      "prompt": "Melyik nyelvben használják a „tack” és a „hej” szavakat?",
+      "answer": [
+        "Svéd",
+        "Olasz",
+        "Francia",
+        "Spanyol"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which direction is opposite northwest?",
+    [
+      "Southeast",
+      "Southwest",
+      "Northeast",
+      "Northwest"
+    ],
+    {
+      "prompt": "Melyik égtáj van északnyugattal szemben?",
+      "answer": [
+        "Délkelet",
+        "Délnyugat",
+        "Északkelet",
+        "Északnyugat"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which country has a maple leaf on its flag?",
+    [
+      "Canada",
+      "Mexico",
+      "Brazil",
+      "Iceland"
+    ],
+    {
+      "prompt": "Melyik ország zászlaján van juharlevél?",
+      "answer": [
+        "Kanada",
+        "Mexikó",
+        "Brazília",
+        "Izland"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which is the largest of these fractions?",
+    [
+      "5/6",
+      "3/4",
+      "2/3",
+      "4/5"
+    ],
+    {
+      "prompt": "Melyik a legnagyobb tört?"
+    }
+  ],
+  [
+    "quiz",
+    "Which river flows through Paris?",
+    [
+      "Seine",
+      "Rhine",
+      "Loire",
+      "Thames"
+    ],
+    {
+      "prompt": "Melyik folyó szeli át Párizst?",
+      "answer": [
+        "Szajna",
+        "Rajna",
+        "Loire",
+        "Temze"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which metal is liquid at normal room temperature?",
+    [
+      "Mercury",
+      "Copper",
+      "Zinc",
+      "Tin"
+    ],
+    {
+      "prompt": "Melyik fém folyékony szobahőmérsékleten?",
+      "answer": [
+        "Higany",
+        "Réz",
+        "Cink",
+        "Ón"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which of these birds cannot fly?",
+    [
+      "Penguin",
+      "Seagull",
+      "Swallow",
+      "Sparrow"
+    ],
+    {
+      "prompt": "Melyik madár nem tud repülni?",
+      "answer": [
+        "Pingvin",
+        "Sirály",
+        "Fecske",
+        "Veréb"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which of these is a string instrument?",
+    [
+      "Cello",
+      "Oboe",
+      "Flute",
+      "Tuba"
+    ],
+    {
+      "prompt": "Melyik hangszer húros?",
+      "answer": [
+        "Cselló",
+        "Oboa",
+        "Fuvola",
+        "Tuba"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "How many diagonals does a square have?",
+    [
+      "2",
+      "3",
+      "4",
+      "6"
+    ],
+    {
+      "prompt": "Hány átlója van egy négyzetnek?"
+    }
+  ],
+  [
+    "history",
+    "In which year did World War II end?",
+    1945,
+    {
+      "prompt": "Melyik évben ért véget a második világháború?"
+    }
+  ],
+  [
+    "history",
+    "In which year did World War I begin?",
+    1914,
+    {
+      "prompt": "Melyik évben kezdődött az első világháború?"
+    }
+  ],
+  [
+    "history",
+    "In which year did the Hungarian uprising against Soviet rule take place?",
+    1956,
+    {
+      "prompt": "Melyik évben tört ki Magyarországon a szovjet uralom elleni forradalom?"
+    }
+  ],
+  [
+    "history",
+    "In which year were Buda, Pest and Óbuda united as Budapest?",
+    1873,
+    {
+      "prompt": "Melyik évben egyesült Buda, Pest és Óbuda Budapest néven?"
+    }
+  ],
+  [
+    "history",
+    "When did the Battle of Hastings take place?",
+    1066,
+    {
+      "prompt": "Melyik évben volt a hastingsi csata?"
+    }
+  ],
+  [
+    "history",
+    "In what year was the US Declaration of Independence adopted?",
+    1776,
+    {
+      "prompt": "Melyik évben fogadták el az amerikai függetlenségi nyilatkozatot?"
+    }
+  ],
+  [
+    "history",
+    "In what year was the first human spaceflight?",
+    1961,
+    {
+      "prompt": "Melyik évben járt először ember a világűrben?"
+    }
+  ],
+  [
+    "history",
+    "When was the Magna Carta first sealed?",
+    1215,
+    {
+      "prompt": "Melyik évben látták el először pecséttel a Magna Cartát?"
+    }
+  ],
+  [
+    "history",
+    "In which year did the Battle of Waterloo take place?",
+    1815,
+    {
+      "prompt": "Melyik évben volt a waterlooi csata?"
+    }
+  ],
+  [
+    "history",
+    "In what year did the euro enter circulation as notes and coins?",
+    2002,
+    {
+      "prompt": "Melyik évben kerültek forgalomba az euróbankjegyek és -érmék?"
+    }
+  ],
+  [
+    "history",
+    "In which year were the first FIFA World Cup finals held?",
+    1930,
+    {
+      "prompt": "Melyik évben rendezték az első labdarúgó-világbajnokságot?"
+    }
+  ],
+  [
+    "history",
+    "What year did the Chernobyl accident occur?",
+    1986,
+    {
+      "prompt": "Melyik évben történt a csernobili atomerőmű-baleset?"
+    }
+  ],
+  [
+    "estimate",
+    "How many hours are in 14 days?",
+    336,
+    {
+      "prompt": "Hány óra van 14 napban?"
+    }
+  ],
+  [
+    "estimate",
+    "How many dots are on all six faces of a standard die?",
+    21,
+    {
+      "prompt": "Hány pötty van összesen egy hagyományos dobókocka hat lapján?"
+    }
+  ],
+  [
+    "estimate",
+    "How many seconds are in two and a half hours?",
+    9000,
+    {
+      "prompt": "Hány másodperc két és fél óra?"
+    }
+  ],
+  [
+    "estimate",
+    "How many pages are in 12 booklets of 48 pages each?",
+    576,
+    {
+      "prompt": "Összesen hány oldal van 12 darab 48 oldalas füzetben?"
+    }
+  ],
+  [
+    "estimate",
+    "How many edges does a cube have?",
+    12,
+    {
+      "prompt": "Hány éle van egy kockának?"
+    }
+  ],
+  [
+    "estimate",
+    "How many different two-person teams can you make from 10 people?",
+    45,
+    {
+      "prompt": "Hány különböző kétfős csapat alakítható 10 emberből?"
+    }
+  ],
+  [
+    "estimate",
+    "How many full turns does a minute hand make in 72 hours?",
+    72,
+    {
+      "prompt": "Hány teljes kört tesz meg a nagymutató 72 óra alatt?"
+    }
+  ],
+  [
+    "estimate",
+    "How many months are in 25 years?",
+    300,
+    {
+      "prompt": "Hány hónap van 25 évben?"
+    }
+  ],
+  [
+    "estimate",
+    "How many metres are in 13.75 kilometres?",
+    13750,
+    {
+      "prompt": "Hány méter 13,75 kilométer?"
+    }
+  ],
+  [
+    "estimate",
+    "How many degrees do the interior angles of a hexagon add up to?",
+    720,
+    {
+      "prompt": "Hány fok egy hatszög belső szögeinek összege?"
+    }
+  ],
+  [
+    "estimate",
+    "How many squares of all sizes are on an 8 × 8 grid?",
+    204,
+    {
+      "prompt": "Összesen hány négyzet található egy 8 × 8-as rácson, ha minden méretet számítunk?"
+    }
+  ],
+  [
+    "estimate",
+    "How many cards are in seven 52-card decks?",
+    364,
+    {
+      "prompt": "Hány lap van hét darab 52 lapos kártyapakliban?"
+    }
+  ],
+  [
+    "estimate",
+    "How many legs do eight spiders and three ants have in total?",
+    82,
+    {
+      "prompt": "Összesen hány lába van nyolc póknak és három hangyának?"
+    }
+  ],
+  [
+    "text",
+    "What is the largest continent by area? Use its English name.",
+    "Asia",
+    {
+      "prompt": "Melyik a legnagyobb területű kontinens? Írd le magyarul!",
+      "answer": "Ázsia"
+    }
+  ],
+  [
+    "text",
+    "Which city is the capital of Hungary?",
+    "Budapest",
+    {
+      "prompt": "Mi Magyarország fővárosa?"
+    }
+  ],
+  [
+    "text",
+    "Spell the English word for the number after eleven.",
+    "twelve",
+    {
+      "prompt": "Írd le betűkkel magyarul a tizenegy után következő számot!",
+      "answer": "tizenkettő"
+    }
+  ],
+  [
+    "text",
+    "What is the chemical symbol for gold?",
+    "Au",
+    {
+      "prompt": "Mi az arany vegyjele?"
+    }
+  ],
+  [
+    "text",
+    "What is the English name of the planet known as the Red Planet?",
+    "Mars",
+    {
+      "prompt": "Mi a vörös bolygóként ismert égitest neve?"
+    }
+  ],
+  [
+    "physical",
+    "Draw a five-pointed star with your non-writing hand. The host picks the clearest star.",
+    null,
+    {
+      "prompt": "Rajzolj ötágú csillagot azzal a kezeddel, amellyel nem szoktál írni! A játékvezető választja ki a legjobban felismerhető csillagot."
+    }
+  ],
+  [
+    "physical",
+    "Fold a sheet of paper into equal quarters. The host picks the neatest folds.",
+    null,
+    {
+      "prompt": "Hajts egy papírlapot négy egyenlő részre! A játékvezető választja ki a legpontosabb hajtogatást."
+    }
+  ],
+  [
+    "physical",
+    "Make a paper ball and roll it nearest a target on the table.",
+    null,
+    {
+      "prompt": "Gyúrj papírgolyót, és gurítsd az asztalon kijelölt célhoz! Az nyer, aki közelebb jut."
+    }
+  ],
+  [
+    "physical",
+    "Copy a short clapping pattern demonstrated by the host. Closest rhythm wins.",
+    null,
+    {
+      "prompt": "Tapsold vissza a játékvezető rövid ritmusát! A pontosabb ritmus nyer."
+    }
+  ],
+  [
+    "quiz",
+    "Which of these is a prime number?",
+    [
+      "37",
+      "33",
+      "39",
+      "35"
+    ],
+    {
+      "prompt": "Melyik szám prímszám?"
+    }
+  ],
+  [
+    "quiz",
+    "Which city sits on the Danube?",
+    [
+      "Vienna",
+      "Prague",
+      "Paris",
+      "Rome"
+    ],
+    {
+      "prompt": "Melyik város fekszik a Duna partján?",
+      "answer": [
+        "Bécs",
+        "Prága",
+        "Párizs",
+        "Róma"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which planet is closest to the Sun?",
+    [
+      "Mercury",
+      "Venus",
+      "Mars",
+      "Earth"
+    ],
+    {
+      "prompt": "Melyik bolygó van legközelebb a Naphoz?",
+      "answer": [
+        "Merkúr",
+        "Vénusz",
+        "Mars",
+        "Föld"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "What is the chemical symbol for silver?",
+    [
+      "Ag",
+      "Si",
+      "Au",
+      "Al"
+    ],
+    {
+      "prompt": "Mi az ezüst vegyjele?"
+    }
+  ],
+  [
+    "quiz",
+    "What is the capital of Portugal?",
+    [
+      "Lisbon",
+      "Porto",
+      "Madrid",
+      "Faro"
+    ],
+    {
+      "prompt": "Mi Portugália fővárosa?",
+      "answer": [
+        "Lisszabon",
+        "Porto",
+        "Madrid",
+        "Faro"
+      ]
+    }
+  ],
+  [
+    "history",
+    "In which year did the Berlin Wall fall?",
+    1989,
+    {
+      "prompt": "Melyik évben omlott le a berlini fal?"
+    }
+  ],
+  [
+    "history",
+    "When did Apollo 11 first land on the Moon?",
+    1969,
+    {
+      "prompt": "Melyik évben szállt le az Apollo–11 a Holdra?"
+    }
+  ],
+  [
+    "history",
+    "In what year did the Titanic sink?",
+    1912,
+    {
+      "prompt": "Melyik évben süllyedt el a Titanic?"
+    }
+  ],
+  [
+    "history",
+    "When did the first modern Olympic Games take place in Athens?",
+    1896,
+    {
+      "prompt": "Melyik évben rendezték az első újkori olimpiát Athénban?"
+    }
+  ],
+  [
+    "history",
+    "What year did the French Revolution begin?",
+    1789,
+    {
+      "prompt": "Melyik évben kezdődött a francia forradalom?"
+    }
+  ],
+  [
+    "history",
+    "When did Hungary join the European Union?",
+    2004,
+    {
+      "prompt": "Melyik évben csatlakozott Magyarország az Európai Unióhoz?"
+    }
+  ],
+  [
+    "estimate",
+    "How many keys does a standard full-size piano have?",
+    88,
+    {
+      "prompt": "Hány billentyűje van egy szokásos, teljes méretű zongorának?"
+    }
+  ],
+  [
+    "estimate",
+    "How many minutes are in a week?",
+    10080,
+    {
+      "prompt": "Hány perc van egy hétben?"
+    }
+  ],
+  [
+    "estimate",
+    "How many squares are on a standard chessboard, counting only 1×1 squares?",
+    64,
+    {
+      "prompt": "Hány mező van egy hagyományos sakktáblán, ha csak az 1 × 1-es négyzeteket számoljuk?"
+    }
+  ],
+  [
+    "estimate",
+    "How many bones are in a typical adult human skeleton?",
+    206,
+    {
+      "prompt": "Hány csontból áll általában egy felnőtt ember csontváza?"
+    }
+  ],
+  [
+    "estimate",
+    "How many metres are in a marathon?",
+    42195,
+    {
+      "prompt": "Hány méter egy maraton?"
+    }
+  ],
+  [
+    "estimate",
+    "How many sides do 17 hexagons have in total?",
+    102,
+    {
+      "prompt": "Összesen hány oldala van 17 különálló hatszögnek?"
+    }
+  ],
+  [
+    "physical",
+    "Who can balance a paper cup on one palm the longest? Stay seated.",
+    null,
+    {
+      "prompt": "Ki tud tovább egyensúlyozni egy papírpoharat a tenyerén? Maradjatok ülve!"
+    }
+  ],
+  [
+    "physical",
+    "Who can stack five paper cups into one pile first, using only one hand?",
+    null,
+    {
+      "prompt": "Ki tud gyorsabban egymásba rakni öt papírpoharat egy kézzel?"
+    }
+  ]
+]

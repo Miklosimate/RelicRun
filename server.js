@@ -1,0 +1,129 @@
+'use strict'
+const http=require('node:http')
+const fs=require('node:fs')
+const os=require('node:os')
+const path=require('node:path')
+const {randomBytes}=require('node:crypto')
+const Game=require('./game')
+const QR=require('./vendor/QRCode')
+const token=()=>randomBytes(24).toString('hex')
+const ipv4=()=>Object.entries(os.networkInterfaces()).flatMap(([name,entries])=>
+  entries.filter(x=>x.family==='IPv4'&&!x.internal&&!x.address.startsWith('169.254.'))
+    .map(x=>({name,ip:x.address}))).sort((a,b)=>Number(b.name==='en0')-Number(a.name==='en0')).map(x=>x.ip)
+function qrSVG(text){
+  const q=new QR(-1,0);q.addData(text);q.make()
+  const n=q.getModuleCount()
+  let d=''
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+='M'+c+' '+r+'h1v1h-1z'
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><path fill="white" d="M-4 -4H'+(n+4)+'V'+(n+4)+'H-4Z"/><path fill="#071829" d="'+d+'"/></svg>'
+}
+const staticFiles=new Map(['index.html','app.js','hex.js','art.js','csv.js','locale.js','style.css'].map(f=>['/'+f,()=>fs.readFileSync(path.join(__dirname,'public',f))]))
+function service(port=4173,ips=ipv4()){
+  const game=new Game(), hostKey=token(), sessions=new Map(), listeners=new Set()
+  const sessionId=token().slice(0,12)
+  let rev=0
+  const urls=ips.map(ip=>'http://'+ip+':'+port+'/')
+  const hostNames=['127.0.0.1:'+port,'localhost:'+port]
+  const validHosts=new Set([...hostNames,...urls.map(url=>new URL(url).host)])
+  function emit(){
+    rev++
+    const online=new Set([...listeners].map(x=>x.id))
+    for(const c of listeners){
+      if(c.id&&!game.who(c.id)){c.res.end('event: removed\ndata: {}\n\n');listeners.delete(c);continue}
+      const packet=game.view(c.id,c.host,online)
+      // Send the latest portrait on connection or whenever its owner changes it.
+      for(const player of packet.p)if(player.photo){
+        if(c.photos.get(player.id)===player.photoRev)player.photo=true
+        else c.photos.set(player.id,player.photoRev)
+      }
+      packet.urls=urls;packet.rev=rev;packet.session=sessionId
+      c.res.write('data: '+JSON.stringify(packet)+'\n\n')
+    }
+  }
+  async function handle(req,res){
+    const respond=(status,obj,type='application/json')=>{
+      res.writeHead(status,{'Content-Type':type+'; charset=utf-8'})
+      res.end(type==='application/json'?JSON.stringify(obj):obj)
+    }
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Referrer-Policy','no-referrer')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+    const h=req.headers.host
+    if(!validHosts.has(h)||(req.headers.origin&&req.headers.origin!=='http://'+h))return respond(403,{error:'Use the address shown on the Mac.'})
+    const local=hostNames.includes(h)&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+    try{
+      const url=new URL(req.url,'http://'+h)
+      const route=url.pathname, q=url.searchParams
+      if(req.method==='GET'){
+        if(route==='/host-key')return local?respond(200,{key:hostKey}):respond(403,{error:'Host controls are only on the laptop.'})
+        if(route==='/qr.svg'){
+          const u=urls[Number(q.get('i')||0)]
+          if(typeof u==='string')return respond(200,qrSVG(u),'image/svg+xml')
+          return respond(404,{error:'No LAN address available.'})
+        }
+        if(route==='/events'){
+          const key=q.get('t'), host=local&&key===hostKey,id=sessions.get(key)
+          if(key&&!host&&!game.who(id)){
+            res.writeHead(200,{'Content-Type':'text/event-stream'})
+            res.end('event: removed\ndata: {}\n\n');return
+          }
+          res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive'})
+          const c={host,id,res,photos:new Map()}
+          res.on('close',()=>{listeners.delete(c);emit()})
+          listeners.add(c);emit();return
+        }
+        const file=['/','/host','/board'].includes(route)?'/index.html':route
+        if(staticFiles.has(file))return respond(200,staticFiles.get(file)(),file.endsWith('html')?'text/html':file.endsWith('css')?'text/css':'text/javascript')
+      }
+      if(req.method!=='POST'||route!=='/api')return respond(404,{error:'Unknown route.'})
+      if(!/^application\/json\b/i.test(req.headers['content-type']||''))return respond(415,{error:'JSON required.'})
+      const chunks=[];let bytes=0
+      for await(const buf of req){bytes+=buf.length;if(bytes>524288)return respond(413,{error:'Request too large.'});chunks.push(buf)}
+      const {key,m}=JSON.parse(Buffer.concat(chunks).toString())
+      if(!m||typeof m.op!=='string')throw Error('Missing action.')
+      const id=sessions.get(key)
+      let reply={ok:true}
+      if(game.tick())emit()
+      if(m.op==='join'){
+        if(id&&game.who(id))throw Error('Already joined.')
+        const pid=game.add(m.name,m.avatar,'phone',m.team,m.photo)
+        const session=token();sessions.set(session,pid);reply={key:session,id:pid}
+      }else if(local&&key===hostKey){
+        if(m.as!==undefined){
+          if(game.who(m.as)?.kind!=='local')throw Error('Pick a local seat.')
+          game.act(m.as,m)
+        }else game.admin(m)
+      }else if(id&&game.who(id))game.act(id,m)
+      else return respond(403,{error:'Join from the lobby first.'})
+      for(const [k,v] of sessions)if(!game.who(v))sessions.delete(k)
+      if(local&&key===hostKey&&['config','add','team','remove','takeover','balance','bank'].includes(m.op)){
+        reply.snapshot={...game.view(null,true,new Set([...listeners].map(c=>c.id))),urls,rev:rev+1,session:sessionId}
+      }
+      emit();respond(200,reply)
+    }catch(e){respond(400,{error:e.message||'Invalid action.'})}
+  }
+  function timer(){if(game.tick())emit()}
+  function heartbeat(){for(const c of listeners)c.res.write(': keep-alive\n\n')}
+  return {handle,timer,heartbeat,urls,game}
+}
+function start(port=4173,host='0.0.0.0',open=false){
+  let room
+  const server=http.createServer((req,res)=>room.handle(req,res))
+  server.on('error',e=>{
+    console.error(e.code==='EADDRINUSE'?'Port in use. Try PORT=4174 node server.js':e.message)
+    process.exitCode=1
+  })
+  server.listen(port,host,()=>{
+    const p=server.address().port
+    room=service(p,host==='127.0.0.1'?['127.0.0.1']:ipv4())
+    const admin='http://127.0.0.1:'+p+'/host'
+    console.log('\nRELIC RUN   •   Keep this window open. Ctrl+C stops the game.\nHost       '+admin+'\nProjector  http://127.0.0.1:'+p+'/board\nPhones     '+(room.urls.join('  ')||'Connect to Wi-Fi and restart.')+'\n')
+    const clock=setInterval(room.timer,180), beat=setInterval(room.heartbeat,12000)
+    server.on('close',()=>{clearInterval(clock);clearInterval(beat)})
+    if(open&&process.platform==='darwin')require('node:child_process').execFile('open',[admin])
+  })
+  return server
+}
+module.exports={service,start,qrSVG}
+if(require.main===module)start(Number(process.env.PORT||4173),'0.0.0.0',process.argv.includes('--open'))

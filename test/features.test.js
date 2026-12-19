@@ -1,0 +1,310 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const Game=require('../game'),H=require('../public/hex'),M=require('../map')
+const Art=require('../public/art'),CSV=require('../public/csv')
+function two(extra={}){
+  const g=new Game()
+  g.admin({op:'config',cfg:{teams:2,radius:4,open:true,bows:false,boosts:false,...extra}})
+  g.add('West',0);g.add('East',1)
+  g.start();g.order=[0,1];g.begin(0)
+  return g
+}
+function collide(g){
+  const [a,b]=g.p
+  a.at='0,0';b.at='0,1'
+  const move={...g.actions(a).find(m=>m.target===b.id),turn:g.turn}
+  assert.throws(()=>g.act(a.id,{...move,type:'math'}),/defender/)
+  g.act(a.id,move)
+  assert.equal(g.duel.type,'choose')
+  return g.duel.id
+}
+test('only defender chooses, private text answers compare after normalization',()=>{
+  const g=two()
+  g.bank=[['text','Name it','Árvíz Tükör']]
+  const id=collide(g)
+  const choice={op:'choose',duel:id,type:'text'}
+  assert(!g.view(1).duel.categories);assert(!g.view().duel.categories)
+  assert(g.view(2).duel.categories.includes('text'))
+  assert.throws(()=>g.act(1,choice),/defender/)
+  assert.throws(()=>g.act(2,{duel:id,op:'answer',value:1}),/defender/)
+  g.act(2,choice)
+  assert.throws(()=>g.act(2,choice))
+  const duel=g.duel.id
+  g.act(1,{op:'answer',value:'  ÁRVÍZ    tükör ',duel})
+  for(const s of [g.view(2),g.view(1),g.view(),g.view(null,true)]){
+    assert(!JSON.stringify(s).toLowerCase().includes('árvíz'))
+    assert.deepEqual(s.duel.locked,[1])
+  }
+  g.act(2,{op:'answer',value:'Other',duel})
+  assert.equal(g.p[1].at,g.map.bases[1]);assert.equal(g.p[0].at,'0,1')
+})
+test('choice clock falls back to RPS and invalidates the previous duel ID',()=>{
+  const g=two({seconds:0}),id=collide(g)
+  assert(g.deadline-Date.now()>14000)
+  g.tick(g.deadline)
+  assert.equal(g.duel.type,'rps')
+  assert.throws(()=>g.act(2,{op:'choose',duel:id,type:'math'}))
+})
+test('challenge deck draws every prompt once per category before refilling',()=>{
+  const g=two()
+  assert.equal(g.bank.length,73)
+  for(const category of ['text','quiz','estimate','history']){
+    const count=g.bank.filter(q=>q[0]===category).length,seen=new Set()
+    for(let i=0;i<count;i++){g.challenge(...g.p,category);seen.add(g.duel.prompt)}
+    assert.equal(seen.size,count)
+    g.challenge(...g.p,category);assert(seen.has(g.duel.prompt))
+  }
+})
+test('open board works for both objectives, allows a saved drawing and restores a maze',()=>{
+  const g=new Game(),config=(cfg,walls)=>g.admin({op:'config',cfg,walls})
+  for(const goal of ['hunt','vault']){
+    config({open:true,goal});assert.equal(g.map.walls.length,0)
+    config({open:false});assert(g.map.walls.length>0)
+    config({},['0,0|1,0']);config({open:true});assert.deepEqual(g.map.walls,[])
+    config({open:false});assert.deepEqual(g.map.walls,['0,0|1,0'])
+    config({},[]);assert(g.cfg.open)
+    config({open:false});assert(g.map.walls.length>0)
+  }
+  for(const portals of [-1,7,2.1])assert.throws(()=>config({portals}))
+})
+test('portal endpoints are distinct and never cover items, bases, vault or gems',()=>{
+  const cfg={radius:4,count:6,bows:true,boosts:true}
+  for(const goal of ['hunt','vault'])for(let portals=0;portals<=6;portals++){
+    const m=M.build({...cfg,goal,portals,seed:30+portals},Array(15).fill(1))
+    const ends=m.portals.flat()
+    assert.equal(new Set(ends).size,2*portals)
+    assert.equal(m.sites.length,goal==='hunt'?6:0)
+    for(const t of [m.vault,...m.sites,...m.bases,...Object.keys(m.items)])assert(!ends.includes(t))
+  }
+})
+function jump(g,p,to){
+  const step=g.actions(p).find(m=>m.op==='move'&&m.to===to)
+  assert(step)
+  g.act(p.id,{...step,turn:g.turn})
+}
+function winDuel(g){
+  const {id,a,b}=g.duel
+  g.act(b,{op:'choose',type:'rps',duel:id})
+  g.act(a,{op:'answer',value:0,duel:g.duel.id})
+  g.act(b,{op:'answer',value:2,duel:g.duel.id})
+}
+test('landing in either direction warps once, using only the move, and walking away is ordinary',()=>{
+  const g=two({portals:1}),[a,b]=g.p,[[x,y]]=g.map.portals
+  const side=t=>g.graph.adj.get(t).find(v=>!g.map.bases.includes(v))
+  a.at=side(x);a.boost='x2'
+  assert.equal(g.graph.bfs(a.at)[y],1)
+  assert.equal(g.graph.toGoal(y)[a.at],1)
+  assert(!g.actions(a).some(m=>m.op==='portal'))
+  assert.throws(()=>g.act(a.id,{op:'portal',to:y,turn:g.turn}))
+  jump(g,a,x);assert.equal(a.at,y);assert.equal(a.boost,'');assert.equal(g.active,b.team)
+  assert.deepEqual(a.warp,{entry:x,exit:y,from:side(x)})
+  assert.match(Art.board(g.view(),{previous:{[a.id]:side(x)}}),/attributeName="opacity"/)
+  g.act(b.id,{op:'pass',turn:g.turn})
+  jump(g,a,side(y));assert.equal(a.at,side(y));assert.equal(a.warp,null)
+  g.act(b.id,{op:'pass',turn:g.turn});jump(g,a,y);assert.equal(a.at,x)
+})
+test('entrance and exit guards can defend, and victory brings the attacker through exactly once',()=>{
+  for(const end of [0,1]){
+    const g=two({portals:1,goal:'vault'}),[a,b]=g.p,[[x,y]]=g.map.portals
+    a.at=g.graph.adj.get(x)[0];b.at=[x,y][end];b.bow=true;g.chest=null;g.carrier=b.id
+    const action=g.actions(a).find(m=>m.to===x)
+    assert.equal(action.target,b.id)
+    assert(Art.exits(g.view(),a.id).some(m=>m.to===x&&m.kind==='duel'))
+    assert.throws(()=>g.act(a.id,{op:'move',to:x,turn:g.turn}))
+    jump(g,a,x)
+    assert.equal(g.duel.b,b.id);assert.equal(g.duel.type,'choose')
+    winDuel(g)
+    assert.equal(a.at,y);assert.equal(b.at,g.map.bases[1])
+    assert.equal(a.bow,true);assert.equal(g.carrier,a.id)
+  }
+})
+test('a rival on each gate gets a defense, while the entire trip uses one turn',()=>{
+  const g=two({portals:1})
+  g.lobby();g.add('South',3,'phone',1);g.start();g.order=[0,1];g.begin(0)
+  const [a,b,c]=g.p,[[x,y]]=g.map.portals
+  a.at=g.graph.adj.get(x)[0];b.at=x;c.at=y
+  const turn=g.turn
+  jump(g,a,x);assert.equal(g.duel.b,b.id)
+  g.act(b.id,{op:'choose',type:'math',duel:g.duel.id})
+  const {id,answer}=g.duel
+  g.act(a.id,{op:'answer',duel:id,value:answer})
+  g.act(b.id,{op:'answer',duel:id,value:answer+1})
+  assert.equal(g.view(a.id).result.correct,answer)
+  assert.equal(g.view(b.id).result.own.error,1)
+  assert.equal(g.duel.b,c.id);assert.equal(g.turn,turn)
+  winDuel(g);assert.equal(a.at,y);assert.equal(g.active,1)
+})
+test('only the final boost tile fires a gate and an arrow never follows it',()=>{
+  const g=two(),[a,b]=g.p
+  a.at='0,0';b.at='-2,1';a.bow=true;a.boost='x3'
+  g.map.portals=[['1,0',b.at]]
+  g.graph=M.graph(4,[],g.map.portals)
+  assert(!g.actions(a).some(x=>x.op==='shoot'&&x.target===b.id))
+  assert(g.actions(a).some(x=>x.to==='1,0'&&x.target===b.id))
+  jump(g,a,'2,0')
+  assert.equal(a.at,'2,0');assert.equal(g.duel,null)
+})
+test('walls block the entrance for walkers and archers even if a portal has a clear exit',()=>{
+  const g=two(),[a,b]=g.p
+  a.at='0,0';b.at='1,0';a.bow=true
+  g.map.portals=[['-2,1',b.at]]
+  g.graph=M.graph(4,[H.edge(a.at,b.at)],g.map.portals)
+  assert(!g.actions(a).some(x=>x.target))
+})
+test('all portal pairs are traversable and visibly distinct without numeric labels',()=>{
+  const m=M.build({radius:4,goal:'hunt',seed:42,portals:6,count:4},[5,5,5])
+  const routes=M.graph(4,m.walls,m.portals)
+  assert(routes.connected())
+  for(const tile of routes.all)assert.equal(Object.keys(routes.bfs(tile)).length,routes.all.length)
+  const icons=m.portals.map((_,i)=>Art.portal(i+1))
+  assert.equal(new Set(icons.map(svg=>svg.match(/<circle r="20" stroke="(.*?)"/)[1])).size,6)
+  assert(icons.every((icon,i)=>icon.includes(H.gates[i])&&!icon.includes('<text')))
+})
+test('profile changes preserve the current move and gear, allow a hen and reject duplicate animals',()=>{
+  const g=two(),[a,b]=g.p
+  a.bow=true;a.boost='x2'
+  const turn=g.turn,at=a.at,deadline=g.deadline
+  const hen=Art.species.indexOf('Hen')
+  assert(hen>=0);assert.match(Art.face(hen),/data-animal="hen"/)
+  assert.throws(()=>g.act(a.id,{op:'profile',avatar:b.avatar}))
+  assert.throws(()=>g.act(a.id,{op:'profile',avatar:hen,as:b.id}))
+  g.act(a.id,{op:'profile',avatar:hen,team:1})
+  assert.equal(a.avatar,hen);assert.equal(a.team,0)
+  assert.equal(a.at,at);assert.equal(g.turn,turn);assert.equal(g.deadline,deadline)
+  assert(a.bow);assert.equal(a.boost,'x2')
+  assert.equal(g.actions(a).length>0,true)
+})
+test('unequal vault routes use actual portal distances and prioritize smaller rosters',()=>{
+  for(const sizes of [[2,3],[3,2,2],[4,5,6],[1,1,1],[6,1,2,3,1,2]]){
+    for(const open of [false,true])for(const portals of [0,2,6]){
+      const cfg={seed:95+portals,goal:'vault',radius:5,portals,open,assist:true}
+      const m=M.build(cfg,sizes)
+      const d=M.graph(cfg.radius,m.walls,m.portals).bfs(m.vault)
+      assert.deepEqual(m.costs,m.bases.map(b=>d[b]*2))
+      for(let i=0;i<sizes.length;i++)for(let j=0;j<sizes.length;j++)if(sizes[i]<sizes[j])assert(m.costs[i]<=m.costs[j])
+      if(sizes.length===2)assert(m.costs[0]<m.costs[1])
+      if(!m.assisted)assert.equal(m.vault,'0,0')
+      assert.equal(M.build({...cfg,assist:false},sizes).vault,'0,0')
+    }
+  }
+})
+test('projector exits agree with legal steps, including wall overlays, focused stacks and different gems',()=>{
+  const g=new Game()
+  g.admin({op:'config',cfg:{count:6,portals:2,teams:2}})
+  for(let i=0;i<5;i++)g.add('Seat'+i,i)
+  g.start();g.order=[0,1];g.begin(0)
+  const svg=Art.board(g.view())
+  for(const name of Art.names)assert(svg.includes('data-shape="'+name+'"'))
+  assert(svg.includes('A·3'));assert(svg.includes('B·2'))
+  assert(svg.indexOf('data-barrier')>svg.lastIndexOf('data-party'))
+  assert.equal(svg.match(/data-barrier/g).length,g.map.walls.length)
+  assert.equal(svg.match(/data-gate/g).length,4)
+  for(const tile of g.graph.all){
+    const p=g.p[0];p.at=tile
+    const legal=g.actions(p).filter(a=>a.op==='move').map(a=>a.to)
+    assert.deepEqual(Art.exits(g.view(),p.id).map(a=>a.to),legal)
+  }
+})
+const sample=name=>fs.readFileSync(__dirname+'/../examples/'+name+'.csv','utf8')
+test('CSV template, quoted fields, decimal commas, clear errors and localized headers',()=>{
+  assert.equal(CSV.template,sample('quiz-template'))
+  const {bank}=CSV.parse(CSV.template)
+  assert.equal(bank[0][2][0],'Budapest')
+  assert.equal(bank[1][2][0],'Six || Hat')
+  assert.deepEqual(bank.map(q=>q[0]),['quiz','quiz','text','history','estimate','physical'])
+  const g=new Game()
+  g.admin({op:'bank',bank})
+  assert(g.bank.every(q=>q[3]?.prompt))
+  assert.equal(g.bank[1][3].answer[0],'Hat')
+  assert.equal(g.bank[2][3].answer,'Lisszabon')
+  const table=CSV.parse('\uFEFFKérdés;Helyes válasz\r\n"Which ""word""; here?";Szeged\nValue;2,5')
+  assert.deepEqual(table.bank,[['text','Which "word"; here?','Szeged'],['estimate','Value',2.5]])
+  assert.throws(()=>CSV.parse('Question,Correct answer\nUnknown,'),/Missing answer/)
+  assert.throws(()=>CSV.parse('Question,Correct answer,A,B,C,D\nPick,Q,W,X,Y,Z'),/Key/)
+})
+test('Forms files require a key row and chosen question columns, skipping respondent fields',()=>{
+  const f=CSV.parse(sample('forms-responses'))
+  assert.equal(f.count,2);assert.deepEqual(f.columns.map(c=>c.i),[2,3])
+  assert.throws(()=>f.read(-1,[2]))
+  assert.deepEqual(f.read(1,[0,1,2,3]),[['text','What is the capital of Portugal?','Lisbon'],['estimate','How many sides does a hexagon have?',6]])
+  const local=CSV.parse('Időbélyeg\tE-mail-cím\tNév\tVáros?\tSzám?\nnow\tuser\tguest\tPécs\t')
+  assert.deepEqual(local.read(0,[0,1,2,3]),[['text','Város?','Pécs']])
+  assert.throws(()=>local.read(0,[4]),/missing/)
+})
+test('all built-in questions are translated, with complete paired quiz and short answers',()=>{
+  const g=new Game()
+  assert.equal(g.bank.length,73)
+  for(const [type,prompt,value,hu] of g.bank){
+    assert(hu?.prompt&&hu.prompt!==prompt,prompt)
+    if(type==='quiz')assert.equal(hu.answer.length,value.length)
+    if(type==='text')assert(hu.answer)
+  }
+})
+test('CSV options stay paired after shuffling and solutions are withheld until both lock',()=>{
+  const g=two()
+  g.lobby()
+  const bank=CSV.parse('Question,Correct answer,Option A,Option B,Option C,Option D\nColor? || Szín?,B,Blue || Kék,Red || Piros,Green || Zöld,Yellow || Sárga').bank
+  g.admin({op:'bank',bank});g.start();g.order=[0,1];g.begin(0)
+  g.act(2,{op:'choose',duel:collide(g),type:'quiz'})
+  const {options,optionsHU,id}=g.view(2).duel
+  assert.deepEqual(optionsHU,options.map(v=>({Red:'Piros',Blue:'Kék',Green:'Zöld',Yellow:'Sárga'})[v]))
+  assert.equal(g.view(1).duel.promptHU,'Szín?')
+  g.act(1,{op:'answer',duel:id,value:options.indexOf('Blue')})
+  for(const s of [g.view(1),g.view(2),g.view(),g.view(null,true)]){
+    assert.equal(s.result,null)
+    assert(!s.bank)
+    assert.doesNotMatch(JSON.stringify(s.duel),/answer|correct|votes/i)
+  }
+  g.act(2,{op:'answer',duel:id,value:optionsHU.indexOf('Piros')})
+  assert.equal(g.view(1).result.correctHU,'Piros')
+  assert.equal(g.view(1).result.own.givenHU,'Kék')
+  assert.equal(g.view(1).result.own.right,false)
+  assert.equal(g.view(2).result.own.right,true)
+  assert.equal(g.view().result.correct,'Red')
+  assert(!g.view().result.own)
+  assert.deepEqual(g.view(null,true).result.local,[])
+  assert.equal(g.p[0].at,g.map.bases[0])
+  g.lobby();assert.equal(g.view(1).result,null)
+})
+test('a bilingual text key accepts either language and never echoes private guesses to another client',()=>{
+  for(const guess of ['  áZSIA ','ASIA']){
+    const g=two()
+    g.lobby()
+    g.admin({op:'bank',bank:[['text','Continent? || Földrész?','Asia || Ázsia']]})
+    g.admin({op:'bank',bank:JSON.parse(JSON.stringify(g.bank))})
+    g.start();g.order=[0,1];g.begin(0)
+    g.act(2,{op:'choose',duel:collide(g),type:'text'})
+    const duel=g.duel.id
+    g.act(1,{op:'answer',duel,value:'private guess'})
+    assert.doesNotMatch(JSON.stringify(g.view(2)),/private guess|Asia|Ázsia/)
+    g.act(2,{op:'answer',duel,value:guess})
+    for(const s of [g.view(),g.view(2),g.view(null,true)])assert.doesNotMatch(JSON.stringify(s),/private guess/)
+    assert.equal(g.view(2).result.own.right,true)
+    assert.equal(g.view(1).result.correctHU,'Ázsia')
+    assert.equal(g.view(1).result.own.given,'private guess')
+  }
+})
+test('zero, absolute error, tiebreak and timeout reviews respect the answer deadline',()=>{
+  const g=two()
+  g.bank=[['estimate','Freezing point?',0]]
+  g.act(2,{op:'choose',duel:collide(g),type:'estimate'})
+  const duel=g.duel.id
+  g.act(1,{op:'answer',duel,value:4})
+  g.act(2,{op:'answer',duel,value:-4})
+  assert.equal(g.duel.type,'rps')
+  assert.equal(g.view(1).result.correct,0)
+  assert.equal(g.view(1).result.own.error,4)
+  assert.equal(g.view(1).result.winner,null)
+  g.tick(g.deadline)
+  assert.equal(g.view(1).result.id,duel)
+  g.challenge(...g.p,'estimate')
+  assert.equal(g.view(1).result,null)
+  g.act(1,{op:'answer',duel:g.duel.id,value:0})
+  g.tick(g.deadline)
+  assert.equal(g.view(1).result.own.right,true)
+  assert.equal(g.view(2).result.own.given,undefined)
+  assert.equal(g.view(2).result.expired,true)
+  assert.equal(g.view(2).result.winner,1)
+  assert.equal(g.view().result.correct,0)
+})

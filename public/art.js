@@ -1,0 +1,269 @@
+// Vector art stays sharp at controller size and on a large projector.
+const Art=(H=>{
+  const colors=['#ff7654','#39edff','#cb98ff','#ffdb37','#75a5ff','#83ee6f','#b9e76b','#ffaeb1','#87edff','#babbff','#b1ffbb','#f9b578','#e997ef','#52e2ff','#ff7e79']
+  const species=H.species
+  const gems=['#ff5b83','#43e8ff','#b889ff','#84f782','#ffac49','#ff7ee7']
+  const names=['Diamond','Star','Heart','Triangle','Moon','Cross']
+  const inks=['#ff8639','#82c554','#a486ee','#c78b51','#fbefe1','#ffc34b','#f2f4ff','#96b5ce','#273a56','#9889cb','#a1b5b7','#fc963b','#ecaab5','#b16c44','#eaba87']
+  const iconPath={
+    home:'M3 11 12 3l9 8v9h-6v-6H9v6H3Z',maze:'M3 21V3h18v18H8V8h8v8h-3v-4M3 13h5M21 7h-5',
+    swords:'M4 3l4 1 11 12-3 3L4 7zM14 19l5-5m-2 3 4 4M20 3l-4 1-3 4m7-5-1 4-4 4M5 14l5 5m-3-2-4 4m3-6 3-3',
+    tv:'M2 4h20v13H2zM12 17v4m-5 0h10',sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+    mute:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',play:'M6 4v16l14-8Z',pause:'M8 5v14m8-14v14',
+    gear:'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M13 4h4v4h-4zM7 10h4v4H7zM13 16h4v4h-4z',
+    plus:'M4 12h16M12 4v16',close:'M5 5l14 14m0-14L5 19',back:'M20 12H4m7-7-7 7 7 7',arrow:'M3 12h17m-7-7 7 7-7 7',
+    undo:'M3 10h11a6 6 0 010 12H9M9 4l-6 6 6 6',refresh:'M20 9a9 9 0 10.1 6M20 4v5h-5',dice:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M8 8h.1M12 12h.1M16 16h.1M16 8h.1M8 16h.1',
+    users:'M14 21v-2a6 5 0 00-12 0v2M12 7a4 4 0 11-8 0 4 4 0 118 0m4-4a4 4 0 010 8m1 3q5 1 5 7',
+    bot:'M5 7h14q2 0 2 3v7q0 3-3 3H6q-3 0-3-3v-7q0-3 2-3M12 7V3m-2 0h4m-6 9v2m8-2v2M1 12v3m22-3v3',
+    help:'M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 016 0c0 3-3 2-3 5m0 3h.1',
+    expand:'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6',tick:'M4 12l5 5L20 6',
+    edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',clock:'M21 12a9 9 0 11-18 0 9 9 0 1118 0M12 7v5l4 2',
+    copy:'M8 8h13v13H8zM3 16V3h13',link:'M9 15l6-6m-2-3 2-2a4 4 0 016 6l-3 3m-7 5-2 2a4 4 0 01-6-6l3-3',
+    flag:'M5 21V3q4-3 8 0t8 0v10q-4 3-8 0t-8 0',skip:'M4 5v14l11-7zM19 5v14',
+    save:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',wifi:'M2 8q10-9 20 0M5 12q7-6 14 0m-11 4q4-4 8 0m-4 4h.1'
+  }
+  const icon=(name,size=19)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(name==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPath[name]+'"/></svg>'
+  const frame=(body,s=36)=>'<svg aria-hidden="true" width="'+s+'" height="'+s+'" viewBox="-32 -32 64 64" overflow="visible">'+body+'</svg>'
+  // A cream-feathered hen with a three-lobed comb, a tilted beak and freckles.
+  const hen='<g data-animal="hen" stroke="#1b2038" stroke-linejoin="round" stroke-width="2.4">'+
+    '<path d="M-19-3Q-24 6-24 11L-18 10Q-16 20-6 21L0 25L6 21Q18 20 19 10L24 11Q23 3 19-4Q16-18 0-19Q-16-18-19-3" fill="#fff7d9"/>'+
+    '<path d="M-10-14C-22-21-9-31-5-21C-5-35 9-33 6-21C16-29 21-16 9-13Q0-17-10-14Z" fill="#ff4658"/>'+
+    '<path d="M-1 7C-14 17 2 24 2 14C11 21 12 9 2 7Z" fill="#f3414e" stroke-width="1.7"/>'+
+    '<path d="M-8 6Q-1-2 2 1L10 6 1 12Z" fill="#ffa52a" stroke-width="2"/>'+
+    '<path d="M-6 6H8" stroke="#a95725" stroke-width="1.4"/>'+
+    '<g stroke="none"><ellipse cx="-10" cy="-1" rx="3.3" ry="4.8" fill="#202539"/><ellipse cx="10" cy="-1" rx="3.3" ry="4.8" fill="#202539"/>'+
+    '<circle cx="-9" cy="-2.5" r="1.25" fill="white"/><circle cx="11" cy="-2.5" r="1.25" fill="white"/>'+
+    '<ellipse cx="-14" cy="6" rx="4" ry="2.7" fill="#ffab92"/><ellipse cx="14" cy="6" rx="4" ry="2.7" fill="#ffab92"/></g></g>'
+  function face(i){
+    if(species[i]==='Hen')return hen
+    const dark='#142539',light='#fff1cd',fur=inks[i],eyes=i===8?'#061b27':dark
+    const type=['point','frog','owl','round','long','point','round','point','none','point','round','round','round','round','point'][i]
+    const ears={point:'M6-13L22-26Q27-24 23 3Z',round:'M9-12a10 10 0 112 9Z',long:'M4-10C0-38 20-40 16-11Z',frog:'M3-10a10 10 0 1120 0v8H6Z',owl:'M2-13 22-25 20 0Z'}
+    const half=part=>part+'<g transform="scale(-1 1)">'+part+'</g>'
+    const patch=[6,7,8,2].includes(i), round=type==='round'
+    return '<g stroke-linejoin="round">'+half((ears[type]?'<path d="'+ears[type]+'" fill="'+(i===6?dark:fur)+'" stroke="'+dark+'" stroke-width="2.6"/>':'')+
+      (type==='point'?'<path d="M12-12 21-20 20-7Z" fill="#723f52"/>':round?'<circle cx="18" cy="-13" r="5" fill="#8c525e"/>':type==='long'?'<path d="M10-12Q7-30 12-26L13-12Z" fill="#f3a5a4"/>':''))+
+      '<path d="M0-17Q19-18 22-4L25 7Q18 20 0 22Q-18 20-25 7L-22-4Q-19-18 0-17Z" fill="'+fur+'" stroke="'+dark+'" stroke-width="2.7"/>'+
+      '<path d="M-23 6Q-9 5 0 13Q9 5 23 6Q11 20 0 20Q-11 20-23 6" fill="'+(i===1?'#def6a2':light)+'"/>'+
+      half((patch?'<ellipse cx="10" cy="0" rx="9" ry="10" fill="'+(i===6||i===7?dark:light)+'"/>':'')+
+      (i===11||i===14?'<path d="M4-15l3 8 3-7M21-5l-6 3 7 1M22 3l-7 3 7 1" fill="#75422e"/>':'')+
+      '<ellipse cx="10" cy="1" rx="'+(i===2?5:3.3)+'" ry="'+(i===2?6:4.7)+'" fill="'+(i===6||i===7?'#050d18':eyes)+'"/><circle cx="11" cy="-.5" r="1.25" fill="white"/><ellipse cx="15" cy="7" rx="3.5" ry="2" fill="#ff8179" opacity=".62"/>')+
+      (i===2||i===8?'<path d="M-5 5 0 2 5 5 0 12Z" fill="#ffac27" stroke="#542f21" stroke-width="1.4"/>':i===1?'<path d="M-6 7Q0 14 6 7" fill="none" stroke="'+dark+'" stroke-width="2"/>':'<ellipse cy="10" rx="9" ry="7" fill="'+light+'"/><path d="M-4 7Q0 4 4 7Q0 14-4 7" fill="'+dark+'"/><path d="M-4 12Q0 15 4 12" fill="none" stroke="'+dark+'" stroke-width="1.7"/>')+'</g>'
+  }
+  const portrait=photo=>'<image href="'+photo+'" x="-27" y="-27" width="54" height="54" style="clip-path:circle(26px at center);transform-box:fill-box" preserveAspectRatio="xMidYMid slice"/>'
+  const avatar=(i,t,s=40,photo)=>frame('<circle r="30" fill="'+colors[t%colors.length]+'" stroke="#061923" stroke-width="2"/><circle r="22" fill="#0b2936" opacity=".33"/>'+(photo?portrait(photo):face(i)),s)
+  const cuts=[
+    ['M0-25 20-3 0 25-20-3Z','M-20-3H20L0 25 8-3 0-25-8-3 0 25Z','M-17-5 0-22-6-5Z'],
+    ['M0-26 7-9 25-8 11 4 15 23 0 13-15 23-11 4-25-8-7-9Z','M0 0 25-8 11 4 15 23 0 13-15 23ZM0 0 0-26 7-9Z','M-23-8-7-9 0-24 0 0Z'],
+    ['M0 24C-6 16-26 4-24-9Q-19-30 0-15Q19-30 24-9C26 4 6 16 0 24Z','M0 24Q6 16 21 1Q9 9 0 9T-22-1Q-7 17 0 24Z','M-19-5Q-16-19-5-13Q-14-12-19-5Z'],
+    ['M0-25 24 19H-24Z','M0-25 24 19 0 8-24 19Z','M0-20 0-6-15 10Z'],
+    ['M11-22A24 24 0 1 0 23 11A21 21 0 0 1 11-22Z','M-22 4Q-4 23 22 11Q-2 38-22 4Z','M-18 1Q-17-17 3-20Q-11-15-18 1Z'],
+    ['M-9-24H9V-9H24V9H9V24H-9V9H-24V-9H-9Z','M-24 0H24V9H9V24H-9V9H-24Z','M-7-21H6L-7-9Z']
+  ]
+  function jewel(i){
+    const [shape,shadow,light]=cuts[i]
+    return '<g data-shape="'+names[i]+'" stroke-linejoin="round"><path d="'+shape+'" fill="'+gems[i]+'" stroke="#071225" stroke-width="6"/><path d="'+shadow+'" fill="#320055" opacity=".35"/><path d="'+light+'" fill="white" opacity=".76"/><path d="'+shape+'" fill="none" stroke="#fffde8" stroke-width="2"/></g>'
+  }
+  const gateColors=['#21edff','#ff65bf','#ffe248','#87fc46','#be96ff','#ff803d']
+  const gateSymbols=[
+    '<path d="M-12 0Q-7-8 0-2T12-4M-11 7Q-6 1 0 6T11 3" fill="none" stroke="currentColor" stroke-width="4.5"/>',
+    '<path d="M1-14-10 2H-2L-5 14 11-4H3L8-14Z"/>',
+    '<circle r="6"/><path d="M0-13V-10M0 13V10M-13 0H-10M13 0H10M-9-9-7-7M9 9 7 7M-9 9-7 7M9-9 7-7" stroke="currentColor" stroke-width="3.6"/>',
+    '<path d="M-10 9C-15-9 0-8 11-13C14 3 5 15-6 10L5-5Z"/>',
+    '<path d="M1 12C-15 12-15-11-1-11C13-11 13 7 2 7C-7 7-6-4 0-4Q5-4 3 1" stroke="currentColor" stroke-width="4" fill="none"/>',
+    '<path d="M-2-14C7-10 10-2 10 3Q10 10 3 12Q7 7 0 2Q1 7-4 12C-13 9-13-1-6-7L-5 0Q1-6-2-14Z"/>'
+  ]
+  const magyar=()=>typeof document!=='undefined'&&document.documentElement?.lang==='hu'
+  function portal(n){
+    const c=gateColors[n-1],label=H.gates[n-1]
+    return '<g data-gate="'+label+'" stroke-linecap="round"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
+      '<circle r="25" fill="#09152b" stroke="#020916" stroke-width="2"/>'+
+      '<circle r="20" stroke="'+c+'" stroke-width="6" fill="'+c+'" fill-opacity=".12"/>'+
+      '<path d="M-19-2A19 19 0 0 1-3-19M19 2A19 19 0 0 1 3 19" fill="none" stroke="#fff" stroke-width="2.3"/>'+
+      '<g fill="'+c+'" color="'+c+'">'+gateSymbols[n-1]+'</g></g>'
+  }
+  const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
+  const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
+  const flag='<path d="M-12 19v-40" stroke="#fff3cd" stroke-width="5" stroke-linecap="round"/><path d="M-10-20H19L11-9 19 1H-10Z" fill="currentColor" stroke="#152336" stroke-width="2"/>'
+  function item(t){
+    if(typeof t==='number')return jewel(t)
+    if(t==='bow')return bow
+    if(t==='chest')return chest
+    if(t==='base')return flag
+    return '<g stroke="#9dbaff" stroke-linejoin="round" fill="none" stroke-width="6"><path d="M-18 8-8-2-18-12M-6 8 4-2-6-12M6 8 16-2 6-12"/></g>'+
+      (t==='dash'?'':'<text y="23" text-anchor="middle" fill="#d8e6ff" font-family="Arial" font-weight="900" font-size="18">'+t+'</text>')
+  }
+  const logo='<svg width="50" height="52" viewBox="-34 -34 68 68"><path fill="#f7ac39" d="M-32-14H-19L-5 18-28-3-17 1ZM32-14H19L5 18 28-3 17 1Z"/><path d="M0-30 20-14 15 11 0 28-15 11-20-14Z" fill="#0a3142" stroke="#ffda75" stroke-width="3"/><path d="M0-21 12-10 0 17-12-10Z" fill="#36e3d1"/><path d="M0-21V-5L-12-10Z" fill="#d2fff9"/><path d="M0 17V-5L12-10Z" fill="#0b9ba0"/><path d="M-4 24 0 20 4 24 0 29Z" fill="#ffda75"/></svg>'
+  function forest(){
+    const rand=H.rng(2813)
+    let s='<svg viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><defs>'+
+      '<linearGradient id="night" x2="0" y2="1"><stop stop-color="#081328"/><stop offset=".34" stop-color="#174064"/><stop offset=".58" stop-color="#478692"/><stop offset="1" stop-color="#0b1c2a"/></linearGradient>'+
+      '<radialGradient id="aura"><stop stop-color="#81efe2" stop-opacity=".33"/><stop offset="1" stop-color="#4fa5b7" stop-opacity="0"/></radialGradient>'+
+      '<radialGradient id="fire"><stop stop-color="#ffe995"/><stop offset=".18" stop-color="#ffd557" stop-opacity=".4"/><stop offset="1" stop-color="#ffc336" stop-opacity="0"/></radialGradient></defs>'+
+      '<path d="M0 0H1600V960H0Z" fill="url(#night)"/><circle cx="291" cy="271" r="330" fill="url(#aura)"/>'
+    for(let i=0;i<320;i++){
+      const x=rand()*1600,y=rand()*520,r=.45+rand()*1.45
+      s+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#d4ffff" opacity="'+(.15+rand()*.65)+'"/>'
+      if(i%20===1)s+='<path d="M'+x+' '+y+'m-6 0 5-1 1-6 1 6 5 1-5 1-1 6-1-6Z" fill="#fff6ca"/>'
+    }
+    s+='<path d="M225 172a49 49 0 1052 74A53 53 0 01225 172" fill="#ffedb9"/>'+
+      '<path d="M0 434 86 377 112 393 256 293 317 356 348 337 494 449 643 316 836 498 1084 254 1228 436 1390 302 1432 338 1600 230V960H0" fill="#255475"/>'+
+      '<path d="M182 345 256 293 317 356 279 339 266 345 252 317 223 341 218 333ZM997 340 1084 254 1155 344 1100 309 1094 319 1079 287" fill="#8fbfc7" opacity=".5"/>'
+    for(let l=0;l<5;l++){
+      let color=['#1b4963','#103751','#092b40','#081f30','#061725'][l]
+      let ground='M-10 990',trees=''
+      const terrain=x=>475+99*l+67*Math.sin(x/135-l*.76)+38*Math.sin(x/63+3*l)+65*Math.sin(x/452)
+      for(let x=-30;x<1660;x+=10)ground+='L'+x+' '+terrain(x)
+      for(let x=-15;x<1670;x+=6+l*4+rand()*12){
+        const y=terrain(x)+9,h=16+rand()*(40+l*l*8)
+        trees+='<path transform="translate('+x+' '+y+') scale('+h/100+')" d="M0-100-12-69-6-71-18-47-10-51-23-25-13-29-28 1H28L13-29 23-25 10-51 18-47 6-71 12-69Z"/>'
+      }
+      s+='<g fill="'+color+'"><path d="'+ground+'V990Z"/>'+trees+'</g>'
+    }
+    for(let i=0;i<78;i++){
+      const x=rand()*1600,y=570+rand()*410,r=4+rand()*13
+      s+='<g opacity="'+(.25+rand()*.7)+'"><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="url(#fire)"/><circle cx="'+x+'" cy="'+y+'" r="'+r/7+'" fill="#ffd670"/></g>'
+    }
+    return s+'</svg>'
+  }
+  const letters='ABCDEF'
+  const code=t=>letters[t]
+  const ink='#060f1b',open='#65ffbb',bar='#ffcb42'
+  // Wall edges use a single centered stroke. Drawing every casing together keeps
+  // junctions continuous. The black slash stays recognizable in grayscale.
+  const wallFace='<path d="M-17 0H17" stroke="'+bar+'" stroke-width="9" stroke-linecap="round"/>'+
+    '<path d="M-16-3H16" stroke="#fffba7" stroke-width="2.5" stroke-linecap="round"/>'+
+    '<path d="M-4 4.5 0-4.5H5L1 4.5Z" fill="#57340c"/>'
+  const wallGlyph='<path d="M-17 0H17" stroke="'+ink+'" stroke-width="14" stroke-linecap="round"/>'+wallFace
+  const arrow='<path d="M-10-3.5H-2V-9L10 0-2 9V3.5H-10Z" fill="'+open+'" stroke="'+ink+'" stroke-width="2.4" stroke-linejoin="round"/>'
+  const both='<path d="M-1-6-9 0-1 6ZM1-6 9 0 1 6Z" fill="'+open+'" stroke="'+ink+'" stroke-width="2.5" stroke-linejoin="round"/>'
+  const swords='<circle r="10" fill="#cf3342" stroke="'+ink+'" stroke-width="2.6"/><path d="M-5-5 5 5M5-5-5 5M1 5 5 1M-1 5-5 1" stroke="white" stroke-width="2.3" stroke-linecap="round"/>'
+  function cue(type,size=28){
+    const symbol=type==='wall'?wallGlyph:type==='duel'?swords:arrow
+    const box=type==='wall'?'-25 -14 50 28':'-12 -12 24 24'
+    return '<svg aria-hidden="true" width="'+(type==='wall'?size*1.52:size)+'" height="'+size+'" viewBox="'+box+'">'+symbol+'</svg>'
+  }
+  function tag(t,count=1){
+    const many=count>1, w=many?(count>9?36:30):20
+    return '<g data-team-badge="'+code(t)+'"><rect x="'+(-w/2)+'" y="-9" width="'+w+'" height="18" rx="5" fill="'+colors[t]+'" stroke="'+ink+'" stroke-width="2.6"/>'+
+      '<text font-size="'+(many?14:16)+'" font-weight="900" font-family="Arial, sans-serif" fill="#061220" y="5.6" text-anchor="middle">'+code(t)+(many?'·'+count:'')+'</text></g>'
+  }
+  // The spectator has no private action list. Only show adjacent exits inferred
+  // from public geometry. Personal destinations always come from the engine.
+  function exits(s,focusId=null){
+    if(s.phase!=='play'||s.duel||s.paused)return []
+    const walls=new Set(s.map.walls),found=new Map()
+    const ready=s.p.filter(p=>p.team===s.active&&!p.done&&(focusId==null||p.id===focusId))
+    for(const from of new Set(ready.map(p=>p.at))){
+      for(let d=0;d<6;d++){
+        const to=H.next(from,d),edge=H.edge(from,to)
+        if(H.dist(to)>s.cfg.radius||walls.has(edge))continue
+        const via=s.map.portals.find(pair=>pair.includes(to))
+        const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active)
+        const kind=found.has(edge)?'both':hostile?'duel':'walk'
+        found.set(edge,{from,to,edge,d,kind})
+      }
+    }
+    return [...found.values()]
+  }
+  function board(s,{edit=null,possible=[],previous={},focus=null,selected=null,viewer=null,inspect=null,aim=false}={}){
+    const R=s.cfg.radius, scale=34, w=scale*(Math.sqrt(3)*R+1.6),h=scale*(1.5*R+1.65)
+    const cells=H.cells(R),walls=new Set(edit||s.map.walls),rand=H.rng(1101)
+    const point=id=>H.point(id).map(v=>+(v*scale).toFixed(2))
+    let floor='',edges='',bars='',loot='',tokens='',touch='',hints=''
+    const polygon='0,-33 28.58,-16.5 28.58,16.5 0,33 -28.58,16.5 -28.58,-16.5'
+    const palettes=['#194656','#1b4959','#194354','#194452','#1c495a','#1d4a57']
+    const personal=s.p.find(p=>p.id===viewer)
+    const focusId=inspect??(personal?.team===s.active?viewer:null)
+    const showing=s.phase==='play'&&!s.paused&&!s.duel&&!edit
+    for(const a of cells){
+      const [x,y]=point(a),tr='translate('+x+' '+y+')',base=s.map.bases.indexOf(a),gem=s.map.sites.indexOf(a)
+      const group=s.p.filter(p=>p.at===a),pick=possible.filter(m=>m.to===a)
+      const highlight=pick.length?(pick.some(m=>m.target)?'#ff767e':open):null
+      const color=highlight||(base>=0?colors[base]:null)
+      const isTarget=selected===a
+      floor+='<g transform="'+tr+'"><polygon points="'+polygon+'" fill="#071f2b" stroke="#041729" stroke-width="2.4" transform="translate(0 10)"/>'+
+        '<polygon points="'+polygon+'" stroke="#123543" fill="'+palettes[Math.floor(rand()*6)]+'" stroke-width="1.5"/>'+
+        '<path d="M-27 14v-29L0-31 27-15" fill="none" stroke="#79c5cc" stroke-opacity=".16" stroke-width="1.5"/>'
+      if(rand()>.59)floor+='<path d="M-10 5q0-5-4-7m4 7 3-10m-3 10 5-4M7 11l2-1" stroke="#78b8af" opacity=".18" stroke-linecap="round" stroke-width="2.6"/>'
+      if(color)floor+='<polygon points="'+polygon+'" fill="'+color+'" fill-opacity="'+(isTarget?.68:highlight?.37:.25)+'" transform="scale(.84)" stroke="'+color+'" stroke-width="3.5"/>'
+      const ready=showing&&group.some(p=>p.team===s.active&&!p.done&&(focusId==null||focusId===p.id))
+      const here=group.some(p=>p.id===(inspect??viewer))
+      if(ready||here)floor+='<polygon points="'+polygon+'" fill="#fffddd" fill-opacity=".29" stroke="#fff" stroke-width="3" transform="scale(.87)"/>'
+      floor+='</g>'
+      const gate=(s.map.portals||[]).findIndex(pair=>pair.includes(a))+1
+      const symbol=s.chest===a?'chest':s.drops[a]?'bow':s.map.items[a]??(gem>=0?gem:base>=0?'base':null)
+      if(gate&&symbol===null&&!group.length)loot+='<g transform="'+tr+'">'+portal(gate)+'</g>'
+      if(symbol!==null&&!group.length){
+        const claimed=gem>=0&&s.bags[focus]?.includes(gem)
+        const glow=typeof symbol==='number'?gems[symbol]:symbol==='chest'?'#ffcd45':null
+        const baseFlag=symbol==='base'&&s.cfg.teams
+        loot+='<g transform="'+tr+'" opacity="'+(claimed?.43:1)+'" style="color:'+(base>=0?colors[base]:'#ffd077')+'">'+
+          (glow?'<circle r="21" opacity=".21" fill="'+glow+'"/><circle r="15" opacity=".38" fill="'+glow+'"/>':'')+
+          '<g transform="scale(.86)"><g class="'+(glow?'float':'')+'">'+item(symbol)+'</g></g>'+
+          (baseFlag?'<g transform="translate(6 10) scale(.83)">'+tag(base)+'</g>':'')+'</g>'
+      }
+      const priority=p=>p.id===(inspect??viewer)?4:p.id===s.carrier?3:p.team===s.active&&!p.done?2:1
+      group.sort((a,b)=>priority(b)-priority(a))
+      // A shared team tile gets one readable letter and count. Different teams
+      // sharing a safe flag keep independent colors and badges.
+      const parties=[]
+      for(const p of group){
+        let party=parties.find(ps=>ps[0].team===p.team)
+        if(!party){party=[];parties.push(party)}
+        party.push(p)
+      }
+      const shown=parties.slice(0,4)
+      shown.forEach((ps,j)=>{
+        const p=ps[0],large=shown.length===1,sub=large?1:shown.length===2?.55:.45
+        const ang=2*Math.PI*j/shown.length-(shown.length===3?Math.PI/2:Math.PI/4)
+        const px=x+(large?0:Math.cos(ang)*15),py=y+(large?0:Math.sin(ang)*15)
+        const before=previous[p.id],[ox,oy]=before?point(before):[x,y]
+        const team=colors[p.team], carrier=ps.some(x=>x.id===s.carrier)
+        const on=showing&&ps.some(x=>x.team===s.active&&!x.done&&(focusId==null||x.id===focusId))
+        const size=s.cfg.teams?.69:.79
+        const moving=before&&before!==a&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
+        const warp=moving&&p.warp?.from===before&&p.warp.exit===a
+        const entrance=warp?point(p.warp.entry).join(' '):''
+        const motion=warp?
+          '<animateTransform attributeName="transform" type="translate" values="'+ox+' '+oy+';'+entrance+';'+entrance+';'+px+' '+py+';'+px+' '+py+'" keyTimes="0;.38;.49;.51;1" dur=".55s"/>'+
+          '<animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.3;.46;.54;1" dur=".55s"/>':
+          moving?'<animateTransform attributeName="transform" type="translate" from="'+ox+' '+oy+'" to="'+px+' '+py+'" dur=".38s" calcMode="spline" keySplines=".2 .8 .3 1"/>':''
+        tokens+='<g transform="translate('+px+' '+py+')" data-party="'+p.team+'">'+
+          motion+
+          '<g transform="scale('+sub+')">'+
+          (on||here?'<circle class="pulse" r="23" stroke="white" stroke-width="3.5" fill="none"/>':'')+
+          '<circle r="21" fill="'+team+'" stroke="'+ink+'" stroke-width="2.5"/>'+
+          '<g transform="translate(0 '+(s.cfg.teams?-3:0)+') scale('+size+')">'+(p.photo?portrait(p.photo):face(p.avatar))+'</g>'+
+          (s.cfg.teams?'<g transform="translate(0 13)">'+tag(p.team,ps.length)+'</g>':'')+
+          (ps.some(x=>x.bow)?'<g transform="translate(-12 -12) scale(.39)">'+bow+'</g>':'')+
+          (carrier?'<g transform="translate(11 -12) scale(.5)">'+chest+'</g>':'')+'</g></g>'
+      })
+      if(gate&&(group.length||symbol!==null))tokens+='<g transform="translate('+(x+13)+' '+(y-12)+') scale(.60)">'+portal(gate)+'</g>'
+      if(group.length&&gem>=0)tokens+='<g transform="translate('+(x+14)+' '+(y-10)+') scale(.42)">'+jewel(gem)+'</g>'
+      if(parties.length>4)tokens+='<g transform="'+tr+'"><circle r="10" fill="'+ink+'"/><text y="5" fill="white" font-size="14" text-anchor="middle">+'+(parties.length-4)+'</text></g>'
+      if(pick.length&&!edit)touch+='<polygon data-tile="'+a+'" points="'+polygon+'" fill="transparent" style="cursor:pointer" transform="'+tr+'"/>'
+    }
+    for(const e of H.edges(R)){
+      const [a,b]=e.split('|'),[x,y]=point(a),[u,v]=point(b)
+      const dx=(y-v)/Math.sqrt(12),dy=(u-x)/Math.sqrt(12)
+      const path='M'+((x+u)/2-dx)+' '+((y+v)/2-dy)+'l'+dx*2+' '+dy*2
+      if(walls.has(e)){
+        edges+='<path d="'+path+'" stroke="'+ink+'" stroke-width="14"/>'
+        const angle=Math.round(Math.atan2(dy,dx)*180/Math.PI)
+        bars+='<g data-barrier="'+e+'" transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+angle+')">'+wallFace+'</g>'
+      }
+      if(edit)touch+='<path d="'+path+'" class="edge" data-wall="'+e+'" stroke="transparent" stroke-width="20" />'
+    }
+    if(showing&&!aim){
+      for(const {from,to,edge,d,kind} of exits(s,focusId)){
+        const [x,y]=point(from),[u,v]=point(to)
+        const mark=kind==='duel'?swords:kind==='both'?both:arrow
+        hints+='<g data-exit="'+edge+'" data-kind="'+kind+'" transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+(kind==='duel'?0:d*60)+')">'+mark+'</g>'
+      }
+    }
+    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'" viewBox="'+[-w,-h,2*w,2*h+9].join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
+  }
+  return {portal,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,tag,cue,exits}
+})(typeof require==='function'?require('./hex'):Hex)
+if(typeof module!=='undefined')module.exports=Art

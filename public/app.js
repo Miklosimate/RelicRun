@@ -1,0 +1,763 @@
+
+'use strict'
+const $=q=>document.querySelector(q)
+const {icon,avatar,frame,item,logo,colors,species,names}=Art
+const offline=location.protocol==='file:'||window.PRACTICE
+const admin=offline||location.pathname==='/host'
+let projectorOnly=location.pathname==='/board',phone=!admin&&!projectorOnly
+const stage=$('#root'),overlay=$('#overlay')
+const types={choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room'}
+const esc=x=>String(x??'').replace(/[<>"&']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))
+const art=(t,n=30)=>frame(item(t),n)
+const btn=(a,t,cls='',attrs='')=>`<button type="button" class="${cls}" data-do="${a}" ${attrs}>${t}</button>`
+const ib=(a,i,title,cls='')=>btn(a,icon(i),`square ${cls}`,`aria-label="${title}" title="${title}"`)
+const opt=(v,txt,sel)=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(txt)}</option>`
+const picklist=(name,rows,v)=>`<select name="${name}">${rows.map(([k,t])=>opt(k,t,v)).join('')}</select>`
+const storage={get(k){try{return localStorage.getItem('rr:'+k)}catch{}},set(k,v){try{localStorage.setItem('rr:'+k,v)}catch{}}}
+const languageKey='language-'+(offline?'practice':phone?'phone':admin?'host':'board')
+let language=storage.get(languageKey)==='hu'?'hu':'en',dismissed=null
+const localize=(en,hu)=>language==='hu'?hu??en:en
+const tr=k=>language==='hu'&&Object.hasOwn(Hungarian,k)?Hungarian[k]:k
+const gateHint=i=>localize(' via '+Hex.gates[i]+' portal',' · kapu · '+Hex.gatesHU[i])
+const boostName=v=>v==='dash'?localize('Dash','Roham'):v
+const eventText=e=>localize(e?.text,e?.hu)
+function message(text){
+  if(language!=='hu')return text
+  const row=/^Row (\d+) — (.+)$/.exec(text)
+  if(row)return row[1]+'. sor — '+tr(row[2])
+  const missing=/^Answer missing for (.*)\. Uncheck it or choose another row\.$/.exec(text)
+  if(missing)return 'Hiányzó válasz · '+missing[1]+'. Hagyd ki, vagy válassz másik sort!'
+  if(text?.includes('JSON'))return 'Hibás JSON-fájl. Ellenőrizd a formátumot!'
+  return tr(text)
+}
+function languageMenu(){
+  return `<select name="language" class="language" aria-label="Language / Nyelv">${opt('en','English',language)}${opt('hu','Magyar',language)}</select>`
+}
+function changeLanguage(value){
+  const nick=$('#join [name=name]')?.value,teamChoice=$('#join [name=team]')?.value
+  language=value==='hu'?'hu':'en'
+  storage.set(languageKey,language)
+  render()
+  if(nick!=null)$('#join [name=name]').value=nick
+  if(teamChoice!=null)$('#join [name=team]').value=teamChoice
+}
+let s,practice,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx
+let inspect=null,portraitDraft=null,importDraft=null,pendingBank=null,profileId=null
+const person=(p,size)=>avatar(p.avatar,p.team,size,p.photo)
+let connection='Connecting…',walls,historyStack=[],paint,formAvatar=0,bankDraft,urlIndex=0,phoneMap=false,helpTimer,answerDraft='',lastTurn,lastDuel
+const player=id=>s.p.find(p=>p.id===id)
+const team=i=>s.cfg.teams?localize(Hex.teams,Hex.teamsHU)[i]:playerByTeam(i)?.name||`${localize('Seat','Játékos')} ${i+1}`
+const playerByTeam=i=>s.p.find(p=>p.team===i)
+const teamText=i=>'<span class="teamName" style="--team:'+colors[i]+'">'+(s.cfg.teams?`<span class="code">`+Art.code(i)+'</span>':'')+esc(team(i))+'</span>'
+const activeLabel=()=>teamText(s.active)
+const goal=()=>s.cfg.goal==='hunt'?tr('Relic Hunt'):tr('Treasure Run')
+const who=()=>{
+  if(phone)return player(s.me)
+  if(projectorOnly)return null
+  const local=s.p.filter(p=>p.kind==='local'),d=s.duel
+  const eligible=local.filter(p=>d?(d.type==='choose'?d.b===p.id:[d.a,d.b].includes(p.id)&&!d.locked.includes(p.id)):p.team===s.active&&!p.done)
+  return eligible.find(p=>p.id===localSeat)||eligible[0]||local.find(p=>p.id===localSeat)||local[0]
+}
+function toast(text){
+  clearTimeout(helpTimer)
+  $('#toast').textContent=message(text);$('#toast').className='show'
+  helpTimer=setTimeout(()=>$('#toast').className='',4000)
+}
+function sound(kind){
+  if(!audioCtx||muted)return
+  const tones=kind==='win'?[392,494,587,784,988]:kind==='pickup'?[620,830,1046]:kind==='duel'?[293,246]:[440]
+  tones.forEach((f,i)=>{
+    const o=audioCtx.createOscillator(),v=audioCtx.createGain(),t=audioCtx.currentTime+i*.095
+    o.frequency.value=f;v.gain.setValueAtTime(.052,t);v.gain.exponentialRampToValueAtTime(.001,t+.22)
+    o.connect(v);v.connect(audioCtx.destination);o.start(t);o.stop(t+.22)
+  })
+}
+async function send(m){
+  if(busy)return false
+  busy=true
+  try{
+    if(offline){
+      if(m.as)practice.act(m.as,m)
+      else practice.admin(m)
+      receive(JSON.parse(JSON.stringify(practice.view(null,true))))
+    }else{
+      const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,m})})
+      const reply=await response.json()
+      if(!response.ok)throw Error(reply.error)
+      if(reply.snapshot)receive(reply.snapshot)
+      if(reply.key){key=reply.key;storage.set('seat',key);connect()}
+    }
+    return true
+  }catch(e){toast(e.message);return false}
+  finally{busy=false}
+}
+function connect(){
+  source?.close()
+  source=new EventSource('/events'+(key?'?t='+encodeURIComponent(key):''))
+  source.onmessage=ev=>{connection='';receive(JSON.parse(ev.data))}
+  source.addEventListener('removed',()=>{
+    source.close();key=''
+    if(admin){location.reload();return}
+    storage.set('seat','');connect()
+  })
+  source.onerror=()=>{connection='Reconnecting…';if($('#network'))$('#network').textContent=tr(connection)}
+}
+function receive(packet){
+  if(s?.rev>packet.rev&&s.session===packet.session)return
+  const before=s,oldActor=s&&who()?.id
+  for(const p of packet.p)if(p.photo===true)p.photo=before?.p.find(x=>x.id===p.id&&x.photoRev===p.photoRev)?.photo||null
+  if(before?.session!==packet.session||packet.phase==='lobby')dismissed=null
+  s=packet
+  if(oldActor!==who()?.id)answerDraft=''
+  if(inspect&&(!player(inspect)||player(inspect).done||player(inspect).team!==s.active||s.phase!=='play'||s.duel||s.paused))inspect=null
+  if(s.turn!==lastTurn||s.duel?.id!==lastDuel){
+    selected=null;inspect=null;mode='move';answerDraft=''
+    lastTurn=s.turn;lastDuel=s.duel?.id
+  }
+  if(before?.phase!==s.phase){closePanel();phoneMap=false}
+  if(profileId&&(!player(profileId)||s.duel&&[s.duel.a,s.duel.b].includes(profileId)))closePanel()
+  if(s.log[0]&&before&&before.log[0]?.n!==s.log[0].n)sound(s.log[0].kind)
+  if(sheet==='seats')seats()
+  if(sheet==='editor'&&$('#metrics')){
+    $('#metrics').innerHTML=balanceText()
+    if(!historyStack.length&&!paint&&before?.map!==s.map){walls=new Set(s.map.walls);drawEditor()}
+  }
+  deadline=Date.now()+s.ms
+  if((phone&&!s.me)||sheet==='local'||sheet==='profile'){
+    if(avatarTaken(formAvatar)&&!profileId)formAvatar=firstAvailable()
+    if($('.picker')){$('.picker').outerHTML=avatarPicker();$('#character').textContent=portraitDraft?tr('Photo'):tr(species[formAvatar])}
+  }
+  if(phone&&!s.me&&$('#join')&&s.phase==='lobby'&&before?.cfg.teams===s.cfg.teams){
+    $('#joinedCount').textContent=`${s.p.length} / 15 ${tr('joined')}`
+    return
+  }
+  render()
+  if(phone&&s.result?.own&&!s.duel&&s.result.id!==before?.result?.id){
+    $('.review')?.scrollIntoView?.({block:'nearest'})
+  }
+  previous=Object.fromEntries(s.p.map(p=>[p.id,p.at]))
+}
+function brand(){
+  return `<div class="brand">${logo}<span>RELIC <b>RUN</b></span></div>`
+}
+function header(){
+  const lobby=s.phase==='lobby'
+  return `<header>${brand()}${admin&&!projectorOnly?`<nav>${btn('room',icon('home')+tr('Game room'),'on')}${btn('editor',icon('maze')+tr('Maze editor'),'',lobby?'':'disabled')}${btn('bank',icon('swords')+tr('Challenges'),'',lobby?'':'disabled')}</nav>`:''}
+  <div class="tools">${languageMenu()}${offline?`<span class="practice">${tr('Practice')}</span>`:''}<small id="network">${esc(tr(connection))}</small>${ib('help','help',tr('How to play'),'quiet')}${ib('audio',muted?'mute':'sound',muted?tr('Turn sound on'):tr('Mute sound'),'quiet')}${projectorOnly?ib('fullscreen','expand',tr('Full screen')):btn('project',icon('tv')+tr('Projector'),'outline')}${offline&&projectorOnly?ib('back','back',tr('Back to controls')):''}</div></header>`
+}
+function settingsLine(){
+  return `<div class="spread rules"><div>${art(s.cfg.goal==='hunt'?0:'chest',40)}<div><strong>${goal()}</strong><small>${s.cfg.teams?s.cfg.teams+localize(' teams',' csapat'):tr('Free-for-all')} · ${s.cfg.goal==='hunt'?s.cfg.count+localize(' relics',' ereklye'):tr('Bring it home')} · ${s.cfg.seconds?s.cfg.seconds+localize('s',' mp'):tr('Untimed')}</small></div></div>${!projectorOnly?ib('settings','gear',tr('Game settings')):''}</div>`
+}
+function qr(large=false){
+  if(offline)return ''
+  if(urlIndex>=s.urls.length)urlIndex=0
+  if(!s.urls.length)return `<p>${tr('No LAN address. Connect the Mac to Wi-Fi and restart.')}</p>`
+  const url=s.urls[urlIndex]||s.urls[0]
+  return `<div class="joinBox ${large?'large':''}"><button type="button" data-do="qr" class="qr" aria-label="${tr('Enlarge join code')}"><img src="/qr.svg?i=${urlIndex}" alt="${tr('Join QR')}"></button><div><strong>${tr('Scan to join')}</strong><small>${tr('Use the same Wi-Fi')}</small>${btn('copy',url.replace(/^http:\/\//,'').replace(/\/$/,'')+icon('copy',15),'copy')}${s.urls.length>1&&admin&&!projectorOnly?btn('address',tr('Change network'),'text'):''}</div></div>`
+}
+function rosterRow(p,edit=false){
+  const playing=s.phase==='play',turn=playing&&p.team===s.active
+  return `<div class="row ${turn?'current':''}" style="--team:${colors[p.team]}">${person(p,40)}
+    <div class="name"><b>${esc(p.name)}</b><small>${p.kind==='bot'?tr('Bot'):p.kind==='local'?tr('On this Mac'):p.auto?tr('Auto'):p.online?tr('Connected'):tr('Offline')}</small></div>
+    ${edit&&s.cfg.teams?`<select aria-label="${tr('Team for')} ${esc(p.name)}" data-team="${p.id}" style="color:${colors[p.team]}">${s.map.bases.map((_,i)=>opt(i,Art.code(i)+' · '+team(i),p.team)).join('')}</select>`:s.cfg.teams?teamText(p.team):''}
+    ${edit&&p.kind==='local'?ib('profile:'+p.id,'edit',tr('Edit profile for')+' '+esc(p.name),'quiet'):''}
+    ${edit?ib('remove:'+p.id,'close',tr('Remove')+' '+esc(p.name),'quiet'):p.bow?art('bow',28):p.boost?`<b>${boostName(p.boost)}</b>`:turn&&p.done?icon('tick'):''}</div>`
+}
+function lobbyPanel(){
+  const num=s.p.length
+  return `<div class="spread"><h2>${tr('Game lobby')}</h2><span class="live"><i></i>${offline?tr('Local'):num===15?tr('Full'):tr('Open')}</span></div>
+    ${qr(projectorOnly)}${settingsLine()}
+    ${s.map.assisted?`<small class="trip">`+tr('Assisted round trips')+' · '+s.map.costs.map((n,i)=>Art.code(i)+' '+n).join('  /  ')+localize(' turns',' kör')+'</small>':''}
+    <div class="spread"><h3>${icon('users')}${tr('Players')} <span>${num} / 15</span></h3>${!projectorOnly?btn('seats',num?tr('Manage'):tr('Add player')+' '+icon('plus',15),'text'):''}</div>
+    <div class="list">${num?s.p.map(p=>rosterRow(p)).join(''):`<div class="empty"><div class="buddies">${[3,0,1].map((v,i)=>avatar(v,i,58)).join('')}</div><b>${tr('Waiting for players')}</b><small>${tr('Join by phone or add bots to play.')}</small></div>`}</div>
+    ${!projectorOnly?`<div class="foot">${num<15?btn('bot',icon('bot')+' '+tr('Add bot'),'wide soft'):''}${btn(num?'start':'demo',icon('play',20)+(num?tr('Start game'):tr('Play demo')),'primary wide',num===1?'disabled':'')}</div>`:''}`
+}
+function bag(t){
+  if(s.cfg.goal==='vault')return s.carrier&&player(s.carrier)?.team===t?art('chest',35)+' '+tr('Carrying'):tr('Find the chest')
+  return `<div class="bag">${s.map.sites.map((_,i)=>`<span class="${s.bags[t].includes(i)?tr('collected'):'missing'}" role="img" aria-label="${tr(names[i])} ${s.bags[t].includes(i)?tr('collected'):tr('needed')}" title="${tr(names[i])} · ${s.bags[t].includes(i)?tr('collected'):tr('needed')}">${art(i,31)}</span>`).join('')}</div>`
+}
+
+function scoreboard(){
+  const pin=s.phase==='play'&&!s.paused&&!s.duel&&!phone
+  return `<div class="score ${!s.cfg.teams&&s.p.length>6?'compact':''}">
+    ${pin&&s.cfg.teams?`<small class="inspectHelp">${inspect?btn('unpin',tr('Show team moves')+' '+icon('close',14),'text'):tr('Select a ready player to see their exits.')}</small>`:''}
+    ${s.order.map(t=>{
+      const ps=s.p.filter(p=>p.team===t)
+      return `<section style="--team:${colors[t]}" class="${s.active===t?'current':''}"><div class="spread"><b>${teamText(t)}</b>${bag(t)}</div>
+        <div class="members">${ps.map(p=>{
+          const content=`${person(p,34)}<span>${esc(p.name)}${!p.online?localize(' • off',' • offline'):''}</span>${p.bow?art('bow',24):p.boost?' '+boostName(p.boost):''}`
+          return pin&&s.cfg.teams&&s.active===t&&!p.done?btn('pin:'+p.id,content,'member'+(inspect===p.id?' pinned':''),`aria-pressed="${inspect===p.id}"`):`<div class="${p.done?'spent':''}">${content}${p.done?icon('tick',15):''}</div>`
+        }).join('')}</div></section>`
+    }).join('')}</div>`
+}
+
+function clock(){
+  return `<span class="clock">${icon('clock',18)}<span data-clock></span></span>`
+}
+function updateClock(){
+  if(!s)return
+  const val=s.ms===null?'∞':Math.max(0,Math.ceil((s.paused?s.ms:deadline-Date.now())/1000))
+  document.querySelectorAll('[data-clock]').forEach(n=>{n.textContent=val==='∞'?val:val+localize('s',' mp');n.style.color=val<=5?'#ff8b79':''})
+}
+
+// Keep the solution in reach until the player dismisses it or finishes another question.
+function resultCard(){
+  const r=s.result
+  if(!r||dismissed===r.id)return ''
+  const answers=projectorOnly?[]:r.own?[r.own]:r.local||[]
+  const fmt=v=>esc(typeof v==='number'&&language==='hu'?String(v).replace('.',','):v)
+  const title=!r.winner?tr(r.expired?'Time expired':'Tie'):r.own?tr(r.own.id===r.winner?'You won':'You lost'):tr('Question result')
+  return `<section class="review" role="status">
+    <div class="spread"><b>${r.own?localize('Last question','Legutóbbi kérdés')+' · ':''}${title}${r.expired&&r.winner?' · '+tr('Time expired'):''}</b>${ib('dismiss','close',tr('Dismiss result'),'quiet')}</div>
+    <div class="asked">${esc(localize(r.prompt,r.promptHU))}</div>
+    <div class="solution"><small>${tr('Correct answer')}</small><strong>${fmt(localize(r.correct,r.correctHU))}</strong></div>
+    ${answers.map(a=>{
+      const label=r.own?tr('Your answer'):esc(player(a.id)?.name)
+      const given=localize(a.given,a.givenHU)
+      const detail=a.right?tr('Correct'):a.error!=null?tr('Off by')+' '+fmt(a.error):tr('Incorrect')
+      return `<div class="submission ${a.right?'right':'miss'}"><small>${label}${given!=null?' · '+detail:''}</small><strong>${given==null?tr('No answer'):fmt(given)}</strong></div>`
+    }).join('')}
+  </section>`
+}
+function duelBox(p){
+  const d=s.duel,a=player(d.a),b=player(d.b),mine=p&&!p.auto&&[d.a,d.b].includes(p.id)
+  const head=`<div class="spread"><h3>${icon('swords')} ${tr(types[d.type])}</h3>${clock()}</div>
+    <div class="versus">${[a,b].map(x=>`<div>${person(x,56)}<b>${esc(x.name)}</b>${s.cfg.teams?teamText(x.team):''}<small>${d.locked.includes(x.id)?tr('Locked in'):x===b?tr('Defender'):tr('Attacker')}</small></div>`).join(`<em>VS</em>`)}</div>`
+  if(d.type==='choose'){
+    const canPick=mine&&p.id===b.id&&d.categories
+    return `<div class="duel">${head}<h3>${canPick?tr('Your defense · pick a game'):esc(b.name)+' '+tr('is choosing the game')}</h3>
+      ${canPick?`<div class="categories">${d.categories.map(t=>btn('choose:'+t,tr(types[t]),'soft')).join('')}</div>`:''}
+      <small>${tr('When time expires, play rock, paper, scissors.')}</small></div>`
+  }
+  const physical=d.type==='physical',rps=d.type==='rps',word=d.type==='text'
+  return `<div class="duel">${head}
+    ${d.ties?`<small>${tr('Tiebreak')}</small>`:''}<h3>${esc(rps?tr(d.prompt):localize(d.prompt,d.promptHU))}</h3>
+    ${physical?`${admin&&!projectorOnly?`<p>${tr('Choose the winner')}</p>${[a,b].map(x=>btn('judge:'+x.id,esc(x.name),'wide soft')).join('')}`:''}${mine?btn('switch',tr('Switch to rock, paper, scissors'),'wide'):''}`:
+      mine&&!d.locked.includes(p.id)?`<small>${tr('Answering as')} ${esc(p.name)}</small>${rps?`<div class="rps">${[tr('Rock'),tr('Paper'),tr('Scissors')].map((t,i)=>btn('hand:'+i,t)).join('')}</div>`:
+        d.type==='quiz'?localize(d.options,d.optionsHU).map((v,i)=>btn('hand:'+i,esc(v),'wide soft answer')).join(''):
+        `<form id="guess"><label>${word?tr('Type a short answer'):tr('Closest number wins')}<input required autocomplete="off" ${word?'type="text" maxlength="120"':'type="number" step="any" min="-1000000000000" max="1000000000000"'} name="value" value="${esc(answerDraft)}" placeholder="${tr('Your guess')}"></label><button class="primary wide">${tr('Lock answer')}</button></form>`}`:
+        `<small>${mine?tr('Your answer is locked.'):tr('Waiting for both players…')}</small>`}
+    </div>`
+}
+function landingIcon(to){
+  const pair=s.map.portals.findIndex(ends=>ends.includes(to))
+  if(to===s.chest)return art('chest',22)
+  if(pair>=0)return frame(Art.portal(pair+1),22)
+  const gem=s.map.sites.indexOf(to)
+  if(gem>=0)return art(gem,22)
+  const item=s.drops[to]?'bow':s.map.items[to]
+  return item?art(item,22):''
+}
+function directionButton(p,moves,n,d){
+  const opts=moves.filter(m=>m.d===d), m=opts[0],to=Hex.next(p.at,d)
+  const barrier=s.map.walls.includes(Hex.edge(p.at,to)),edge=Hex.dist(to)>s.cfg.radius
+  const reason=barrier?tr('Wall'):edge?tr('Edge'):mode==='shoot'?tr('No shot'):tr('Blocked')
+  const label=!m?reason:mode==='shoot'?tr('Fire'):m.target?tr('Duel'):opts.length>1?localize('Up to ','Max. ')+opts.length:m.exit?tr('Portal'):tr('Move')
+  const mark=!m?(barrier?Art.cue('wall',22):icon('close',22)):m.target?Art.cue('duel',26):`<b style="transform:rotate(${d*60}deg)">${Art.cue('walk',27)}</b>`
+  const extra=m&&(!m.target||m.exit)&&mode==='move'?landingIcon(m.to):''
+  const hint=m?.exit?gateHint(s.map.portals.findIndex(pair=>pair.includes(m.to))):''
+  return btn('dir:'+d,`<span class="stepCue">${mark}${extra}</span><span>${n} · ${label}</span>`,!m?barrier?'barrier':'edgeKey':m.target?'target':'clear',
+    `style="--x:${50+Math.cos(d*Math.PI/3)*36}%;--y:${50+Math.sin(d*Math.PI/3)*38}%" aria-label="${n} ${label}${hint}" ${m?'':'disabled'}`)
+}
+
+
+function controller(p){
+  const legal=s.actions[p.id]||[],canFire=legal.some(a=>a.op==='shoot')
+  if(!canFire&&mode==='shoot'){mode='move';selected=null}
+  const moves=legal.filter(a=>a.op===mode)
+  const local=s.p.filter(x=>x.kind==='local'&&x.team===s.active&&!x.done)
+  const act=moves.find(a=>a.to===selected),arr=['→','↘','↙','←','↖','↗']
+  const active=p.team===s.active&&!p.done&&!p.auto
+  const needed=s.map.sites.flatMap((_,i)=>s.bags[p.team].includes(i)?[]:[tr(names[i])])
+  const row=s.cfg.goal==='hunt'?`<small>${tr('Relics')} ${s.bags[p.team].length}/${s.cfg.count}</small>`:''
+  return `<div class="controller">
+    <div class="me">${person(p,54)}<div><b>${esc(p.name)}</b>${s.cfg.teams?`<small>${teamText(p.team)}</small>`:''}</div><div class="inventory">${row}${bag(p.team)}</div></div>
+    ${phone&&needed.length?`<small>${tr('Still needed')} · ${needed.join(' · ')}</small>`:''}
+    ${p.bow||p.boost?`<div class="gear">${p.bow?art('bow',26)+' '+tr('Bow'):''} ${p.boost?' · '+(p.boost==='dash'?tr('Dash to a wall'):p.boost+' '+tr('movement')):''}</div>`:''}
+    ${!active?`<p>${p.auto?tr('The host enabled auto-play.'):p.done?tr('Move complete.'):activeLabel()+' '+tr('to move')+'.'}</p>`:
+    `<div class="spread">${local.length>1&&admin?`<div class="seg">${local.map(x=>btn('seat:'+x.id,esc(x.name),p===x?'on':'')).join('')}</div>`:`<b>${mode==='move'?tr('Your move'):tr('Fire an arrow')}</b>`}${clock()}</div>
+    ${canFire?`<div class="seg">${btn('walk',tr('Walk'),mode==='move'?'on':'')}${btn('aim',art('bow',25)+' '+tr('Shoot'),mode==='shoot'?'on':'')}</div>`:''}
+    ${act&&act.target?`<div class="choice"><h3>${person(player(act.target),38)}${mode==='shoot'?tr('Shoot'):tr('Challenge')} ${esc(player(act.target).name)}</h3>
+       ${mode!=='shoot'?`<small>${act.exit?landingIcon(act.to)+' '+tr('Portal')+' '+(player(act.target).at===act.to?tr('entrance'):tr('exit'))+localize(' guarded. ',' őrzés alatt. '):''}${tr('The defender picks the game.')}</small>${btn('attack',icon('swords')+' '+tr('Start duel'),'primary wide')}`:btn('fire',tr('Fire arrow'),'primary wide')}
+       ${btn('cancel',tr('Cancel'),'text')}</div>`:
+    `<div class="pad">${localize(Hex.names,Hex.namesHU).map((n,d)=>directionButton(p,moves,n,d)).join('')}<div>${person(p,58)}</div></div>
+    ${act?`<div class="seg steps">${moves.filter(x=>x.d===act.d).map(x=>btn('step:'+x.to,arr[x.d]+' '+x.i+(x.target?' ⚔'+(x.exit?landingIcon(x.to):''):landingIcon(x.to)),'soft')).join('')}</div>`:''}
+    ${btn('pass',icon('skip',16)+' '+tr('Pass turn'),'text')}`}`}
+    </div>`
+}
+
+function gamePanel(p){
+  const host=admin&&!projectorOnly
+  if(s.phase==='won')return `<div class="victory">${art('chest',108)}<small>${tr('Victory')} · ${tr('Round')} ${s.round}</small><h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${esc(eventText(s.log[1]))}</p>${host?btn('return',tr('Back to lobby'),'primary wide'):''}</div>${resultCard()}${scoreboard()}`
+  return `<div class="spread"><div><small>${tr('Round')} ${s.round} · ${goal()}</small><h2>${s.paused?tr('Paused'):activeLabel()+' '+tr('to move')}</h2></div>${!s.duel&&(!p||p.team!==s.active||p.done)?clock():''}</div>
+    ${!s.paused&&(s.duel?duelBox(p):p?controller(p):'')||''}
+    ${s.log[0]?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}
+    ${resultCard()}<div class="list">${scoreboard()}</div>
+    ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('skip')+(s.duel?' '+tr('Void'):' '+tr('Skip')),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
+}
+
+function legend(){
+  return `<div class="legend">
+    ${s.map.walls.length?`<span>${Art.cue('wall',24)} ${tr('Wall')}</span>`:`<span>${tr('Open board')}</span>`}
+    <span>${Art.cue('walk',20)} ${tr('Move')}</span><span>${Art.cue('duel',22)} ${tr('Duel')}</span>
+    <span style="color:#ffb963">${art('base')} ${tr('Base')}</span>
+    <span>${s.cfg.goal==='hunt'?art(0)+' '+tr('Relic'):art('chest')+' '+tr('Treasure')}</span>
+    ${s.cfg.bows?`<span>`+art('bow')+' '+tr('Bow')+'</span>':''}${s.cfg.boosts?`<span>`+art('dash')+' '+tr('Boost')+'</span>':''}
+    ${s.cfg.portals?`<span>`+frame(Art.portal(1),28)+' '+tr('Portal')+'</span>':''}</div>`
+}
+
+
+function photoTools(){
+  return `<div class="portraits"><div class="seg">
+    ${btn('camera',portraitDraft?tr('Take another photo'):tr('Take photo'),'soft')}${btn('upload',tr('Upload photo'),'soft')}
+    <input id="cameraFile" type="file" accept="image/*" capture="user" hidden>
+    <input id="photoFile" type="file" accept="image/*" hidden></div>
+    <div id="preview">${photoPreview()}</div>
+    <small>${tr('Optional. Everyone in the room can see your photo. Only a small cropped image goes to the host.')}</small></div>`
+}
+function photoPreview(){
+  return portraitDraft?`<img alt="${tr('Your portrait')}" src="${portraitDraft}">${btn('resetPhoto',tr('Use animal instead'),'text')}`:''
+}
+async function resizePortrait(file){
+  if(!file.type.startsWith('image/')||file.type==='image/svg+xml'||file.size>25*1024*1024)throw Error('Choose a photo under 25 MB.')
+  const img=new Image(),url=URL.createObjectURL(file)
+  try{
+    img.src=url
+    await img.decode()
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=96
+    const ctx=canvas.getContext('2d'),side=Math.min(img.naturalWidth,img.naturalHeight)
+    ctx.imageSmoothingQuality='high'
+    ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,96,96)
+    return canvas.toDataURL('image/jpeg',.78)
+  }finally{URL.revokeObjectURL(url)}
+}
+function chooseAsset(photo){
+  portraitDraft=photo
+  const camera=$('[data-do="camera"]')
+  if(camera)camera.textContent=photo?tr('Take another photo'):tr('Take photo')
+  if($('#preview'))$('#preview').innerHTML=photoPreview()
+  if($('.picker'))$('.picker').outerHTML=avatarPicker()
+  if($('#character'))$('#character').textContent=photo?tr('Photo'):tr(species[formAvatar])
+}
+
+const avatarTaken=i=>s.p.some(p=>p.id!==profileId&&!p.photo&&p.avatar===i)
+const firstAvailable=()=>species.findIndex((_,i)=>!avatarTaken(i))
+function avatarPicker(){
+  return `<div class="picker">${species.map((a,i)=>btn('avatar:'+i,avatar(i,i,47),!portraitDraft&&i===formAvatar?'picked':'',`title="${tr(a)}" aria-label="${tr(a)}" aria-pressed="${!portraitDraft&&i===formAvatar}" ${avatarTaken(i)?'disabled':''}`)).join('')}</div>`
+}
+function appearanceForm(){
+  return `<div class="spread"><b>${tr('Pick a character')}</b><small id="character">${portraitDraft?tr('Photo'):tr(species[formAvatar])}</small></div>${avatarPicker()}${photoTools()}`
+}
+function editProfile(id){
+  const p=player(id)
+  if(!p||(phone?s.me!==id:p.kind!=='local'))return
+  if(s.duel&&[s.duel.a,s.duel.b].includes(id))return toast('Finish your duel first.')
+  sheet='profile';profileId=id;portraitDraft=p.photo
+  formAvatar=avatarTaken(p.avatar)?firstAvailable():p.avatar
+  modal(tr('Edit profile'),`<form id="profile">
+    <div class="spread"><b>${esc(p.name)}</b>${s.cfg.teams?teamText(p.team):''}</div>
+    ${appearanceForm()}
+    ${s.phase==='play'&&!s.paused?`<small>${tr('The turn timer keeps running.')}</small>`:''}
+    <div class="seg">${btn('close',tr('Cancel'),'soft')}<button class="primary">${tr('Save profile')}</button></div></form>`)
+}
+async function saveProfile(){
+  if(!profileId)return
+  const m={op:'profile',avatar:formAvatar,photo:portraitDraft}
+  if(!phone)m.as=profileId
+  if(await send(m)){closePanel();toast('Profile updated')}
+}
+function joinForm(local=false){
+  return `<form id="${local?'local':'join'}"><label>${tr('Your name')}<input name="name" maxlength="16" placeholder="${tr('Enter a nickname')}" required autocomplete="off"></label>
+    ${appearanceForm()}
+    ${s.cfg.teams?`<label>${tr('Team')} ${picklist('team',[[-1,tr('Auto assign')],...s.map.bases.map((_,i)=>[i,Art.code(i)+' · '+team(i)])],-1)}</label>`:''}
+    <button class="primary wide">${local?tr('Add local player'):tr('Join game')} ${icon('arrow')}</button></form>`
+}
+function teammates(p){
+  if(!s.cfg.teams||!p)return ''
+  const mates=s.p.filter(x=>x.team===p.team&&x.id!==p.id)
+  if(!mates.length&&s.phase!=='lobby')return ''
+  return `<section class="teammates" aria-labelledby="teamHeading" style="--team:${colors[p.team]}">
+    <div class="spread"><h3 id="teamHeading">${icon('users')} ${tr('Your teammates')} <span>${mates.length}</span></h3>${teamText(p.team)}</div>
+    ${!mates.length?`<small>${tr('You’re first on this team. Teammates will appear here as they join.')}</small>`:
+      `<ul>${mates.map(m=>{
+        const status=m.auto?tr('Auto-play'):!m.online?tr('Offline'):m.kind==='bot'?tr('Bot'):m.kind==='local'?tr('On this Mac'):''
+        return `<li>${person(m,64)}<b>${esc(m.name)}</b>${status?`<small>${status}</small>`:''}</li>`
+      }).join('')}</ul>`}
+  </section>`
+}
+function phoneLobby(p){
+  return `<div class="joined">${person(p,78)}
+    <div><span class="live"><i></i> ${tr('Ready to play')}</span><h2>${esc(p.name)}</h2></div>
+    ${btn('profile:'+p.id,icon('edit',16)+' '+tr('Edit profile'),'text')}
+  </div>
+  ${teammates(p)}
+  <p>${tr('Watch the big screen. Your controls will appear here when the game starts.')}</p>
+  ${settingsLine().replace(/<button.*?<\/button>/,'')}`
+}
+function phoneView(p){
+  const locked=s.phase!=='lobby'
+  return `<main class="phone"><div class="spread">${brand()}${languageMenu()}${ib('help','help',tr('How to play'),'quiet')}</div><small id="network">${esc(tr(connection))}</small><div class="panel">
+  ${p&&!s.duel?resultCard():''}
+  ${!p?locked?`<h2>${tr('Game in progress')}</h2><p>${tr('The lobby will open again after the match.')}</p>`:
+    `<div class="spread"><h2>${tr('Join the maze')}</h2><small id="joinedCount">${s.p.length} / 15 ${tr('joined')}</small></div>${joinForm()}`:
+    !locked?phoneLobby(p):
+    s.phase==='won'?`<div class="victory">${art('chest',90)}<h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${tr('Round')} ${s.round}</p></div>`:
+    s.paused?`<h2>${tr('Game paused')}</h2>`:
+    `<div class="spread"><small>${tr('Round')} ${s.round} · ${goal()}</small>${btn('phoneMap',icon('maze',16)+(phoneMap?' '+tr('Hide'):' '+tr('Map')),'text')}</div>
+    ${phoneMap?Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]}):''}
+    ${s.duel?duelBox(p)+resultCard():controller(p)}
+    <div class="event">${esc(eventText(s.log[0]))}</div>`}
+    ${locked?teammates(p):''}
+    ${locked&&p&&(!s.duel||![s.duel.a,s.duel.b].includes(p.id))?btn('profile:'+p.id,icon('edit',16)+' '+tr('Edit profile'),'text'):''}</div></main>`
+}
+function render(){
+  if(document.documentElement)document.documentElement.lang=language
+  document.title=localize('Relic Run · Maze arena','Relic Run · Labirintus')
+  const p=who(),oldScroll=$('.list')?.scrollTop||0
+  const editing=document.activeElement?.name==='value'
+  if(phone)stage.innerHTML=phoneView(p)
+  else{
+    const options=inspect?[]:(s.actions[p?.id]||[]).filter(a=>a.op===mode)
+    stage.innerHTML=`<div class="shell ${projectorOnly?'project':''}">${header()}<main class="main">
+      <section class="arena">
+      <div class="boardFrame">${Art.board(s,{possible:options,previous,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
+      ${legend()}</section>
+      <aside class="panel">${s.phase==='lobby'?lobbyPanel():gamePanel(p)}</aside></main></div>`
+  }
+  if($('.list'))$('.list').scrollTop=oldScroll
+  if(editing)$('#guess input')?.focus()
+  updateClock()
+}
+function modal(title,content,cls=''){
+  overlay.innerHTML=`<div class="shade"><section class="panel dialog ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="spread"><h2>${esc(title)}</h2>${ib('close','close',tr('Close'),'quiet')}</div>${content}</section></div>`
+}
+function closePanel(){
+  if(sheet==='local'||sheet==='profile')portraitDraft=null
+  profileId=null
+  importDraft=null;pendingBank=null;sheet='';overlay.innerHTML=''
+}
+function settings(){
+  const c=s.cfg
+  sheet='settings'
+  modal(tr('Game settings'),`<form id="config">
+    <label>${tr('Objective')} ${picklist('goal',[['hunt',tr('Relic Hunt · collect the set')],['vault',tr('Treasure Run · return the chest')]],c.goal)}</label>
+    <div class="two"><label>${tr('Board')} ${picklist('open',[[0,tr('Maze')],[1,tr('Open · no walls')]],+c.open)}</label>
+    <label>${tr('Portal pairs (0–6)')}<input name="portals" type="number" min="0" max="6" required step="1" value="${c.portals}"></label>
+    <label>${tr('Teams')} ${picklist('teams',[[0,tr('Free-for-all')],...[2,3,4,5,6].map(n=>[n,n+localize(' teams',' csapat')])],c.teams)}</label>
+    <label>${tr('Relics in Hunt')} ${picklist('count',[1,2,3,4,5,6].map(i=>[i,i]),c.count)}</label>
+    <label>${tr('Maze size')} ${picklist('radius',[4,5,6,7].map(r=>[r,Hex.cells(r).length+localize(' tiles',' mező')]),c.radius)}</label>
+    <label>${tr('Turn timer')} ${picklist('seconds',[0,15,30,45,60,90].map(t=>[t,t?t+localize(' seconds',' mp'):tr('Untimed')]),c.seconds)}</label></div>
+    ${[['assist',tr('Treasure Run · shorter routes for smaller teams')],['bows',tr('Bows · shoot up to five tiles')],['boosts',tr('Speed tiles · ×2, ×3 and dash')],['physical',tr('Host-judged contests between humans')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
+    <small>${tr('Changing team count reassigns seats. Resizing replaces drawn walls. Landing on a portal sends you to the matching color and symbol immediately.')}</small>
+    <button class="primary wide">${tr('Save settings')}</button></form>`)
+}
+function seats(){
+  sheet='seats'
+  modal(tr('Players'),`<div class="list seats">${s.p.map(p=>rosterRow(p,true)).join('')||`<p>${tr('Add your first player.')}</p>`}</div>
+    <div class="seg">${btn('local',icon('plus')+' '+tr('Local player'))}${btn('bot',icon('bot')+' '+tr('Bot'))}${s.cfg.teams?btn('balance',tr('Balance teams')):''}</div>
+    <small>${tr('Local players share the Mac. Use phones for private answers.')}</small>`)
+}
+function manage(){
+  sheet='manage'
+  modal(tr('Manage match'),`<p>${tr('Enable automatic moves for a disconnected phone. Switch back when the player returns.')}</p>
+    ${s.p.filter(p=>p.kind==='phone').map(p=>`<div class="spread"><b>${esc(p.name)}</b>${btn('auto:'+p.id,p.auto?tr('Give back control'):tr('Auto-play'))}</div>`).join('')}
+    ${s.p.filter(p=>p.kind==='local').map(p=>`<div class="spread"><b>${esc(p.name)}</b>${btn('profile:'+p.id,tr('Edit profile'))}</div>`).join('')}
+    <h3>${tr('Recent events')}</h3>${s.log.map(e=>`<small>${esc(eventText(e))}</small>`).join('')}
+    ${btn('end',tr('End game and return to lobby'),'wide danger')}`)
+}
+
+function importQuestions(raw,csv){
+  const parsed=csv?QuizCSV.parse(raw):{bank:JSON.parse(raw)}
+  if(parsed.bank)return previewImport(parsed.bank)
+  importDraft=parsed;sheet='key'
+  modal(tr('Google Forms answer key'),`<p>${tr('Use a response you know is correct. Row 1 means the first response below the header. Check only question columns. Leave out personal information.')}</p>
+    <form id="keyForm"><label>${tr('Correct response number')} · ${parsed.count} ${tr('available')}<input required name="row" type="number" min="1" max="${parsed.count}" step="1"></label>
+    <div class="questions list">${parsed.columns.map(c=>`<label class="check"><input type="checkbox" name="col" value="${c.i}">${esc(c.name)}</label>`).join('')}</div>
+    <small>${tr('Numbers become closest guesses. Other values become short answers. To keep all four quiz options, use the bank template.')}</small>
+    <button class="primary">${tr('Review questions')}</button></form>${btn('bankBack',tr('Cancel'),'text')}`)
+}
+function questionPreview([type,prompt,value,hu]){
+  const v=localize(value,hu?.answer)
+  return `<div><small>${esc(tr(types[type]))}</small>${esc(localize(prompt,hu?.prompt))} <b>${esc(Array.isArray(v)?v.join(' · '):v)}</b></div>`
+}
+const promptKey=q=>q[1].split('||')[0].trim().toLowerCase()
+function previewImport(bank){
+  if(!Array.isArray(bank)||!bank.length||bank.length>200||bank.some(q=>!Array.isArray(q)||!['text','quiz','history','physical','estimate'].includes(q[0])||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–200 valid questions.')
+  const seen=new Set()
+  const fresh=bank.filter(q=>{
+    const key=promptKey(q)
+    if(seen.has(key))return false
+    seen.add(key);return true
+  })
+  pendingBank=fresh;sheet='review'
+  modal(tr('Review')+' '+fresh.length+' '+tr('challenges'),`<p>${tr('Check answers before saving. For quizzes the correct option appears first here. Players see a shuffled order.')}</p>
+    <div class="list questions">${fresh.map(questionPreview).join('')}</div>
+    <small>${tr('Append skips existing questions. Replace changes the draft only. Press Save bank to publish to the game.')}</small>
+    <div class="seg">${btn('bankBack',tr('Cancel'))}${btn('replaceDraft',tr('Replace'))}${btn('appendDraft',tr('Append'),'primary')}</div>`)
+}
+
+function showBank(){
+  sheet='bank'
+  modal(tr('Challenge bank'),`<p>${tr('Rock, paper, scissors and generated math are always available. Import Forms responses or a question bank via CSV / JSON. Quiz choices are shuffled.')} ${btn('template',tr('Get CSV template'),'text')}</p>
+    <small>${localize('For a bilingual question, write English || Magyar in the prompt and each word answer. Use one number for both languages.','A kérdést és a szöveges válaszokat az English || Magyar minta szerint írhatod be. Számot elég egyszer megadni.')}</small>
+    <form id="question">${picklist('kind',[['estimate',tr('Closest guess')],['history',tr('History')],['quiz',tr('Knowledge quiz')],['text',tr('Short answer')],['physical',tr('In the room · host judges')]],'estimate')}
+    <input required name="prompt" maxlength="364" placeholder="${tr('Write a question or task')}">
+    <div id="options" hidden>${[tr('Correct answer'),tr('Alternative 1'),tr('Alternative 2'),tr('Alternative 3')].map((txt,i)=>`<input name="option${i}" maxlength="134" placeholder="${txt}">`).join('')}</div>
+    <div class="seg"><input name="number"  type="number" step="any" placeholder="${tr('Numerical answer')}" required><button>${tr('Add challenge')}</button></div></form>
+    <div class="list questions">${bankDraft.map((row,i)=>`<div class="spread">${questionPreview(row)}${ib('delete:'+i,'close',tr('Remove question'),'quiet')}</div>`).join('')}</div>
+    <div class="seg">${btn('exportBank',tr('Export'))}${btn('importBank','CSV / JSON')}<input hidden type="file" id="readBank" accept=".json,.csv,.tsv,text/csv">${btn('saveBank',tr('Save bank')+' ('+bankDraft.length+')','primary')}</div>`)
+}
+function balanceText(){
+  const cost=s.map.costs,diff=Math.max(...cost)-Math.min(...cost)
+  return `<h3>${tr('Route balance')}</h3><small>${tr('Estimated turns including portals, excluding boosts and rivals. Empty teams count as one runner.')}</small>
+    <div class="costs">${cost.map((c,t)=>`<div>${teamText(t)} <b>${c}</b></div>`).join('')}</div>
+    <small>${s.map.assisted?tr('Smaller teams get first choice of the shortest round trips. The gap is intentional.'):''}</small>
+    <strong class="${diff>1&&!s.map.assisted?'warn':'good'}">${localize('Gap of '+diff+' turn'+(diff===1?'':'s'),'Különbség · '+diff+' kör')}</strong>`
+}
+function editor(){
+  sheet='editor'
+  modal(tr('Maze editor'),`<div class="editLayout"><div id="canvas"></div><div class="editorTools"><p>${tr('Tap or drag across an edge to draw a wall. Start on a wall to erase it.')}</p>
+    <div class="seg">${btn('undo',icon('undo',16)+tr('Undo'))}${btn('clear',tr('Clear'))}${btn('shuffle',icon('dice',16)+tr('New maze'))}</div>
+    <div id="metrics">${balanceText()}</div>
+    <div class="seg">${btn('exportMap',tr('Export'))}${btn('importMap',tr('Import'))}<input hidden type="file" id="readMap" accept=".json"></div>
+    ${btn('apply',icon('tick')+' '+tr('Save & rebalance'),'wide primary')}<small id="pending"></small></div></div>`,'editor')
+  drawEditor()
+}
+function drawEditor(){
+  $('#canvas').innerHTML=Art.board(s,{edit:[...walls]})
+  $('#pending').textContent=historyStack.length?tr('Draft walls · save to recalculate routes'):tr('All changes saved')
+}
+function help(){
+  sheet='help'
+  modal(tr('How to play'),`<div class="help"><h3>${art(0)} ${tr('Relic Hunt')}</h3><p>${tr('Visit every different crystal. Each team can claim each one once. Your team keeps the set even if you lose a duel.')}</p>
+    <h3>${art('chest')} ${tr('Treasure Run')}</h3><p>${tr('Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.')}</p>
+    <h3>${icon('users')} ${tr('Turns')}</h3><p>${tr('Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Letters match your team. A·3 means three teammates from A. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.')}</p>
+    <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('Enter a rival’s tile. The defender chooses the contest within 15 seconds. Other moves wait until it ends. Closest number wins. Ties go to rock, paper, scissors. The loser teleports home.')}</p>
+    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a portal to jump straight to its matching color and symbol. No extra turn. Boosting past it skips the jump. Rivals can defend either end.')}</p>
+    <h3>${art('bow')} ${tr('Bow')}</h3><p>${tr('Shoot once in a straight line, up to five clear tiles. The first player blocks the shot. Recover the bow where it lands.')}</p>
+    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Next walk, pick a direction and move up to two, three or as many spaces as the path allows. Only the landing tile pays out.')}</p></div>`)
+}
+
+
+function saveData(name,value,csv=false){
+  const link=document.createElement('a')
+  link.download=name+(csv?'.csv':'.json')
+  link.href=URL.createObjectURL(new Blob([csv?value:JSON.stringify(value,null,2)],{type:csv?'text/csv;charset=utf-8':'application/json'}))
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+}
+function act(m){
+  if(!who())return
+  const body={turn:s.turn,duel:s.duel?.id,...m}
+  if(admin)body.as=who().id
+  selected=null;mode='move'
+  return send(body)
+}
+function destination(to){
+  const a=s.actions[who()?.id]?.find(a=>a.to===to&&a.op===mode)
+  if(!a)return
+  inspect=null
+  if(a.target){selected=to;render()}
+  else act(a)
+}
+function rerenderModal(){
+  if(sheet==='seats')seats()
+  if(sheet==='manage')manage()
+  if(sheet==='editor'){
+    walls=new Set(s.map.walls);historyStack=[];editor()
+  }
+}
+async function hostUpdate(m){
+  if(await send(m))rerenderModal()
+}
+async function handleButton(name,v){
+  switch(name){
+    case 'dismiss':dismissed=s.result?.id;render();break
+    case 'room':case 'close':return closePanel()
+    case 'audio':
+      audioCtx??=new (window.AudioContext||window.webkitAudioContext)()
+      await audioCtx.resume();muted=!muted;sound('pickup');render();break
+    case 'project':
+      if(offline){projectorOnly=true;render();toast('Practice display. Use the back arrow to return to controls.')}
+      else window.open('/board?i='+urlIndex,'_blank','noopener')
+      break
+    case 'fullscreen':
+      if(document.fullscreenElement)document.exitFullscreen()
+      else document.documentElement.requestFullscreen?.()
+      break
+    case 'back':projectorOnly=false;render();break
+    case 'help':help();break
+    case 'qr':sheet='qr';modal(tr('Join on your phone'),qr(true));break
+    case 'copy':
+      try{await navigator.clipboard.writeText(s.urls[urlIndex]);toast('Join address copied')}
+      catch{toast(s.urls[urlIndex])}break
+    case 'address':urlIndex=(urlIndex+1)%s.urls.length;render();if(sheet==='qr')modal(tr('Join on your phone'),qr(true));break
+    case 'seats':seats();break
+    case 'settings':settings();break
+    case 'manage':manage();break
+    case 'local':portraitDraft=null;sheet='local';formAvatar=firstAvailable();modal(tr('Local player'),joinForm(true));break
+    case 'profile':editProfile(+v);break
+    case 'auto':await hostUpdate({op:'takeover',id:+v});break
+    case 'avatar':formAvatar=+v;chooseAsset(null);break
+    case 'camera':$('#cameraFile').click();break
+    case 'upload':$('#photoFile').click();break
+    case 'resetPhoto':if(avatarTaken(formAvatar))formAvatar=firstAvailable();chooseAsset(null);break
+    case 'pin':inspect=inspect===+v?null:+v;selected=null;mode='move';render();break
+    case 'unpin':inspect=null;render();break
+    case 'remove':await hostUpdate({op:'remove',id:+v});break
+    case 'bot':await hostUpdate({op:'add',bot:true});break
+    case 'balance':await hostUpdate({op:'balance'});break
+    case 'demo':case 'start':case 'pause':case 'skip':await send({op:name});break
+    case 'return':await send({op:'lobby'});break
+    case 'end':modal(tr('End this game?'),`<p>${tr('Scores and positions will reset. Players stay in the room.')}</p>${btn('return',tr('End game'),'wide danger')}`);break
+    case 'editor':walls=new Set(s.map.walls);historyStack=[];editor();break
+    case 'undo':if(historyStack.length)walls=historyStack.pop();drawEditor();break
+    case 'clear':historyStack.push(walls);walls=new Set();drawEditor();break
+    case 'shuffle':
+      await hostUpdate({op:'config',cfg:{seed:Math.floor(Math.random()*999999),open:false},walls:null});break
+    case 'apply':
+      if(await send({op:'config',walls:[...walls]})){rerenderModal();toast('Maze saved. Routes recalculated.')}break
+    case 'exportMap':saveData('RelicRun-maze',{cfg:s.cfg,walls:[...walls]});break
+    case 'importMap':$('#readMap').click();break
+    case 'bank':bankDraft=s.bank.slice();showBank();break
+    case 'delete':bankDraft.splice(+v,1);showBank();break
+    case 'saveBank':if(await send({op:'bank',bank:bankDraft})){storage.set('questions',JSON.stringify(bankDraft));closePanel();toast('Challenge bank saved')}break
+    case 'bankBack':importDraft=null;pendingBank=null;showBank();break
+    case 'replaceDraft':case 'appendDraft':{
+      const names=new Set(bankDraft.map(promptKey))
+      const next=name==='replaceDraft'?pendingBank:[...bankDraft,...pendingBank.filter(q=>!names.has(promptKey(q)))]
+      if(next.length>200)throw Error('Use up to 200 questions. Try Replace.')
+      bankDraft=next;pendingBank=null;importDraft=null;showBank();toast('Draft ready. Save bank to apply.');break
+    }
+    case 'template':saveData('quiz-template',QuizCSV.template,true);break
+    case 'importBank':$('#readBank').click();break
+    case 'exportBank':saveData('RelicRun-challenges',bankDraft);break
+    case 'phoneMap':phoneMap=!phoneMap;render();break
+    case 'seat':inspect=null;localSeat=+v;selected=null;mode='move';render();break
+    case 'pass':case 'switch':act({op:name});break
+    case 'aim':case 'walk':case 'cancel':selected=null;mode=name==='aim'?'shoot':'move';render();break
+    case 'dir':{
+      const opts=s.actions[who().id].filter(a=>a.d===+v&&a.op===mode)
+      if(opts.length===1)destination(opts[0].to)
+      else if(opts.length){selected=opts[0].to;render()}
+      break
+    }
+    case 'step':destination(v);break
+    case 'choose':act({op:'choose',type:v});break
+    case 'fire':case 'attack':{
+      const a=s.actions[who().id].find(m=>m.to===selected&&m.op===mode)
+      if(a)act(a);break
+    }
+    case 'judge':await send({op:'judge',duel:s.duel.id,id:+v});break
+    case 'hand':act({op:'answer',value:+v});break
+  }
+}
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('shade'))return closePanel()
+  const b=e.target.closest('[data-do]'),tile=e.target.closest('[data-tile]')
+  if(b&&!b.disabled)handleButton(...b.dataset.do.split(':')).catch(err=>toast(err.message))
+  else if(tile)destination(tile.dataset.tile)
+})
+function edgeStroke(node){
+  const id=node?.dataset.wall
+  if(!id||paint.ids.has(id))return
+  paint.ids.add(id)
+  if(paint.draw)walls.add(id);else walls.delete(id)
+  node.style.stroke=paint.draw?'#7affd8':'#0a3846';node.style.strokeWidth=9
+}
+document.addEventListener('pointerdown',e=>{
+  const id=e.target.dataset.wall
+  if(sheet!=='editor'||!id)return
+  e.preventDefault();historyStack.push(new Set(walls))
+  paint={ids:new Set(),draw:!walls.has(id)};edgeStroke(e.target)
+})
+document.addEventListener('pointermove',e=>{if(paint)edgeStroke(document.elementFromPoint(e.clientX,e.clientY))})
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{if(paint){paint=null;if(sheet==='editor')drawEditor()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()})
+document.addEventListener('change',async e=>{
+  const n=e.target
+  if(n.name==='language')return changeLanguage(n.value)
+  if(n.dataset.team)return hostUpdate({op:'team',id:+n.dataset.team,team:+n.value})
+  if(n.name==='kind'){
+    const a=$('[name=number]');a.hidden=['physical','quiz'].includes(n.value);a.required=!a.hidden
+    a.type=n.value==='text'?'text':'number';a.value='';a.placeholder=n.value==='text'?tr('Correct text'):tr('Numerical answer')
+    $('#options').hidden=n.value!=='quiz'
+    document.querySelectorAll('#options input').forEach(x=>x.required=n.value==='quiz')
+  }
+  if(n.type!=='file'||!n.files[0])return
+  try{
+    const file=n.files[0];n.value=''
+    if(['cameraFile','photoFile'].includes(n.id)){
+      const submit=n.form.querySelector('button:not([type])')
+      submit.disabled=true
+      try{
+        const pic=await resizePortrait(file)
+        if(n.isConnected)chooseAsset(pic)
+      }finally{submit.disabled=false}
+      return
+    }
+    if(file.size>2*1024*1024)throw Error('Use a file below 2 MB.')
+    const raw=await file.text()
+    if(n.id==='readMap'){
+      const data=JSON.parse(raw)
+      if(!data.cfg||!Array.isArray(data.walls))throw Error('Pick a maze export.')
+      await hostUpdate({op:'config',cfg:{open:false,assist:true,portals:0,...data.cfg},walls:data.walls})
+    }else importQuestions(raw,!file.name.toLowerCase().endsWith('.json'))
+  }catch(err){toast(err.message)}
+})
+document.addEventListener('input',e=>{if(e.target.name==='value')answerDraft=e.target.value})
+document.addEventListener('submit',async e=>{
+  e.preventDefault()
+  const f=e.target,data=Object.fromEntries(new FormData(f))
+  if(f.id==='profile')return saveProfile()
+  if(['join','local'].includes(f.id)){
+    const local=f.id==='local'
+    if(await send({op:local?'add':'join',name:data.name,avatar:formAvatar,team:+data.team,photo:portraitDraft})){
+      portraitDraft=null
+      if(local)seats()
+    }
+  }
+  if(f.id==='keyForm'){
+    try{previewImport(importDraft.read(Number(data.row)-1,new FormData(f).getAll('col').map(Number)))}
+    catch(err){toast(err.message)}
+  }
+  if(f.id==='config'){
+    const cfg={goal:data.goal,open:data.open==='1',portals:Number(data.portals)}
+    for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
+    for(const k of ['boosts','bows','physical','assist'])cfg[k]=!!data[k]
+    if(await send({op:'config',cfg}))closePanel()
+  }
+  if(f.id==='question'){
+    if(!data.prompt.trim())return
+    const row=[data.kind,data.prompt]
+    if(data.kind==='quiz')row.push([0,1,2,3].map(i=>data['option'+i]))
+    else if(data.kind==='text')row.push(data.number)
+    else if(data.kind!=='physical')row.push(+data.number)
+    bankDraft.unshift(row);showBank()
+  }
+  if(f.id==='guess')await act({op:'answer',value:s.duel.type==='text'?data.value:Number(data.value)})
+})
+async function init(){
+  if(projectorOnly)urlIndex=Math.max(0,parseInt(new URLSearchParams(location.search).get('i'),10)||0)
+  $('#sky').innerHTML=Art.forest()
+  setInterval(updateClock,250)
+  if(offline){
+    practice=new Game()
+    practice.admin({op:'config',cfg:{teams:0}})
+    practice.add(localize('You','Te'),0,'local')
+    for(let i=1;i<6;i++)practice.add(null,null,'bot')
+    try{if(storage.get('questions'))practice.admin({op:'bank',bank:JSON.parse(storage.get('questions'))})}catch{}
+    connection='';receive(JSON.parse(JSON.stringify(practice.view(null,true))))
+    setInterval(()=>{if(practice.tick())receive(JSON.parse(JSON.stringify(practice.view(null,true))))},160)
+  }else{
+    if(admin){
+      const res=await fetch('/host-key')
+      if(!res.ok)throw Error(localize('Open the host page on the Mac. ','A Macen nyisd meg a játékvezető oldalát! ')+'http://127.0.0.1:'+location.port+'/host')
+      key=(await res.json()).key
+    }
+    connect()
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)connect()})
+  }
+}
+init().catch(err=>{stage.innerHTML=`<main class="phone"><div class="panel">${esc(err.message)}</div></main>`})
+

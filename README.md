@@ -1,0 +1,95 @@
+# Relic Run
+### A local party game for 2–15 players · v0.3.0
+
+![Fifteen players in round seven of a simulated Relic Hunt](RelicRun-Board.png)
+
+## Try a game in a minute
+
+Open **RelicRun.html** in a desktop browser. Click **Start game**. You are the fox, and five bots take the other seats. When your character glows, tap the highlighted board tile or the six-way control. The first turn is randomized. Striped gold bars mark walls. Green arrows show open steps. Red swords mark a duel. To try the team display, open **Game settings** beside the objective and set **Teams** to **3 teams** before starting. The six practice seats will split into three pairs.
+
+This file runs by itself, including the editor and questions. Its Projector button previews the display in the same window. Use the back arrow to resume control. To connect actual phones use the Mac server below.
+
+## Update an existing room
+
+Finish the current game and export any custom maze and challenge bank you want to keep. Stop the old host with **Control+C**, open **Start.command** in the updated folder and reload the host, projector and player tabs. Scan the new QR code to rejoin. A server restart clears seats and scores. The new movement and answer rules need the updated server and browser files together.
+
+## Host the room
+
+1. Unzip the complete folder. Put the Mac and phones on the same trusted Wi-Fi. Connect the TV or projector as an extended display if possible.
+2. Double-click **Start.command**. It finds Node.js on the Mac and opens the host window. Keep Terminal open. If launching the shortcut is unavailable, open Terminal in the extracted folder and run `node server.js --open`. Use a supported [Node.js LTS](https://nodejs.org/en/download) such as 24. No package install is needed.
+3. In the host window choose **Projector**. Move that tab into its own window on the TV and use the full-screen button. The host can stay private on the Mac. The host is at [127.0.0.1:4173/host](http://127.0.0.1:4173/host) and the board at [127.0.0.1:4173/board](http://127.0.0.1:4173/board).
+4. Players scan the QR code in the lobby with their cameras, or type the complete displayed address including `http://` and the port. Each picks a unique nickname and a character. **Take photo** and **Upload photo** also work at this step. The device may present a camera or a file picker. Only choose a picture you want the room to see. Leave the team on **Auto assign** for balanced groups. A fresh browser profile is one seat. After joining a team, look under **Your teammates** for their names and photos or avatars. The count excludes you. The list updates automatically when players join or the host changes assignments. During play, scroll below the controls to see it again.
+5. Use the settings button beside the objective to change the rules. **Manage** assigns teams and removes seats. **Add bot** fills an empty seat. Every configured team needs at least one player. Click **Start game**.
+6. Stop the server with **Control+C** in Terminal when finished. Export maps and question banks before quitting. The server keeps the current game in memory.
+
+## Choose a language and picture
+
+Select **English** or **Magyar** at the top of the screen before joining or during play. Each phone remembers its choice in that browser at that address. The Mac host and projector have separate menus. Players sharing the Mac use the same menu. Switching keeps the same turn, timer, question, answer positions and typed guess.
+
+All 73 built-in prompts have both versions. Custom content appears as supplied. To provide both languages, see the CSV example below. Team letters stay the same even when the name changes, so **A · Ember** and **A · Parázs** are the same team.
+
+Open **Edit profile** beside your name in the lobby or below your controls during a match. Choose **Take another photo**, upload an image or tap an available animal, including the hen. Use **Save profile** to update everyone’s view. Cancel keeps the old picture. On the Mac use **Manage** or **Manage match** for a local player. Finish your own duel before editing. The clock keeps running.
+
+## First session presets
+
+| Players | Sides | Board | Relics | Turn clock |
+| --- | --- | --- | --- | --- |
+| 2 people testing | 2 teams | 61 tiles | 2 | Untimed |
+| 5 | Free-for-all | 61 tiles | 3 | 15 seconds |
+| 10 | 2 teams of 5 | 91 tiles | 4 | 30 seconds |
+| 15 | 3 teams of 5 | 91 tiles | 4 | 30 seconds |
+
+For a first room game, explain the six arrows and run a practice duel. Try Treasure Run after everyone knows how to move. With an uneven group try **Treasure Run** with the shorter-route option turned on. The host can also add bots to equalize team sizes.
+
+## What to tell players
+
+- **Relic Hunt** awards the first complete set. Collect one of every displayed shape. Look for the diamond, star, heart, triangle, moon and cross. The phone lists the shapes still needed, and collected ones get check marks. Everyone on a team contributes. Each side can collect each site once, and collected relics survive defeats.
+- **Treasure Run** starts with a shared chest. Equal teams race to the center. Smaller teams get shorter routes when assistance is on, so the chest can move away from center. Bring it to your own starting flag. A defeated carrier drops the chest.
+- During your side's turn, everyone on that side can act once. Walk, fire a bow or pass. Striped gold walls stop movement and arrows. **Edge** marks the board boundary. Teammates can travel together. All flags are safe. Follow the glowing ring to see who can act.
+- **Team letters** match the flags, roster and controller. A·3 means three players from A on that tile. Select a ready teammate on the scoreboard to isolate their exits. Select again to restore the team view.
+- Choose a direction marked with crossed swords to challenge a rival. **The defender chooses the contest** on their phone within 15 seconds. If time runs out the game selects rock, paper, scissors. The loser returns to base. A group on one tile defends one member at a time, starting with the chest carrier.
+- **Portals** work as soon as your move ends on one. Find the other gate with the same color and symbol. For example, both turquoise gates carry a wave. The jump costs no extra action. Walk off normally on your next turn. Passing over a gate during a boost skips it. A rival can defend either end, and two guarded ends can mean two duels on one move.
+- **Check your answer** after a quiz, short answer, history, math or estimation duel. Once both answers are in or time runs out, the projector shows the solution. Your phone also shows your response and any numerical difference. In closest-guess contests the nearer answer can win even if it is inexact. A tie leads to rock, paper, scissors. Close the card with **×** when ready. The game continues while the card is open.
+- **Bow** fires up to five straight hexes. The first player blocks the arrow. A successful shot sends a rival home and leaves the bow on the target tile. A defeated archer drops their bow too.
+- **Boosts** power the next walk. Pick the direction and then the distance. Move up to two, three, or as far as the clear lane allows. Only the landing tile pays out.
+- Open **Map** on a phone to see the local board. Tap a legal tile or use the pad. The inventory shows the shared set.
+
+## Customize
+
+In **Game settings**, choose **Open · no walls** for a clear field in either mode. Set **Portal pairs** to 0–6. Two pairs place four gates. **Treasure Run · shorter routes for smaller teams** is on by default. After assigning players, check the assisted round trips in the lobby or open **Maze editor** for the saved map’s route estimates. The advantage is intentional. It can reduce a numerical disadvantage without guaranteeing equal win rates.
+
+**Maze editor** lets you drag over interior edges. Start on a wall to erase. **Undo** reverses a stroke. **Clear** creates an open draft. **Save & rebalance** rejects disconnected maps and updates the estimated routes. **New maze** immediately regenerates the board. Export a favorite layout before replacing it. The editor displays ideal turns for the saved map and current team sizes. Aim for a gap of zero or one when teams are equal.
+
+**Challenges** starts with 73 prompts. Add number guesses, historical dates, short answers, four-option quizzes or in-room tasks. A category cycles through its deck before repeating. Enter the correct quiz option first. The game shuffles the four choices. **Save bank** applies the changes. Only humans can use the optional in-room category after the host enables it in settings. Either participant may switch to rock, paper, scissors. Keep tasks voluntary and accessible. The host judges the winner.
+
+### Import a quiz
+
+In the lobby open **Challenges → CSV / JSON**. Import runs in the host browser. Keep the projector on its separate board window so the answer bank stays on the Mac.
+
+- **Google Forms responses** — Download the responses as CSV and unzip the download if necessary. Submit a complete correct response yourself if you need a key. Choose its response number, counting from 1 below the header. Check only the quiz columns. Review the correct answers. Numbers become closest guesses and words become short answers. The game never assumes that the highest score is correct. Try `examples/forms-responses.csv`, response **2**, selecting both questions.
+- **Multiple choice** — Use **Get CSV template** or `examples/quiz-template.csv`. Supply the correct option letter A–D or the exact correct text. Provide all four options for a quiz. The review puts the correct answer first. The game shuffles the options in play.
+- **Apply** — Choose **Append** to skip existing prompts or **Replace** for a fresh draft. Click **Save bank** to activate up to 200 challenges. Export the bank as JSON before stopping the Mac server. Reimport it next time. The standalone practice file can also keep its last saved bank in browser storage.
+
+For two languages use `English || Magyar` in the prompt and each word answer. Numeric keys and names common to both languages need only one value. For example, enter `What is the capital of Portugal? || Mi Portugália fővárosa?` and `Lisbon || Lisszabon` for a short answer. Either spelling scores on either phone. For a four-choice question put both languages together in each option cell and mark the correct option with A, B, C or D. Both players get the same shuffled positions. The included CSV template shows six examples. Existing single-language files still work.
+
+A maze JSON export includes settings and walls. Returning to the lobby keeps players seated. Map and challenge exports exclude photos, the roster and scores.
+
+## First two-phone check
+
+1. Set two teams, 61 tiles and untimed play. Choose Treasure Run. In Game settings select **Open · no walls** and zero portal pairs for a short rehearsal. Join one phone per team.
+2. Start the game. With opposite flags, each player can walk straight toward the other on the horizontal row. Step onto the first rival encountered. Set one phone to Magyar. The defender chooses Knowledge quiz or Műveltségi kvíz. Lock one answer and verify that no solution appears yet. Lock the other and compare the two cards. The losing player returns home.
+3. Reload a phone using the same browser and address. Verify its character returns. Pause and resume. Try **Manage match** and switch a phone to auto-play and back.
+4. Return the chest to its matching flag, check the win banner and return to the lobby. Restore **New maze** before playing a normal game.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The host opens but phones time out | Verify the same Wi-Fi and the exact LAN address. Guest networks often isolate clients. Use a private router. If macOS prompts for incoming connections, allow the intended Node process on this trusted network. Keep the firewall enabled. |
+| The code points to a different interface | Choose **Change network** in the host lobby before opening the projector. Restart after changing networks. Phones must use the LAN address. The loopback address works only on the Mac. |
+| A phone slept or disconnected | Reopen the same URL in the same browser. Use **Manage match** to enable auto-play temporarily. Switch it off when the person returns. A new browser cannot reclaim an existing seat mid-match. |
+| A turn or duel is stuck | Use **Skip** to end a normal turn, or **Void** to cancel a duel. Check the game is resumed. |
+| Port 4173 is busy | Run `PORT=4174 node server.js --open` and use the addresses printed by that instance. |
+| The file preview is blank | Open the extracted standalone HTML directly in Safari or Chrome. A file previewer may prevent JavaScript from running. |
+
+See **RelicRun-Technical.md** for the design decisions, commands, balance experiment and extension guide.

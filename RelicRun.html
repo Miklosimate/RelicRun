@@ -1,0 +1,3332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081923">
+<title>Relic Run · Maze arena</title>
+<style>*{box-sizing:border-box}
+:root{color-scheme:dark;--sun:#ffca58;--aqua:#6de6cf;--text:#fff8e9;--muted:#a3bacc;--line:#ffffff1a;--bg:#0e2234;--font:"Avenir Next","Trebuchet MS",system-ui,sans-serif}
+html,body{margin:0;min-height:100%;background:#0b1c2a;color:var(--text);font:600 15px/1.35 var(--font);-webkit-font-smoothing:antialiased}
+body{background:transparent}
+#sky{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#sky:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 55%,#05122680),linear-gradient(0deg,#020f21b3,transparent 30%)}
+#root{position:relative}
+h2,h3,p{margin:0}
+h2{font-size:clamp(23px,2.1vw,34px);line-height:1.13;font-weight:800;letter-spacing:-.9px}
+h3{display:flex;align-items:center;gap:7px;line-height:1.28;font-size:17px;font-weight:750}
+h3 span{color:var(--muted);font-size:14px}
+p{color:#c1d5df;font-size:15px;font-weight:500;line-height:1.55}
+b,strong{font-weight:750}
+small{display:block;color:var(--muted);font-size:13px;font-weight:550;line-height:1.45}
+svg{flex-shrink:0;vertical-align:middle}
+button,input,select{font:inherit;color:inherit;min-width:0}
+button{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;cursor:pointer;background:#213b50;border:1px solid #ffffff17;border-radius:11px;font-size:14px;font-weight:700;transition:background .16s,filter .16s,transform .15s;touch-action:manipulation;white-space:nowrap}
+button:active:not(:disabled){transform:translateY(2px)}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+@media(hover:hover){button:hover:not(:disabled){filter:brightness(1.2);background-color:#2d4960}button.text:hover,button.quiet:hover{color:white;background:#ffffff0e}}
+button.square{width:39px;height:39px;min-height:0;padding:0;flex-shrink:0}
+button.quiet,button.text{background:transparent;border-color:transparent;color:var(--muted)}
+button.text{color:var(--aqua);padding:3px 4px;min-height:30px;font-weight:650}
+button.outline{border-color:#8fa4b259;background:#1931479c}
+button.on{color:var(--sun);background:#f9c26516;border-color:#ffc95150}
+button.wide{width:100%;flex-shrink:0;min-height:44px}
+button.primary{background:linear-gradient(#ffdb78,#ffbb3b);color:#322212;border-color:#ffe9ac;box-shadow:0 4px 0 #b46522,0 6px 18px #ffad2a1c;min-height:46px;font-size:16px;font-weight:800}
+button.primary.wide{min-height:52px;font-size:18px;border-radius:14px}
+button.soft{background:#193349;border-color:#355068}
+button.danger{background:#822f43}
+.shell{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header,.tools,nav,.brand,.practice,.seg,.spread,.live,.row,.legend,.legend span,.members,.members>div,.clock,.hostbar,.me,.bag,.gear{display:flex;align-items:center}
+header{height:clamp(68px,9vh,94px);padding:0 3vw;background:#091729ce;border-bottom:1px solid #ffffff1a;position:relative;justify-content:space-between;gap:16px;flex-shrink:0}
+.brand{font-family:Impact,"Avenir Next Condensed","Arial Narrow",sans-serif;font-size:clamp(26px,2.25vw,40px);font-weight:900;letter-spacing:1.1px;line-height:1;gap:7px;text-shadow:0 3px #44281b;white-space:nowrap}
+.brand>span{transform:skew(-6deg)}
+.brand b{color:var(--sun);font-weight:900}
+nav{height:100%;gap:clamp(10px,1.8vw,40px)}
+nav button,nav button.on{height:100%;border-radius:0;color:#aabed0;background:transparent;border:0;border-bottom:3px solid transparent;padding:4px 4px 0;font-size:15px}
+nav button.on{border-bottom-color:var(--sun);color:var(--sun)}
+.tools{gap:7px}
+.tools .practice{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#b1ccdf}
+#network:empty{display:none}
+#network{color:var(--sun)}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27.7vw,490px);gap:2vw;padding:clamp(18px,3.8vh,46px) 3vw clamp(18px,3.8vh,46px) 2vw}
+.arena{min-width:0;min-height:0;display:flex;position:relative;flex-direction:column;align-items:center}
+.boardFrame{flex:1;width:100%;min-height:0}
+.board{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 13px 10px #020d1b73);user-select:none;-webkit-user-select:none}
+.board .float{animation:bob 3s ease-in-out infinite}
+.board .pulse{animation:pulse 1.5s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes pulse{50%{opacity:.5;stroke-width:7px}}
+.legend{gap:clamp(14px,2.1vw,40px);padding:8px 22px;background:#061426b8;border:1px solid #aac3df2b;box-shadow:0 5px 16px #04122447;border-radius:50px;justify-content:center;margin-top:12px}
+.legend span{font-size:14px;color:#d4e4ed;gap:6px}
+.panel{display:flex;flex-direction:column;min-height:0;gap:clamp(12px,1.9vh,24px);background:linear-gradient(150deg,#142c40f7,#0b1d30fa 70%);border:1px solid #98bed344;border-radius:24px;padding:clamp(18px,1.72vw,32px);box-shadow:0 16px 55px #03102260,inset 0 1px #ffffff0d;overflow:auto;scrollbar-width:thin}
+.panel>*{flex-shrink:0}
+.spread{justify-content:space-between;gap:10px}
+.live{border-radius:24px;font-size:12px;font-weight:750;color:#83ecc6;background:#35d4a614;border:1px solid #57deb035;gap:7px;line-height:1;padding:7px 10px}
+.live i{display:inline-block;background:currentColor;border-radius:6px;width:7px;height:7px;box-shadow:0 0 10px #40edab88}
+.joinBox{display:flex;align-items:center;justify-content:flex-start;gap:16px}
+.qr{padding:0;line-height:1;overflow:hidden;border:0;flex-shrink:0}
+.qr img{width:clamp(98px,8.5vw,154px);display:block}
+.joinBox strong{font-size:18px}
+.joinBox small{margin:3px 0}
+.joinBox .copy{display:flex;padding:2px 0;min-height:26px;font-size:13px;letter-spacing:.25px;background:transparent;color:var(--aqua);border:none}
+.joinBox.large{flex-direction:column;text-align:center;padding:8px 0}
+.joinBox.large button{margin:auto}
+.large img{width:min(35vh,300px,68vw)}
+.project .large img{width:min(24vh,240px,20vw)}
+.rules{border-block:1px solid var(--line);padding:clamp(10px,1.7vh,25px) 0}
+.rules>div{display:flex;align-items:center;gap:9px}
+.rules strong{font-size:17px}
+.list{flex:1 1 0;min-height:85px;overflow:auto;scrollbar-width:thin}
+.row{gap:11px;padding:8px 4px;border-bottom:1px solid #d5faff0f;font-size:14px}
+.row:last-child{border:0}
+.row .name{flex:1;min-width:0}
+.name b{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:15px}
+.name small{font-size:12px}
+.row>span{font-size:13px}
+.row select{padding:6px 8px;width:auto;min-width:85px;max-width:128px}
+.foot,.controller,.choice,.duel,.victory,.help,#metrics,.editorTools,form{display:flex;flex-direction:column;gap:12px}
+.foot{padding-bottom:4px}
+.empty,.victory{display:flex;align-items:center;text-align:center;justify-content:center;flex-direction:column}
+.empty{height:100%;gap:6px}
+.empty .buddies{display:flex;margin-bottom:6px}
+.buddies svg{margin:0 -4px;transform:rotate(-10deg)}
+.buddies svg:nth-child(2){transform:translateY(-8px) scale(1.1);z-index:1}
+.buddies svg:last-child{transform:rotate(12deg)}
+.victory{padding:15px 0}
+.victory h3,.victory h2{justify-content:center}
+.victory p,.row,.score,.event,.dialog,.duel{overflow-wrap:anywhere}
+.clock{gap:5px;font-weight:750;color:var(--sun);font-variant-numeric:tabular-nums}
+.event{padding:11px 14px;border:1px solid #ffca5828;background:#ffca580b;color:#ffe4a6;border-radius:12px;font-size:14px}
+.score section{padding:10px 12px;border:1px solid transparent;border-bottom-color:var(--line)}
+.current{background:#ffffff0a;border:1px solid var(--team)!important;border-radius:12px}
+.members{flex-wrap:wrap;gap:5px 12px;margin-top:5px}
+.members>div{font-size:13px;gap:4px}
+.members .spent{opacity:.55}
+.bag span{display:inline-flex;margin:0 -1px}
+.bag .missing{filter:grayscale(.8);opacity:.28}
+.hostbar,.seg{gap:8px;flex-wrap:wrap}
+.hostbar button:not(.square),.seg>*:not([hidden]){flex:1}
+.hostbar{margin-top:auto}
+.me{gap:10px}
+.inventory{margin-left:auto;text-align:right;font-size:13px}
+.gear{color:var(--sun);font-size:14px;gap:4px;justify-content:center}
+.controller,.choice{text-align:center}
+.controller .me{text-align:left}
+.pad{width:min(100%,264px);height:222px;align-self:center;position:relative;margin:0 auto}
+.pad button,.pad>div{position:absolute;top:var(--y,50%);left:var(--x,50%);transform:translate(-50%,-50%)!important}
+.pad button{border:2px solid #5ccdc6;background:#1f5664;min-height:0;height:65px;width:72px;display:flex;flex-direction:column;gap:0;line-height:1.05;border-radius:19px;color:#a8ffe5}
+.pad button.target{background:#743e30;color:#ffdca5;border-color:#ffb364}
+.pad button:disabled{background:#152a3a;color:#788b98;border-color:#455a6e}
+.pad b{font-size:27px;font-family:Arial,sans-serif}
+.pad span{font-size:11px}
+.rps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rps button{padding:8px 3px;min-height:64px}
+.versus{display:flex;align-items:center;justify-content:space-around;gap:6px}
+.versus>div{flex:1;text-align:center;display:flex;align-items:center;flex-direction:column}
+.versus em{color:var(--sun);font-size:22px;font-weight:900}
+.shade{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:#030f20b8;backdrop-filter:blur(8px);padding:14px}
+.dialog{width:min(490px,100%);max-height:93vh;max-height:93dvh;padding:25px;gap:18px;background:linear-gradient(145deg,#172e42,#0b1e31)}
+.dialog.editor{width:min(1120px,100%)}
+.editLayout{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:24px}
+#canvas{height:min(68vh,660px);touch-action:none;user-select:none}
+.edge{cursor:crosshair}
+.edge:hover{stroke:#99fff1}
+.editorTools{align-self:center;gap:18px}
+.costs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.costs>div{display:flex;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:7px;background:#ffffff0a;font-size:14px}
+.good{color:var(--aqua)}
+.warn{color:#ffb377}
+form{gap:16px;padding-bottom:5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+label:not(.check){display:flex;flex-direction:column;gap:7px;font-size:14px}
+input,select{border:1px solid #496072;background:#0a1c2c;padding:11px 13px;width:100%;border-radius:10px;font-size:16px}
+input::placeholder{color:#7d98ae}
+input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:var(--aqua)}
+.check{display:flex;gap:10px;align-items:center;font-size:14px}
+.list.questions,.list.seats{flex:1 1 auto;min-height:110px;max-height:42vh}
+.questions .spread{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+.questions b{color:var(--sun)}
+.picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.picker button{padding:4px 1px;background:#091b2b;border:2px solid transparent}
+.picker button.picked{border-color:var(--sun);background:#73572d}
+.help p{margin-bottom:6px}
+#toast{display:none;position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#ffdf92;color:#332209;font-weight:700;padding:12px 20px;box-shadow:0 4px 22px #0005;border-radius:14px;z-index:40;width:max-content;max-width:90vw;text-align:center}
+#toast.show{display:block}
+.phone{margin:auto;width:min(100%,495px);display:flex;flex-direction:column;gap:15px;padding:20px 14px calc(22px + env(safe-area-inset-bottom))}
+.phone .brand{font-size:29px}
+.phone .panel{padding:20px;gap:19px}
+.phone .board{height:auto;max-height:44vh}
+.phone .pad{height:248px;width:min(100%,305px)}
+.phone .pad button{width:76px;height:73px}
+.phone .controller{gap:16px}
+.phone .text{min-height:40px}
+@media(min-width:1500px){.main{padding-left:4vw;padding-right:4vw}.project .score section{font-size:21px}.project .members>div{font-size:16px}.row{padding-block:11px}.row .name b{font-size:17px}.panel{gap:2.1vh}}
+@media(max-height:820px) and (min-width:841px){.main{padding-block:18px}.panel{gap:11px;padding:17px}.row{padding-block:5px}.foot{gap:8px}.rules{padding-block:9px}.controller{gap:7px}.pad{height:193px}.pad button{height:57px}.legend{margin-top:5px;padding-block:5px}.empty .buddies{display:none}}
+@media(max-width:1110px){.tools .practice{display:none}header{padding-inline:2vw}nav{gap:10px}nav button{font-size:13px}nav button svg{display:none}.main{grid-template-columns:minmax(0,1fr) 326px}.legend{gap:14px}.legend span{font-size:13px}.brand{font-size:24px}}
+@media(max-width:840px){header{height:auto;flex-wrap:wrap;padding:9px 14px 0;gap:4px}.tools{gap:2px}.tools button{padding-inline:8px;font-size:12px}.tools .square{width:32px}.brand{font-size:21px;gap:3px}.brand svg{width:34px;height:42px}
+nav{order:3;justify-content:space-between;width:100%;height:44px}.shell{overflow:visible;height:auto}.main{display:flex;flex-direction:column;padding:14px;gap:20px}.arena{height:min(88vw,65vh)}.legend{padding:4px 12px;margin-top:5px;gap:10px}.legend span{font-size:12px;gap:3px}.legend svg{width:23px}
+.panel .list{flex:auto;max-height:48vh}.editLayout{display:block}#canvas{height:min(75vw,51vh)}.dialog{padding:18px;gap:14px}.editorTools{gap:12px}.empty{padding:15px}.main>.panel{width:min(100%,520px);margin:auto}.seg button{font-size:13px;padding:6px}.dialog.editor{width:min(100%,600px)}.tools .outline svg{display:none}}
+@media(max-width:400px){.picker{gap:4px}.picker svg{width:39px}.phone .panel{padding:15px}.tools .quiet:nth-last-child(3){display:none}.inventory svg{width:23px}.phone{padding:10px}.row{gap:6px}.dialog{padding:14px}.phone .pad button{width:68px}.seg button{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.compact section{display:flex;align-items:center;justify-content:space-between;padding:3px 4px;gap:4px}
+.compact .spread{display:contents}
+.compact .members{order:-1;margin:0}
+.compact .members span{display:none}
+.compact .bag svg{width:23px;height:24px}
+.compact b{font-size:13px;margin-right:auto}
+.project .compact section{padding-block:1px}
+.project .compact .members svg{width:27px;height:27px}
+.answer{white-space:normal;overflow-wrap:anywhere}
+#options:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.picker button:disabled{opacity:.23;filter:grayscale(1)}
+
+/* High contrast projector and controller cues */
+.teamName{display:inline-flex;align-items:center;gap:.45em;color:var(--team);font-weight:800;vertical-align:middle}
+.code{display:inline-grid;place-items:center;background:var(--team);color:#071325;border-radius:.32em;min-width:1.45em;height:1.45em;font:900 .95em/1 Arial,sans-serif;letter-spacing:0}
+.score:not(.compact) section{border-left:5px solid var(--team);background:linear-gradient(90deg,color-mix(in srgb,var(--team) 10%,transparent),transparent);border-radius:8px;margin:6px 0}
+.score:not(.compact) section.current{border-left-width:5px!important}
+.score:not(.compact) .teamName{font-size:1.1em}
+.members button.member{border:1px solid var(--team);border-radius:10px;font-size:13px;padding:2px 6px;max-width:100%;white-space:normal;overflow-wrap:anywhere;gap:4px}
+.members .member.pinned{background:var(--team);color:#071325;outline:2px solid white}
+.members .spent{opacity:.64}
+.legend{gap:clamp(7px,1vw,21px);padding:6px 16px;flex-wrap:wrap;border-radius:20px;max-width:100%;flex-shrink:0}
+.legend span{font-size:clamp(12px,1vw,17px);gap:4px;white-space:nowrap}
+.pad button{padding:1px 3px;gap:3px}
+.pad button:disabled{opacity:1;color:#acbdc9}
+.pad button.barrier:disabled{background:#3a301f;color:#ffe383;border-color:#ffc647}
+.pad button.clear{background:#125246;color:#b1ffde;border-color:#61f3b1}
+.pad button.target{background:#682635;color:#fff4ec;border-color:#ff717c}
+.pad button span{font-size:clamp(10px,2.7vw,12px);white-space:normal;line-height:1.15}
+.pad button b{display:flex}
+.pad .edgeKey{border-style:dashed}
+.phone .pad{width:min(100%,328px)}
+.phone .pad button{width:min(29%,88px)}
+.categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.categories button{min-height:48px;white-space:normal;padding:5px;font-size:14px}
+.portraits{display:grid;gap:7px}
+#preview{display:flex;align-items:center;gap:14px}
+#preview:empty{display:none}
+#preview img{width:62px;height:62px;border:3px solid var(--aqua);border-radius:50%}
+.questions label,.questions>div{padding-block:7px}
+.questions label input{flex-shrink:0}
+#keyForm .list{max-height:37vh;flex-basis:auto}
+.me>div{min-width:0;overflow-wrap:anywhere}
+.me .inventory{flex-shrink:0}
+.phone .bag svg{width:clamp(18px,5.9vw,30px)}
+.dialog .check{text-align:left}
+@media(max-width:1100px){.legend{padding:5px 10px;gap:5px 10px}.legend span{font-size:12px}.legend span svg{max-width:24px}}
+@media(max-width:520px){.legend{gap:2px 9px}.phone .brand{font-size:24px}.project .legend span{font-size:12px}.dialog{gap:12px}.phone .panel{gap:10px}}
+
+.pad .stepCue{display:flex;align-items:center;justify-content:center;gap:1px}
+.bag .missing{filter:grayscale(.45);opacity:.54}
+.bag .collected{position:relative}
+.bag .collected::after{content:"✓";position:absolute;bottom:0;right:0;font:900 11px/13px Arial,sans-serif;text-align:center;width:13px;border-radius:50%;background:#76f6bf;color:#091c24;box-shadow:0 0 0 1px #0e2234}
+.trip{color:var(--sun)}
+.phone #network:empty{display:none}
+.joined{display:flex;align-items:center;gap:14px;overflow-wrap:anywhere}
+.joined h2{margin-top:7px}
+.teammates{padding-top:15px;border-top:1px solid var(--line)}
+.teammates .spread{flex-wrap:wrap}
+.teammates h3 svg{color:var(--team)}
+.teammates h3 span{font-variant-numeric:tabular-nums}
+.teammates>small{margin-top:12px}
+.teammates ul{display:flex;flex-wrap:wrap;gap:15px 6px;margin:16px 0 0;padding:0;list-style:none}
+.teammates li{display:flex;align-items:center;flex-direction:column;gap:4px;width:calc((100% - 18px) / 4);min-width:66px;text-align:center}
+.teammates li svg{max-width:100%;height:auto}
+.teammates li b{font-size:14px;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+.teammates li small{font-size:12px;line-height:1.1}
+@media(max-width:343px){.teammates li{width:calc((100% - 12px) / 3)}}
+
+.joined .text{margin-left:auto;white-space:normal;line-height:1.15;flex-shrink:0}
+.joined>div{min-width:0}
+.portraits button{white-space:normal;line-height:1.25}
+.picker button{min-width:0}
+.picker svg{max-width:100%}
+#profile{gap:12px}
+#profile>.seg{position:sticky;bottom:-1px;padding:8px 0;background:#0f2235}
+@media(max-width:385px){.joined{gap:8px}.joined .text{max-width:82px}.joined>svg{width:63px}.joined .live{font-size:11px;padding:6px}.dialog .picker svg{height:39px}}
+
+/* Each screen has a local language preference. Keep long translations tappable. */
+select.language{width:auto;min-width:88px;padding:8px 7px;font-size:14px;font-weight:650;cursor:pointer;background:#10293d;border-color:#58778b;color:#f5fbff}
+.phone .language{margin-left:auto}
+.phone>.spread{gap:7px}
+.review{display:grid;grid-template-columns:1fr;gap:8px;border-radius:17px;padding:12px 15px;background:linear-gradient(115deg,#113e43,#0d2539);border:1px solid #61dec27d;overflow-wrap:anywhere;line-height:1.26}
+.review>.spread{color:#97f4d8;font-size:17px}
+.review .square{align-self:center;min-height:32px;width:32px;height:32px;margin:-4px -6px -4px 0}
+.review .asked{color:#f4f8fa;font-weight:600}
+.review small{font-size:13px;color:#c5dce1}
+.review strong{display:block;font-size:18px}
+.review .solution strong,.review .right strong{color:#82f9d1}
+.review .submission{border-top:1px solid #ffffff24;padding-top:6px}
+.review .miss strong{color:#ffd08c}
+.project .review .solution strong{font-size:clamp(23px,2.1vw,36px)}
+.project .review .asked{font-size:clamp(16px,1.3vw,24px)}
+.project .review small{font-size:16px}
+.dialog button,.phone .seg button,.foot button,.duel button,.hostbar button{white-space:normal;overflow-wrap:anywhere;line-height:1.22}
+html[lang=hu] .foot button,html[lang=hu] .hostbar button{padding-inline:7px}
+html[lang=hu] .pad button span{font-size:11px}
+html[lang=hu] .phone h2{font-size:22px}
+@media(min-width:841px) and (max-width:1280px){
+  header nav button svg,.tools .practice{display:none}
+  header nav button{font-size:13px;padding:6px}
+  header nav{gap:5px}
+  header .tools{gap:3px}
+}
+@media(min-width:841px) and (max-width:990px){
+  header{gap:6px;padding:0 10px}
+  header .brand{font-size:19px}
+  header .brand svg,.tools [data-do=project] svg{display:none}
+  header .tools button{padding-inline:7px}
+}
+@media(max-width:440px){
+  .phone .brand{font-size:21px;letter-spacing:.35px}
+  .phone .brand svg{width:37px}
+  .phone>.spread .square{width:36px}
+  .phone .language{min-width:82px;padding-inline:5px}
+}
+@media(max-width:360px){.phone .brand{font-size:18px}.phone .brand svg{width:29px}.phone .panel{padding:12px}}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<div id="root"></div>
+<div id="overlay"></div>
+<div id="toast" role="status"></div>
+<script>window.PRACTICE=true;const SampleQuestions=[
+  [
+    "quiz",
+    "Which animal is a mammal?",
+    [
+      "Dolphin",
+      "Shark",
+      "Salmon",
+      "Trout"
+    ],
+    {
+      "prompt": "Melyik állat emlős?",
+      "answer": [
+        "Delfin",
+        "Cápa",
+        "Lazac",
+        "Pisztráng"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which word is a palindrome?",
+    [
+      "Level",
+      "Lever",
+      "Lemon",
+      "Linen"
+    ],
+    {
+      "prompt": "Melyik szó olvasható visszafelé is ugyanúgy?",
+      "answer": [
+        "Görög",
+        "Diófa",
+        "Csiga",
+        "Könyv"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "What is the largest ocean by surface area?",
+    [
+      "Pacific",
+      "Indian",
+      "Atlantic",
+      "Arctic"
+    ],
+    {
+      "prompt": "Melyik a Föld legnagyobb területű óceánja?",
+      "answer": [
+        "Csendes-óceán",
+        "Indiai-óceán",
+        "Atlanti-óceán",
+        "Jeges-tenger"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which instrument has pedals, strings and a keyboard?",
+    [
+      "Piano",
+      "Violin",
+      "Harp",
+      "Trumpet"
+    ],
+    {
+      "prompt": "Melyik hangszernek van pedálja, húrja és billentyűzete is?",
+      "answer": [
+        "Zongora",
+        "Hegedű",
+        "Hárfa",
+        "Trombita"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which of these numbers is a perfect square?",
+    [
+      "81",
+      "91",
+      "51",
+      "71"
+    ],
+    {
+      "prompt": "Melyik szám négyzetszám?"
+    }
+  ],
+  [
+    "quiz",
+    "What does the Roman numeral L stand for?",
+    [
+      "50",
+      "100",
+      "500",
+      "10"
+    ],
+    {
+      "prompt": "Mennyit ér az L római számként?"
+    }
+  ],
+  [
+    "quiz",
+    "Which country uses the forint?",
+    [
+      "Hungary",
+      "Poland",
+      "Romania",
+      "Austria"
+    ],
+    {
+      "prompt": "Melyik ország pénzneme a forint?",
+      "answer": [
+        "Magyarország",
+        "Lengyelország",
+        "Románia",
+        "Ausztria"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which artist painted the Mona Lisa?",
+    [
+      "Leonardo da Vinci",
+      "Vincent van Gogh",
+      "Claude Monet",
+      "Michelangelo"
+    ],
+    {
+      "prompt": "Ki festette a Mona Lisát?"
+    }
+  ],
+  [
+    "quiz",
+    "What is the largest planet in our solar system?",
+    [
+      "Jupiter",
+      "Saturn",
+      "Neptune",
+      "Uranus"
+    ],
+    {
+      "prompt": "Melyik a Naprendszer legnagyobb bolygója?",
+      "answer": [
+        "Jupiter",
+        "Szaturnusz",
+        "Neptunusz",
+        "Uránusz"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "What is the name for a triangle with three equal sides?",
+    [
+      "Equilateral",
+      "Scalene",
+      "Right",
+      "Obtuse"
+    ],
+    {
+      "prompt": "Hogy hívjuk azt a háromszöget, amelynek mindhárom oldala egyenlő hosszú?",
+      "answer": [
+        "Egyenlő oldalú",
+        "Általános",
+        "Derékszögű",
+        "Tompaszögű"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which chess piece can jump over others on a normal move?",
+    [
+      "Knight",
+      "Bishop",
+      "Queen",
+      "Rook"
+    ],
+    {
+      "prompt": "Melyik sakkfigura ugorhat át más bábukat egy szokásos lépéssel?",
+      "answer": [
+        "Huszár",
+        "Futó",
+        "Vezér",
+        "Bástya"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which language uses the words tack and hej?",
+    [
+      "Swedish",
+      "Italian",
+      "French",
+      "Spanish"
+    ],
+    {
+      "prompt": "Melyik nyelvben használják a „tack” és a „hej” szavakat?",
+      "answer": [
+        "Svéd",
+        "Olasz",
+        "Francia",
+        "Spanyol"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which direction is opposite northwest?",
+    [
+      "Southeast",
+      "Southwest",
+      "Northeast",
+      "Northwest"
+    ],
+    {
+      "prompt": "Melyik égtáj van északnyugattal szemben?",
+      "answer": [
+        "Délkelet",
+        "Délnyugat",
+        "Északkelet",
+        "Északnyugat"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which country has a maple leaf on its flag?",
+    [
+      "Canada",
+      "Mexico",
+      "Brazil",
+      "Iceland"
+    ],
+    {
+      "prompt": "Melyik ország zászlaján van juharlevél?",
+      "answer": [
+        "Kanada",
+        "Mexikó",
+        "Brazília",
+        "Izland"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which is the largest of these fractions?",
+    [
+      "5/6",
+      "3/4",
+      "2/3",
+      "4/5"
+    ],
+    {
+      "prompt": "Melyik a legnagyobb tört?"
+    }
+  ],
+  [
+    "quiz",
+    "Which river flows through Paris?",
+    [
+      "Seine",
+      "Rhine",
+      "Loire",
+      "Thames"
+    ],
+    {
+      "prompt": "Melyik folyó szeli át Párizst?",
+      "answer": [
+        "Szajna",
+        "Rajna",
+        "Loire",
+        "Temze"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which metal is liquid at normal room temperature?",
+    [
+      "Mercury",
+      "Copper",
+      "Zinc",
+      "Tin"
+    ],
+    {
+      "prompt": "Melyik fém folyékony szobahőmérsékleten?",
+      "answer": [
+        "Higany",
+        "Réz",
+        "Cink",
+        "Ón"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which of these birds cannot fly?",
+    [
+      "Penguin",
+      "Seagull",
+      "Swallow",
+      "Sparrow"
+    ],
+    {
+      "prompt": "Melyik madár nem tud repülni?",
+      "answer": [
+        "Pingvin",
+        "Sirály",
+        "Fecske",
+        "Veréb"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which of these is a string instrument?",
+    [
+      "Cello",
+      "Oboe",
+      "Flute",
+      "Tuba"
+    ],
+    {
+      "prompt": "Melyik hangszer húros?",
+      "answer": [
+        "Cselló",
+        "Oboa",
+        "Fuvola",
+        "Tuba"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "How many diagonals does a square have?",
+    [
+      "2",
+      "3",
+      "4",
+      "6"
+    ],
+    {
+      "prompt": "Hány átlója van egy négyzetnek?"
+    }
+  ],
+  [
+    "history",
+    "In which year did World War II end?",
+    1945,
+    {
+      "prompt": "Melyik évben ért véget a második világháború?"
+    }
+  ],
+  [
+    "history",
+    "In which year did World War I begin?",
+    1914,
+    {
+      "prompt": "Melyik évben kezdődött az első világháború?"
+    }
+  ],
+  [
+    "history",
+    "In which year did the Hungarian uprising against Soviet rule take place?",
+    1956,
+    {
+      "prompt": "Melyik évben tört ki Magyarországon a szovjet uralom elleni forradalom?"
+    }
+  ],
+  [
+    "history",
+    "In which year were Buda, Pest and Óbuda united as Budapest?",
+    1873,
+    {
+      "prompt": "Melyik évben egyesült Buda, Pest és Óbuda Budapest néven?"
+    }
+  ],
+  [
+    "history",
+    "When did the Battle of Hastings take place?",
+    1066,
+    {
+      "prompt": "Melyik évben volt a hastingsi csata?"
+    }
+  ],
+  [
+    "history",
+    "In what year was the US Declaration of Independence adopted?",
+    1776,
+    {
+      "prompt": "Melyik évben fogadták el az amerikai függetlenségi nyilatkozatot?"
+    }
+  ],
+  [
+    "history",
+    "In what year was the first human spaceflight?",
+    1961,
+    {
+      "prompt": "Melyik évben járt először ember a világűrben?"
+    }
+  ],
+  [
+    "history",
+    "When was the Magna Carta first sealed?",
+    1215,
+    {
+      "prompt": "Melyik évben látták el először pecséttel a Magna Cartát?"
+    }
+  ],
+  [
+    "history",
+    "In which year did the Battle of Waterloo take place?",
+    1815,
+    {
+      "prompt": "Melyik évben volt a waterlooi csata?"
+    }
+  ],
+  [
+    "history",
+    "In what year did the euro enter circulation as notes and coins?",
+    2002,
+    {
+      "prompt": "Melyik évben kerültek forgalomba az euróbankjegyek és -érmék?"
+    }
+  ],
+  [
+    "history",
+    "In which year were the first FIFA World Cup finals held?",
+    1930,
+    {
+      "prompt": "Melyik évben rendezték az első labdarúgó-világbajnokságot?"
+    }
+  ],
+  [
+    "history",
+    "What year did the Chernobyl accident occur?",
+    1986,
+    {
+      "prompt": "Melyik évben történt a csernobili atomerőmű-baleset?"
+    }
+  ],
+  [
+    "estimate",
+    "How many hours are in 14 days?",
+    336,
+    {
+      "prompt": "Hány óra van 14 napban?"
+    }
+  ],
+  [
+    "estimate",
+    "How many dots are on all six faces of a standard die?",
+    21,
+    {
+      "prompt": "Hány pötty van összesen egy hagyományos dobókocka hat lapján?"
+    }
+  ],
+  [
+    "estimate",
+    "How many seconds are in two and a half hours?",
+    9000,
+    {
+      "prompt": "Hány másodperc két és fél óra?"
+    }
+  ],
+  [
+    "estimate",
+    "How many pages are in 12 booklets of 48 pages each?",
+    576,
+    {
+      "prompt": "Összesen hány oldal van 12 darab 48 oldalas füzetben?"
+    }
+  ],
+  [
+    "estimate",
+    "How many edges does a cube have?",
+    12,
+    {
+      "prompt": "Hány éle van egy kockának?"
+    }
+  ],
+  [
+    "estimate",
+    "How many different two-person teams can you make from 10 people?",
+    45,
+    {
+      "prompt": "Hány különböző kétfős csapat alakítható 10 emberből?"
+    }
+  ],
+  [
+    "estimate",
+    "How many full turns does a minute hand make in 72 hours?",
+    72,
+    {
+      "prompt": "Hány teljes kört tesz meg a nagymutató 72 óra alatt?"
+    }
+  ],
+  [
+    "estimate",
+    "How many months are in 25 years?",
+    300,
+    {
+      "prompt": "Hány hónap van 25 évben?"
+    }
+  ],
+  [
+    "estimate",
+    "How many metres are in 13.75 kilometres?",
+    13750,
+    {
+      "prompt": "Hány méter 13,75 kilométer?"
+    }
+  ],
+  [
+    "estimate",
+    "How many degrees do the interior angles of a hexagon add up to?",
+    720,
+    {
+      "prompt": "Hány fok egy hatszög belső szögeinek összege?"
+    }
+  ],
+  [
+    "estimate",
+    "How many squares of all sizes are on an 8 × 8 grid?",
+    204,
+    {
+      "prompt": "Összesen hány négyzet található egy 8 × 8-as rácson, ha minden méretet számítunk?"
+    }
+  ],
+  [
+    "estimate",
+    "How many cards are in seven 52-card decks?",
+    364,
+    {
+      "prompt": "Hány lap van hét darab 52 lapos kártyapakliban?"
+    }
+  ],
+  [
+    "estimate",
+    "How many legs do eight spiders and three ants have in total?",
+    82,
+    {
+      "prompt": "Összesen hány lába van nyolc póknak és három hangyának?"
+    }
+  ],
+  [
+    "text",
+    "What is the largest continent by area? Use its English name.",
+    "Asia",
+    {
+      "prompt": "Melyik a legnagyobb területű kontinens? Írd le magyarul!",
+      "answer": "Ázsia"
+    }
+  ],
+  [
+    "text",
+    "Which city is the capital of Hungary?",
+    "Budapest",
+    {
+      "prompt": "Mi Magyarország fővárosa?"
+    }
+  ],
+  [
+    "text",
+    "Spell the English word for the number after eleven.",
+    "twelve",
+    {
+      "prompt": "Írd le betűkkel magyarul a tizenegy után következő számot!",
+      "answer": "tizenkettő"
+    }
+  ],
+  [
+    "text",
+    "What is the chemical symbol for gold?",
+    "Au",
+    {
+      "prompt": "Mi az arany vegyjele?"
+    }
+  ],
+  [
+    "text",
+    "What is the English name of the planet known as the Red Planet?",
+    "Mars",
+    {
+      "prompt": "Mi a vörös bolygóként ismert égitest neve?"
+    }
+  ],
+  [
+    "physical",
+    "Draw a five-pointed star with your non-writing hand. The host picks the clearest star.",
+    null,
+    {
+      "prompt": "Rajzolj ötágú csillagot azzal a kezeddel, amellyel nem szoktál írni! A játékvezető választja ki a legjobban felismerhető csillagot."
+    }
+  ],
+  [
+    "physical",
+    "Fold a sheet of paper into equal quarters. The host picks the neatest folds.",
+    null,
+    {
+      "prompt": "Hajts egy papírlapot négy egyenlő részre! A játékvezető választja ki a legpontosabb hajtogatást."
+    }
+  ],
+  [
+    "physical",
+    "Make a paper ball and roll it nearest a target on the table.",
+    null,
+    {
+      "prompt": "Gyúrj papírgolyót, és gurítsd az asztalon kijelölt célhoz! Az nyer, aki közelebb jut."
+    }
+  ],
+  [
+    "physical",
+    "Copy a short clapping pattern demonstrated by the host. Closest rhythm wins.",
+    null,
+    {
+      "prompt": "Tapsold vissza a játékvezető rövid ritmusát! A pontosabb ritmus nyer."
+    }
+  ],
+  [
+    "quiz",
+    "Which of these is a prime number?",
+    [
+      "37",
+      "33",
+      "39",
+      "35"
+    ],
+    {
+      "prompt": "Melyik szám prímszám?"
+    }
+  ],
+  [
+    "quiz",
+    "Which city sits on the Danube?",
+    [
+      "Vienna",
+      "Prague",
+      "Paris",
+      "Rome"
+    ],
+    {
+      "prompt": "Melyik város fekszik a Duna partján?",
+      "answer": [
+        "Bécs",
+        "Prága",
+        "Párizs",
+        "Róma"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "Which planet is closest to the Sun?",
+    [
+      "Mercury",
+      "Venus",
+      "Mars",
+      "Earth"
+    ],
+    {
+      "prompt": "Melyik bolygó van legközelebb a Naphoz?",
+      "answer": [
+        "Merkúr",
+        "Vénusz",
+        "Mars",
+        "Föld"
+      ]
+    }
+  ],
+  [
+    "quiz",
+    "What is the chemical symbol for silver?",
+    [
+      "Ag",
+      "Si",
+      "Au",
+      "Al"
+    ],
+    {
+      "prompt": "Mi az ezüst vegyjele?"
+    }
+  ],
+  [
+    "quiz",
+    "What is the capital of Portugal?",
+    [
+      "Lisbon",
+      "Porto",
+      "Madrid",
+      "Faro"
+    ],
+    {
+      "prompt": "Mi Portugália fővárosa?",
+      "answer": [
+        "Lisszabon",
+        "Porto",
+        "Madrid",
+        "Faro"
+      ]
+    }
+  ],
+  [
+    "history",
+    "In which year did the Berlin Wall fall?",
+    1989,
+    {
+      "prompt": "Melyik évben omlott le a berlini fal?"
+    }
+  ],
+  [
+    "history",
+    "When did Apollo 11 first land on the Moon?",
+    1969,
+    {
+      "prompt": "Melyik évben szállt le az Apollo–11 a Holdra?"
+    }
+  ],
+  [
+    "history",
+    "In what year did the Titanic sink?",
+    1912,
+    {
+      "prompt": "Melyik évben süllyedt el a Titanic?"
+    }
+  ],
+  [
+    "history",
+    "When did the first modern Olympic Games take place in Athens?",
+    1896,
+    {
+      "prompt": "Melyik évben rendezték az első újkori olimpiát Athénban?"
+    }
+  ],
+  [
+    "history",
+    "What year did the French Revolution begin?",
+    1789,
+    {
+      "prompt": "Melyik évben kezdődött a francia forradalom?"
+    }
+  ],
+  [
+    "history",
+    "When did Hungary join the European Union?",
+    2004,
+    {
+      "prompt": "Melyik évben csatlakozott Magyarország az Európai Unióhoz?"
+    }
+  ],
+  [
+    "estimate",
+    "How many keys does a standard full-size piano have?",
+    88,
+    {
+      "prompt": "Hány billentyűje van egy szokásos, teljes méretű zongorának?"
+    }
+  ],
+  [
+    "estimate",
+    "How many minutes are in a week?",
+    10080,
+    {
+      "prompt": "Hány perc van egy hétben?"
+    }
+  ],
+  [
+    "estimate",
+    "How many squares are on a standard chessboard, counting only 1×1 squares?",
+    64,
+    {
+      "prompt": "Hány mező van egy hagyományos sakktáblán, ha csak az 1 × 1-es négyzeteket számoljuk?"
+    }
+  ],
+  [
+    "estimate",
+    "How many bones are in a typical adult human skeleton?",
+    206,
+    {
+      "prompt": "Hány csontból áll általában egy felnőtt ember csontváza?"
+    }
+  ],
+  [
+    "estimate",
+    "How many metres are in a marathon?",
+    42195,
+    {
+      "prompt": "Hány méter egy maraton?"
+    }
+  ],
+  [
+    "estimate",
+    "How many sides do 17 hexagons have in total?",
+    102,
+    {
+      "prompt": "Összesen hány oldala van 17 különálló hatszögnek?"
+    }
+  ],
+  [
+    "physical",
+    "Who can balance a paper cup on one palm the longest? Stay seated.",
+    null,
+    {
+      "prompt": "Ki tud tovább egyensúlyozni egy papírpoharat a tenyerén? Maradjatok ülve!"
+    }
+  ],
+  [
+    "physical",
+    "Who can stack five paper cups into one pile first, using only one hand?",
+    null,
+    {
+      "prompt": "Ki tud gyorsabban egymásba rakni öt papírpoharat egy kézzel?"
+    }
+  ]
+]
+;</script>
+<script>
+// Pointy-top hexagons. Screen direction order starts due east.
+const Hex = (() => {
+  const dirs = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
+  const names = ['E','SE','SW','W','NW','NE']
+  const species=['Fox','Frog','Owl','Bear','Rabbit','Cat','Panda','Wolf','Penguin','Bat','Koala','Tiger','Mouse','Otter','Lynx','Hen']
+  const gates=['cyan wave','pink lightning','gold sun','lime leaf','violet spiral','orange flame']
+  const teams=['Ember','Tide','Dusk','Sun','Frost','Bloom']
+  const teamsHU=['Parázs','Dagály','Alkony','Nap','Dér','Virág']
+  const gatesHU=['türkiz hullám','rózsaszín villám','arany nap','zöld levél','lila örvény','narancssárga láng']
+  const namesHU=['K','DK','DNy','Ny','ÉNy','ÉK']
+  const xy = id => id.split(',').map(Number)
+  const key = (q,r) => q+','+r
+  const next = (id,d) => {const [q,r]=xy(id), [a,b]=dirs[d];return key(q+a,r+b)}
+  const edge = (a,b) => a<b ? a+'|'+b : b+'|'+a
+  const rotate = id => {const [q,r]=xy(id);return key(-r,q+r)}
+  const dist = id => {const [q,r]=xy(id);return Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))}
+  const point = id => {const [q,r]=xy(id);return [Math.sqrt(3)*(q+r/2),1.5*r]}
+  function cells(R) {
+    const a=[]
+    for(let r=-R;r<=R;r++)for(let q=-R;q<=R;q++)if(dist(key(q,r))<=R)a.push(key(q,r))
+    return a
+  }
+  function edges(R) {
+    const c=cells(R),s=new Set(c)
+    return c.flatMap(a=>dirs.slice(0,3).map((_,d)=>next(a,d)).filter(b=>s.has(b)).map(b=>edge(a,b)))
+  }
+  function rng(s) {
+    return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}
+  }
+  function shuffle(a,rand=Math.random) {
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+    return a
+  }
+  return {dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+})()
+if(typeof module!=='undefined')module.exports=Hex
+
+</script>
+<script>
+// Shared by the server, balance experiments and standalone practice build.
+const Maps = (H => {
+  const {next,edge,dist,rotate,cells,edges,key,shuffle,rng}=H
+  function graph(R,walls,portals=[]) {
+    const all=cells(R), include=new Set(all), locked=new Set(walls)
+    const adj=new Map(all.map(a=>[a,H.dirs.map((_,d)=>next(a,d)).filter(b=>include.has(b)&&!locked.has(edge(a,b)))]))
+    return routing(all,adj,portals)
+  }
+  // Physical neighbors control steps and shots. The travel graph redirects only
+  // the last tile of a walk, so a gate never bounces the player straight back.
+  function routing(all,adj,portals){
+    const warp=new Map(portals.flatMap(([a,b])=>[[a,b],[b,a]]))
+    const land=tile=>warp.get(tile)??tile
+    const travel=warp.size?new Map(all.map(x=>[x,adj.get(x).map(land)])):adj
+    const reverse=warp.size?new Map(all.map(x=>[x,[]])):adj
+    if(warp.size)for(const [a,outs] of travel)for(const b of outs)reverse.get(b).push(a)
+    function bfs(start,links=travel) {
+      const q=[start], cost={[start]:0}
+      for(let i=0;i<q.length;i++)for(const b of links.get(q[i]))if(cost[b]===undefined){
+        cost[b]=cost[q[i]]+1;q.push(b)
+      }
+      return cost
+    }
+    const toGoal=goal=>bfs(goal,reverse)
+    const connected=()=>Object.keys(bfs('0,0')).length===all.length&&
+      (!warp.size||Object.keys(toGoal('0,0')).length===all.length)
+    return {all,adj,land,bfs,toGoal,connected}
+  }
+  function maze(R,seed,goal) {
+    const rand=rng(seed), taken=new Set(), walls=new Set()
+    // Leave three gates to the vault, or a six-way crossroads for the hunt.
+    if(goal==='vault')for(const d of [1,3,5])walls.add(edge('0,0',next('0,0',d)))
+    for(const e of shuffle(edges(R),rand)){
+      if(taken.has(e))continue
+      let [a,b]=e.split('|')
+      const orbit=[]
+      for(let i=0;i<6;i++){
+        orbit.push(edge(a,b));taken.add(edge(a,b));a=rotate(a);b=rotate(b)
+      }
+      if(!dist(a)||!dist(b)||walls.size>=Math.round(0.33*3*R*(3*R+1)))continue
+      for(const w of orbit)walls.add(w)
+      const g=graph(R,walls)
+      if(!g.connected()||[...g.adj.values()].some(ns=>ns.length<2))for(const w of orbit)walls.delete(w)
+    }
+    return [...walls]
+  }
+  function homes(R,n) {
+    let a=key(R,0);const rim=[]
+    for(const d of [2,3,4,5,0,1])for(let i=0;i<R;i++){rim.push(a);a=next(a,d)}
+    return Array.from({length:n},(_,i)=>rim[Math.round(i*rim.length/n)])
+  }
+  // Held-Karp open paths for every subset, then partition those paths across runners.
+  function makespan(D,base,sites,runners) {
+    const n=sites.length, size=1<<n, best=new Float64Array(size).fill(Infinity)
+    const end=new Float64Array(n*size).fill(Infinity)
+    best[0]=0
+    for(let i=0;i<n;i++)end[(1<<i)*n+i]=D[base][sites[i]]
+    for(let mask=1;mask<size;mask++)for(let i=0;i<n;i++)if(mask&(1<<i)){
+      const v=end[mask*n+i]
+      if(v<best[mask])best[mask]=v
+      for(let j=0;j<n;j++)if(!(mask&(1<<j))){
+        const ix=(mask|(1<<j))*n+j
+        end[ix]=Math.min(end[ix],v+D[sites[i]][sites[j]])
+      }
+    }
+    let prev=best
+    for(let k=2;k<=Math.min(runners,n);k++){
+      const cur=prev.slice()
+      for(let mask=1;mask<size;mask++)for(let sub=mask;sub;sub=(sub-1)&mask)
+        cur[mask]=Math.min(cur[mask],Math.max(prev[mask^sub],best[sub]))
+      prev=cur
+    }
+    return prev[size-1]
+  }
+  const spread=a=>Math.max(...a)-Math.min(...a)
+  // Reject placements that strand a player, including on hand-drawn maps.
+  function portalSet(g,bases,n,rand,D){
+    if(!n)return []
+    const pool=g.all.filter(x=>x!=='0,0'&&!bases.includes(x))
+    let best=[],loss=Infinity
+    for(let i=0;i<36;i++){
+      const left=shuffle(pool.slice(),rand),pairs=[]
+      while(pairs.length<n){
+        const a=left.pop(),j=left.findIndex(b=>D[a][b]>=4)
+        const b=left.splice(j<0?0:j,1)[0]
+        pairs.push([a,b])
+      }
+      const routes=routing(g.all,g.adj,pairs)
+      if(!routes.connected())continue
+      const center=routes.toGoal('0,0')
+      const access=bases.map(b=>Math.min(...pairs.flat().map(x=>D[b][x])))
+      const saving=bases.map(b=>center[b])
+      const score=4*spread(access)+8*spread(saving)+2*Math.max(0,2-Math.min(...access))
+      if(score<loss){loss=score;best=pairs}
+    }
+    if(!best.length)throw Error('No safe portal layout found. Try fewer pairs or open more walls.')
+    return best
+  }
+  function vaultLayout(g,D,bases,sizes,ends,assist){
+    let best={tile:'0,0',bases,assisted:false},loss=Infinity
+    if(!assist||!spread(sizes))return best
+    // Sort starts by graph distance and assign the shortest trips to smaller parties.
+    const order=sizes.map((_,i)=>i).sort((a,b)=>sizes[a]-sizes[b])
+    for(const tile of g.all){
+      if(bases.includes(tile)||ends.has(tile))continue
+      const slots=bases.slice().sort((x,y)=>D[x][tile]-D[y][tile])
+      const assigned=bases.slice()
+      order.forEach((t,i)=>assigned[t]=slots[i])
+      const costs=assigned.map(b=>D[b][tile])
+      let score=dist(tile)*1.5+(g.adj.get(tile).length<2?25:0)+10*Math.max(0,3-Math.min(...costs))
+      for(let j=1;j<order.length;j++)for(let k=0;k<j;k++){
+        const a=order[k],b=order[j],delta=Math.min(2,sizes[b]-sizes[a])
+        const gap=costs[b]-costs[a]
+        score+=3*(gap-delta)**2+(delta&&!gap?45:0)
+      }
+      if(score<loss){loss=score;best={tile,bases:assigned,assisted:true}}
+    }
+    return best
+  }
+  function build(cfg,sizes,custom) {
+    const {radius:R,seed,goal,count}=cfg, rand=rng(seed^0x67812)
+    const walls=cfg.open?[]:custom??maze(R,seed,goal), legal=new Set(edges(R))
+    if(!Array.isArray(walls)||walls.length>legal.size||walls.some(w=>!legal.has(w)))throw Error('Invalid wall edge.')
+    const g=graph(R,walls)
+    if(!g.connected())throw Error('Those walls cut off part of the maze. Open a path to every hex.')
+    let bases=homes(R,sizes.length)
+    const distances=graph=>Object.fromEntries(g.all.map(a=>[a,graph.bfs(a)]))
+    const physical=distances(g)
+    const portals=portalSet(g,bases,cfg.portals||0,rand,physical)
+    const ends=new Set(portals.flat())
+    const D=portals.length?distances(graph(R,walls,portals)):physical
+    const vault=vaultLayout(g,D,bases,sizes,ends,goal==='vault'&&cfg.assist!==false)
+    bases=vault.bases
+    const pool=g.all.filter(a=>dist(a)<R&&dist(a)>0&&!ends.has(a))
+    let sites=[], score=Infinity, costs=[], first=[]
+    if(goal==='vault'){
+      first=bases.map(b=>D[b][vault.tile])
+      costs=bases.map((b,i)=>first[i]+D[vault.tile][b])
+    }else{
+      for(let t=0;t<144;t++){
+        const a=shuffle(pool.slice(),rand).slice(0,count)
+        // Test a rotationally symmetric candidate for compatible site counts.
+        if(t%3===0 && [2,3,4,6].includes(count)){
+          const stride=count===4?2:6/count
+          for(let j=1;j<6/stride;j++){
+            let b=a[j-1];for(let z=0;z<stride;z++)b=rotate(b)
+            a[j]=b
+          }
+          if(count===4)a[3]='0,0'
+        }else if(t%2===0)a[0]='0,0'
+        if(a.some(x=>ends.has(x)))continue
+        const nearest=bases.map(b=>Math.min(...a.map(x=>D[b][x])))
+        const cost=bases.map((b,i)=>makespan(D,b,a,sizes[i]))
+        const close=a.flatMap((x,i)=>a.slice(i+1).map(y=>Math.max(0,3-D[x][y]))).reduce((x,y)=>x+y,0)
+        const loss=10*spread(cost)+3*spread(nearest)+2*close+4*Math.max(0,2-Math.min(...nearest))+
+          .12*Math.abs(cost.reduce((x,y)=>x+y,0)/sizes.length-(R+count))
+        if(loss<score){score=loss;costs=cost;sites=a;first=nearest}
+      }
+    }
+    // Place matched sets of power-ups on rotational orbits away from the homes.
+    const empty=new Set(g.all.filter(a=>a!=='0,0'&&a!==vault.tile&&!ends.has(a)&&!sites.includes(a)&&!bases.includes(a)))
+    const items={},types=[...(cfg.bows?['bow']:[]),...(cfg.boosts?['x2','x3','dash']:[])]
+    const n=[2,3,6].includes(sizes.length)?sizes.length:3
+    for(const type of types){
+      let available=shuffle([...empty],rand)
+      for(const a of available){
+        const orbit=[];let x=a
+        for(let i=0;i<n;i++){
+          orbit.push(x)
+          for(let j=0;j<6/n;j++)x=rotate(x)
+        }
+        if(!orbit.every(x=>empty.has(x)))continue
+        for(const y of orbit){items[y]=type;empty.delete(y)}
+        break
+      }
+      if(!Object.values(items).includes(type))for(const x of available.slice(0,n)){items[x]=type;empty.delete(x)}
+    }
+    return {walls:[...new Set(walls)],bases,sites,items,costs,first,portals,vault:vault.tile,assisted:vault.assisted}
+  }
+  return {graph,maze,homes,makespan,build}
+})(typeof require==='function'?require('./public/hex'):Hex)
+if(typeof module!=='undefined')module.exports=Maps
+
+</script>
+<script>
+// The only authority for turns, positions, pickups, duels and bot decisions.
+const Game = ((H,M)=>{
+  const defaultBank=typeof require==='function'?require('./examples/challenges.json'):SampleQuestions
+  const bots=['Rusty','Sage','Mochi','Pip','Blaze','Ivy','Pebble','Luna','Sky','Olive','Rory','Dash','Ash','Finn','Nova']
+  const choices=['Rock','Paper','Scissors']
+  const check=(test,msg)=>{if(!test)throw Error(msg)}
+  const pick=a=>a[Math.floor(Math.random()*a.length)]
+  const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
+  function cleanBank(bank){
+    check(Array.isArray(bank)&&bank.length<=200,'Use up to 200 challenges.')
+    return bank.map(raw=>{
+      check(Array.isArray(raw),'Check the challenge category and prompt.')
+      // English || Hungarian works in both CSV and the manual editor.
+      const pair=v=>typeof v==='string'?v.split('||').map(x=>x.trim()):[v]
+      const [type,prompt,value,translation]=raw
+      const [en,hu]=pair(prompt)
+      const choices=Array.isArray(value)?value.map(pair):null
+      const base=cleanQuestion([type,en,choices?choices.map(c=>c[0]):pair(value)[0]])
+      const saved=defaultBank.find(row=>row[0]===type&&row[1]===en&&JSON.stringify(row[2]??null)===JSON.stringify(base[2]??null))
+      const second=translation??(hu||choices?.some(c=>c.length>1)||pair(value).length>1?
+        {prompt:hu||en,answer:choices?choices.map(c=>c[1]??c[0]):pair(value)[1]}:saved?.[3])
+      if(second){
+        const [_,promptHU,answerHU]=cleanQuestion([type,second.prompt,['quiz','text'].includes(type)?second.answer??base[2]:base[2]])
+        base[3]={prompt:promptHU}
+        if(['quiz','text'].includes(type))base[3].answer=answerHU
+      }
+      return base
+    })
+  }
+  function cleanQuestion(q){
+      check(Array.isArray(q)&&['history','estimate','quiz','text','physical'].includes(q[0])&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=180,'Check the challenge category and prompt.')
+      if(q[0]==='quiz'){
+        const answers=q[2]
+        check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=65)&&
+          new Set(answers.map(v=>v.trim().toLowerCase())).size===4,'A quiz needs four different options.')
+        return [q[0],q[1].trim(),answers.map(v=>v.trim())]
+      }
+      if(q[0]==='text'){
+        check(typeof q[2]==='string'&&q[2].trim()&&q[2].length<=120,'Supply a short text answer.')
+        return ['text',q[1].trim(),q[2].trim()]
+      }
+      if(q[0]==='physical')return [q[0],q[1].trim()]
+      check(Number.isFinite(q[2])&&Math.abs(q[2])<=1e12,'Give each quiz a numerical answer.')
+      return [q[0],q[1].trim(),q[2]]
+  }
+  const normalize=x=>String(x).normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase()
+  const exact=(d,v)=>v!==undefined&&(d.type==='text'?[d.answer,d.answerHU].some(a=>a!=null&&normalize(a)===normalize(v)):v===d.answer)
+  class Room {
+    constructor(){
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,bows:true,boosts:true,physical:false,open:false,assist:true,portals:0}
+      this.p=[];this.bank=cleanBank(defaultBank);this.seq=0;this.ticket=0;this.serial=0
+      this.lobby()
+    }
+    lobby(){
+      this.phase='lobby';this.paused=false;this.duel=null;this.contested=null;this.winner=null;this.active=null
+      this.round=0;this.log=[];this.draws={};this.freeze=0;this.deadline=0;this.order=[];this.turn=0
+      this.lastResult=null;this.reviews=new Map()
+      this.layout()
+    }
+    layout(cfg=this.cfg,custom=this.custom){
+      const size=cfg.teams||Math.max(2,this.p.length)
+      const sizes=Array.from({length:size},(_,i)=>Math.max(1,this.p.filter(p=>p.team===i).length))
+      this.map=M.build(cfg,sizes,custom)
+      this.cfg=cfg;this.custom=custom
+      this.graph=M.graph(cfg.radius,this.map.walls,this.map.portals)
+      this.bags=this.map.bases.map(()=>[])
+      this.chest=cfg.goal==='vault'?this.map.vault:null;this.carrier=null;this.drops={}
+      for(const p of this.p)Object.assign(p,{at:this.map.bases[p.team],warp:null,bow:false,boost:'',done:false,found:[],auto:false})
+    }
+    balance(){
+      this.p.forEach((p,i)=>p.team=this.cfg.teams?i%this.cfg.teams:i)
+      this.layout()
+    }
+    appearance(avatar,photo=null,seat=null){
+      if(photo!==null){
+        check(typeof photo==='string'&&photo.length<=18000&&photo.length>=100&&
+          /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo),'Use a small JPEG portrait.')
+        // Validate the JPEG dimensions before sharing it with other browsers.
+        let img
+        try{img=atob(photo.slice(23))}catch{throw Error('Invalid image.')}
+        let ok=false
+        for(let i=2;i+8<img.length&&img.charCodeAt(i)===255;){
+          const marker=img.charCodeAt(i+1),len=img.charCodeAt(i+2)*256+img.charCodeAt(i+3)
+          if(len<2||i+len+2>img.length)break
+          if([192,193,194].includes(marker)){
+            ok=img.charCodeAt(i+5)===0&&img.charCodeAt(i+6)===96&&img.charCodeAt(i+7)===0&&img.charCodeAt(i+8)===96
+            break
+          }
+          i+=len+2
+        }
+        check(ok&&img.endsWith('\xff\xd9'),'Use a 96 × 96 JPEG portrait.')
+      }
+      if(photo===null){
+        check(valid(avatar,0,H.species.length-1),'Pick a character.')
+        check(!this.p.some(p=>p!==seat&&!p.photo&&p.avatar===avatar),'Someone just picked this character. Pick another.')
+      }else if(!valid(avatar,0,H.species.length-1))avatar=0
+      return {avatar,photo}
+    }
+    add(name,avatar,kind='phone',team,photo=null){
+      check(this.phase==='lobby','A game is in progress. Join the next round.')
+      check(this.p.length<15,'All 15 seats are taken.')
+      if(kind==='bot'){
+        name=bots.find(b=>!this.p.some(p=>p.name.toLowerCase()===b.toLowerCase()))||'Bot '+this.seq
+        avatar=H.species.findIndex((_,i)=>!this.p.some(p=>!p.photo&&p.avatar===i))
+      }
+      check(typeof name==='string'&&name.trim()&&name.length<=16&&!/[\x00-\x1f]/.test(name),'Enter a name of 1–16 characters.')
+      name=name.trim()
+      check(!this.p.some(p=>p.name.toLowerCase()===name.toLowerCase()),'That name is taken.')
+      const look=this.appearance(avatar,photo)
+      if(!this.cfg.teams)team=this.p.length
+      else if(!valid(team,0,this.cfg.teams-1)){
+        const counts=this.map.bases.map((_,i)=>this.p.filter(p=>p.team===i).length)
+        team=counts.indexOf(Math.min(...counts))
+      }
+      const p={id:++this.seq,name,team,kind,...look,photoRev:0}
+      this.p.push(p)
+      try{this.layout()}catch(err){this.p.pop();throw err}
+      return p.id
+    }
+    who(id){return this.p.find(p=>p.id===id)}
+    label(team,hu=false){return this.cfg.teams?(hu?H.teamsHU:H.teams)[team]:this.p.find(p=>p.team===team)?.name||'Seat '+(team+1)}
+    record(text,kind='move',hu=text){this.log.unshift({text,hu,kind,n:++this.serial});this.log.length=Math.min(8,this.log.length)}
+    start(){
+      check(this.p.length>=2,'Add at least two players or try the demo.')
+      this.order=H.shuffle([...new Set(this.p.map(p=>p.team))])
+      check(this.order.length>=2,'Assign players to at least two teams.')
+      check(this.order.length===this.map.bases.length,'Each team needs a player. Add bots or change the team count.')
+      this.phase='play';this.initialOrder=this.order.slice();this.begin(0)
+      this.record(this.label(this.active)+' opens the game.','start',this.label(this.active,true)+' kezd.')
+    }
+    begin(index){
+      if(!index)this.round++
+      this.active=this.order[index];this.turn=++this.ticket
+      this.deadline=this.cfg.seconds?Date.now()+1000*this.cfg.seconds:0
+      this.p.forEach(p=>p.done=false)
+      this.nextBot=Date.now()+950
+    }
+    advance(){
+      const i=(this.order.indexOf(this.active)+1)%this.order.length
+      if(i===0&&this.order.length>2)this.order.push(this.order.shift())
+      this.begin(i)
+    }
+    ended(){return this.phase==='won'}
+    win(t){
+      this.phase='won';this.winner=t;this.deadline=0
+      this.record(this.label(t)+' wins the game!','win',this.label(t,true)+' győzött!')
+    }
+    done(p){
+      p.done=true
+      if(!this.ended()&&this.p.every(x=>x.team!==this.active||x.done))this.advance()
+    }
+    allowed(p){return this.phase==='play'&&!this.duel&&!this.paused&&p&&!p.done&&p.team===this.active}
+    defender(p,tile){
+      if(this.map.bases.includes(tile))return
+      const rivals=this.p.filter(x=>x.at===tile&&x.team!==p.team)
+      return rivals.find(x=>x.id===this.carrier)||rivals[0]
+    }
+    actions(p){
+      if(!this.allowed(p))return []
+      const out=[]
+      for(let d=0;d<6;d++){
+        let a=p.at, canShoot=p.bow
+        const reach=({x2:2,x3:3,dash:30})[p.boost]||1
+        for(let i=1;i<=Math.max(reach,p.bow?5:1);i++){
+          const to=H.next(a,d)
+          if(!this.graph.adj.get(a).includes(to))break
+          const rival=this.defender(p,to)
+          if(i<=reach){
+            const exit=this.graph.land(to)
+            const guard=rival||(exit!==to?this.defender(p,exit):undefined)
+            out.push({d,to,i,op:'move',target:guard?.id,exit:exit===to?undefined:exit})
+          }
+          if(rival){
+            if(canShoot&&i<=5)out.push({d,to,i,op:'shoot',target:rival.id})
+            break
+          }
+          // Allies can travel together. Any occupied hex stops an arrow.
+          if(this.p.some(x=>x.at===to))canShoot=false
+          a=to
+        }
+      }
+      return out
+    }
+    arrive(p,a){
+      p.at=a
+      const t=p.team, i=this.map.sites.indexOf(a), type=this.map.items[a]
+      const found=[]
+      if(i!==-1&&!this.bags[t].includes(i)){
+        this.bags[t].push(i);p.found.push(i)
+        found.push('relic '+(i+1))
+      }
+      if(!p.bow&&(type==='bow'||this.drops[a])){
+        p.bow=true
+        if(this.drops[a])this.drops[a]--
+        else delete this.map.items[a]
+        found.push('a bow')
+      }
+      if(type&&type!=='bow'){p.boost=type;found.push(type==='dash'?'a dash':type+' speed')}
+      if(this.chest===a){this.carrier=p.id;this.chest=null;found.push('the treasure')}
+      if(found.length){
+        const itemHU={'a bow':'íj','the treasure':'kincs','a dash':'roham','x2 speed':'dupla lépés','x3 speed':'tripla lépés'}
+        const loot=found.map(x=>itemHU[x]||['gyémánt','csillag','szív','háromszög','hold','kereszt'][i])
+        this.record(p.name+' picked up '+found.join(' and ')+'.','pickup',p.name+' szerzeménye · '+loot.join(', '))
+      }
+      if((this.cfg.goal==='hunt'&&this.bags[t].length===this.cfg.count)||
+         (this.carrier===p.id&&a===this.map.bases[t]))this.win(t)
+    }
+    resetPlayer(p){
+      if(p.bow)this.drops[p.at]=(this.drops[p.at]||0)+1
+      if(this.carrier===p.id){this.chest=p.at;this.carrier=null}
+      p.at=this.map.bases[p.team];p.warp=null;p.boost='';p.bow=false
+    }
+    actsFor(a,b){
+      const types=['rps','math']
+      for(const type of ['history','estimate','quiz','text','physical'])
+        if(this.bank.some(q=>q[0]===type)&&(type!=='physical'||(this.cfg.physical&&!a.auto&&a.kind!=='bot'&&b&&!b.auto&&b.kind!=='bot')))types.push(type)
+      return types
+    }
+    perform(p,m){
+      check(this.allowed(p)&&m.turn===this.turn,'This turn is no longer available.')
+      if(m.op==='pass'){this.record(p.name+' passed.','move',p.name+' passzolt.');this.done(p);return}
+      const act=this.actions(p).find(a=>a.op===m.op&&a.to===m.to&&a.target===m.target)
+      check(act,'The path has changed. Choose again.')
+      const b=this.who(act.target)
+      if(act.op==='shoot'){
+        p.bow=false;this.drops[b.at]=(this.drops[b.at]||0)+1
+        this.resetPlayer(b);this.record(p.name+' shot an arrow. '+b.name+' returned home.','shot',p.name+' nyila célba talált. '+b.name+' visszakerült a rajthoz.')
+      }else{
+        if(b)check(m.type===undefined,'The defender chooses the contest.')
+        p.boost=''
+        if(b)return this.contest(p,b,act.to)
+        if(!act.exit){
+          const steps=act.i>1?' ×'+act.i:''
+          this.record(p.name+' moved '+H.names[act.d]+steps+'.','move',p.name+' lépett · '+H.namesHU[act.d]+steps)
+        }
+        this.step(p,act.to)
+      }
+      this.done(p)
+    }
+    // Preserve the intended entrance across defender choice, ties and retries.
+    contest(p,b,entry){
+      this.contested=entry
+      this.left=this.deadline?Math.max(3000,this.deadline-Date.now()):0
+      this.duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',ties:0,votes:{},prompt:b.name+' chooses the contest.'}
+      this.deadline=Date.now()+15000;this.nextBot=Date.now()+750
+      this.record(p.name+' challenged '+b.name+'.','duel','Párbaj · '+p.name+' és '+b.name)
+    }
+    step(p,entry){
+      const from=p.at,exit=this.graph.land(entry)
+      p.warp=null
+      this.arrive(p,entry)
+      if(exit===entry)return
+      // Only a move into a gate triggers travel. Landing at its partner never does.
+      const pair=this.map.portals.findIndex(ends=>ends.includes(entry))
+      p.warp={from,entry,exit}
+      this.record(p.name+' took the '+H.gates[pair]+' portal.','portal',p.name+' átjutott a kapun · '+H.gatesHU[pair])
+      this.arrive(p,exit)
+    }
+    choose(p,m){
+      const d=this.duel
+      check(!this.paused&&d?.type==='choose'&&d.id===m.duel&&p.id===d.b,'Only the current defender can choose.')
+      const a=this.who(d.a)
+      check(this.actsFor(a,p).includes(m.type),'That category is unavailable.')
+      this.challenge(a,p,m.type)
+    }
+    challenge(a,b,type,ties=0){
+      let prompt='Choose a hand in secret.',answer,options,promptHU,optionsHU,answerHU
+      if(type==='math'){
+        const x=6+Math.floor(Math.random()*17), y=3+Math.floor(Math.random()*10), z=Math.floor(Math.random()*27)
+        prompt=x+' × '+y+' + '+z+' = ?';answer=x*y+z
+      }else if(type!=='rps'){
+        if(!this.draws[type]?.length)this.draws[type]=H.shuffle(this.bank.filter(q=>q[0]===type))
+        const row=this.draws[type].pop();prompt=row[1];answer=row[2]
+        promptHU=row[3]?.prompt
+        if(type==='quiz'){
+          const indices=H.shuffle([0,1,2,3])
+          options=indices.map(i=>answer[i])
+          if(row[3])optionsHU=indices.map(i=>row[3].answer[i])
+          answer=indices.indexOf(0)
+        }else if(type==='text')answerHU=row[3]?.answer
+      }
+      this.duel={id:++this.ticket,a:a.id,b:b.id,type,prompt,promptHU,answer,answerHU,options,optionsHU,ties,votes:{}}
+      this.deadline=Date.now()+(type==='physical'?60000:25000)
+      this.nextBot=Date.now()+1200
+      this.record(a.name+' vs '+b.name+' • Contest started.','duel',a.name+' és '+b.name+' párbaja elkezdődött.')
+    }
+    // Reveal a solution only after both responses are final or the deadline passes.
+    // Each seat receives only its own submission, even after reconnecting.
+    review(d,winner,expired=false){
+      if(!['quiz','history','math','estimate','text'].includes(d.type))return
+      const value=v=>d.type==='quiz'?d.options[v]:v
+      const hu=v=>d.type==='quiz'?d.optionsHU?.[v]:v
+      const result={id:d.id,type:d.type,prompt:d.prompt,promptHU:d.promptHU,
+        correct:value(d.answer),correctHU:d.answerHU??hu(d.answer),winner,expired}
+      this.lastResult=result
+      for(const id of [d.a,d.b]){
+        const v=d.votes[id]
+        const own={id,given:value(v),givenHU:hu(v),right:exact(d,v)}
+        if(v!==undefined&&['math','history','estimate'].includes(d.type))own.error=Number(Math.abs(v-d.answer).toPrecision(12))
+        this.reviews.set(id,{...result,own})
+      }
+    }
+    resultView(id,host){
+      const d=this.duel
+      if(d&&d.type!=='rps'&&d.type!=='choose')return null
+      const result=id?this.reviews.get(id):this.lastResult
+      if(!result)return null
+      if(!host)return result
+      const local=this.p.filter(p=>p.kind==='local').map(p=>this.reviews.get(p.id)).filter(r=>r?.id===result.id)
+      return {...result,local:local.map(r=>r.own)}
+    }
+    vote(p,m){
+      const d=this.duel
+      check(d&&m.duel===d.id&&!this.paused&&[d.a,d.b].includes(p.id),'This duel is closed.')
+      check(d.type!=='choose','Waiting for the defender.')
+      if(d.type==='physical'){
+        check(m.op==='switch','The host decides this challenge.')
+        this.challenge(this.who(d.a),this.who(d.b),'rps');return
+      }
+      check(!(p.id in d.votes),'Answer already locked.')
+      check(m.op==='answer'&&(d.type==='rps'?valid(m.value,0,2):d.type==='quiz'?valid(m.value,0,3):d.type==='text'?typeof m.value==='string'&&m.value.trim()&&m.value.length<=120:Number.isFinite(m.value)&&Math.abs(m.value)<=1e12),'Enter a valid guess.')
+      d.votes[p.id]=m.value
+      if(Object.keys(d.votes).length<2)return
+      const x=d.votes[d.a],y=d.votes[d.b],rps=d.type==='rps'
+      const diff=rps?(x-y+3)%3:['quiz','text'].includes(d.type)?Number(exact(d,x))-Number(exact(d,y)):Math.abs(y-d.answer)-Math.abs(x-d.answer)
+      const winner=diff===0?null:(rps?diff===1:diff>0)?d.a:d.b
+      this.review(d,winner)
+      if(diff===0){
+        if(d.ties>=2){this.finish(null,'Draw after three ties.');return}
+        this.challenge(this.who(d.a),this.who(d.b),'rps',d.ties+1)
+        this.record('Tie! Break it with rock, paper, scissors.','duel','Döntetlen! Kő, papír, olló dönt.')
+      }else this.finish(winner,rps?choices[x]+' vs '+choices[y]+'.':'')
+    }
+    finish(winner,reason){
+      const d=this.duel,a=this.who(d.a),b=this.who(d.b)
+      const entry=this.contested??b.at
+      this.contested=null;this.duel=null;this.deadline=this.left?Date.now()+this.left:0
+      if(winner){
+        const lost=winner===a.id?b:a, dest=b.at
+        this.resetPlayer(lost)
+        const hands=['Kő','Papír','Olló']
+        const why=d.type==='rps'&&Object.keys(d.votes).length===2?hands[d.votes[d.a]]+' és '+hands[d.votes[d.b]]+'.':reason==='Time expired.'?'Lejárt az idő.':reason==='Host decision.'?'A játékvezető döntött.':''
+        this.record(this.who(winner).name+' wins! '+lost.name+' goes home. '+reason,'duel',this.who(winner).name+' nyert! '+lost.name+' visszakerült a rajthoz. '+why)
+        if(winner===a.id){
+          if(this.defender(a,dest))this.record('Other defenders still hold the hex.','duel','A mezőn még vannak védők.')
+          else{
+            // If both ends were defended, clear the entrance before the exit.
+            const next=this.defender(a,this.graph.land(entry))
+            if(next)return this.contest(a,next,entry)
+            this.step(a,entry)
+          }
+        }
+      }else this.record(reason+' Both stay put.','duel',(reason==='Time expired.'?'Lejárt az idő.':reason==='Host cancelled the duel.'?'A játékvezető törölte a párbajt.':'Három döntetlen.')+' Mindketten a helyükön maradnak.')
+      this.done(a)
+    }
+    setConfig(m){
+      const c={...this.cfg}
+      for(const k of Object.keys(c))if(Object.hasOwn(m.cfg||{},k))c[k]=m.cfg[k]
+      check(valid(c.radius,4,7)&&valid(c.count,1,6)&&valid(c.seed,0,999999)&&
+        [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
+        [0,15,30,45,60,90].includes(c.seconds)&&valid(c.portals,0,6)&&['bows','boosts','physical','open','assist'].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
+      let custom=m.walls===undefined?(this.cfg.radius===c.radius&&c.seed===this.cfg.seed?this.custom:null):m.walls
+      if(Array.isArray(m.walls)){
+        c.open=!m.walls.length
+        if(c.open)custom=null
+      }
+      if(this.cfg.open&&!c.open&&custom?.length===0)custom=null
+      const old=this.p.map(p=>p.team)
+      if(this.cfg.teams!==c.teams)this.p.forEach((p,i)=>p.team=c.teams?i%c.teams:i)
+      try{this.layout(c,custom)}
+      catch(e){this.p.forEach((p,i)=>p.team=old[i]);throw e}
+    }
+    admin(m){
+      if(m.op==='lobby'){this.lobby();return}
+      if(m.op==='pause'){
+        check(this.phase==='play','Start a game first.')
+        if(!this.paused){this.paused=true;this.freeze=Date.now()}
+        else{
+          if(this.deadline)this.deadline+=Date.now()-this.freeze
+          this.paused=false;this.nextBot=Date.now()+700
+        }
+        return
+      }
+      if(m.op==='skip'){
+        check(this.phase==='play'&&!this.paused,'Resume the game first.')
+        if(this.duel)this.finish(null,'Host cancelled the duel.')
+        else{this.record(this.label(this.active)+' ended the turn.','move','Vége a körnek · '+this.label(this.active,true));this.advance()}
+        return
+      }
+      if(m.op==='judge'){
+        check(this.duel?.type==='physical'&&m.duel===this.duel.id&&!this.paused&&[this.duel.a,this.duel.b].includes(m.id),'No such contest.')
+        this.finish(m.id,'Host decision.');return
+      }
+      if(m.op==='takeover'){
+        const p=this.who(m.id)
+        check(this.phase==='play'&&p&&p.kind==='phone','Choose a phone player.')
+        p.auto=!p.auto;return
+      }
+      check(this.phase==='lobby','Return to the lobby to change setup.')
+      switch(m.op){
+        case 'start':this.start();break
+        case 'config':this.setConfig(m);break
+        case 'add':this.add(m.name,m.avatar,m.bot?'bot':'local',m.team,m.photo);break
+        case 'remove':{
+          check(this.who(m.id),'No such player.')
+          const previous=this.p,teams=previous.map(p=>p.team)
+          this.p=this.p.filter(p=>p.id!==m.id)
+          try{if(!this.cfg.teams)this.balance();else this.layout()}
+          catch(err){this.p=previous;this.p.forEach((p,i)=>p.team=teams[i]);throw err}
+          break
+        }
+        case 'team':{
+          const p=this.who(m.id)
+          check(p&&valid(m.team,0,this.cfg.teams-1),'Unknown team.')
+          p.team=m.team;this.layout();break
+        }
+        case 'balance':this.balance();break
+        case 'bank':this.bank=cleanBank(m.bank);this.draws={};break
+        case 'demo':
+          check(!this.p.length,'Clear seats before starting the demo.')
+          this.add('You',0,'local')
+          for(let i=1;i<6;i++)this.add(null,null,'bot')
+          this.start();break
+        default:throw Error('Unknown host action.')
+      }
+    }
+    act(id,m){
+      const p=this.who(id)
+      if(m.op==='profile'){
+        check(p&&p.kind!=='bot'&&(m.as===undefined||m.as===id),'Choose your own profile.')
+        const next=this.appearance(m.avatar,m.photo,p)
+        if(next.photo!==p.photo)p.photoRev++
+        Object.assign(p,next)
+        return
+      }
+      check(p&&!p.auto,'This player is unavailable.')
+      if(m.op==='choose')this.choose(p,m)
+      else if(['answer','switch'].includes(m.op))this.vote(p,m)
+      else this.perform(p,m)
+    }
+    autoMove(p){
+      const options=this.actions(p)
+      if(!options.length){this.perform(p,{op:'pass',turn:this.turn});return}
+      let goals=this.map.sites.filter((_,i)=>!this.bags[p.team].includes(i))
+      if(this.cfg.goal==='vault'){
+        const holder=this.who(this.carrier)
+        goals=[this.chest||(holder.team===p.team?this.map.bases[p.team]:holder.at)]
+      }
+      // Spread teammates over different unclaimed relics. Break out of long stalemates.
+      const party=this.p.filter(x=>x.team===p.team)
+      if(goals.length>1&&party.length>1){
+        const index=party.indexOf(p)
+        if(index<goals.length)goals=[goals[index]]
+      }
+      const costs=goals.map(x=>this.graph.toGoal(x))
+      const weight=a=>a.op==='shoot'?(a.target===this.carrier?-30:0.6):
+        Math.min(...costs.map(c=>c[a.exit??a.to]))+(a.target?0.25:0)+Math.random()*.38
+      const best=this.round>18&&Math.random()<.14?pick(options):options.map(a=>[a,weight(a)]).sort((a,b)=>a[1]-b[1])[0][0]
+      this.perform(p,{...best,turn:this.turn})
+    }
+    tick(now=Date.now()){
+      if(this.phase!=='play'||this.paused)return false
+      const d=this.duel
+      if(this.deadline&&now>=this.deadline){
+        if(d){
+          if(d.type==='physical'||d.type==='choose')this.challenge(this.who(d.a),this.who(d.b),'rps')
+          else{
+            const winner=+Object.keys(d.votes)[0]||null
+            this.review(d,winner,true)
+            this.finish(winner,'Time expired.')
+          }
+        }else{this.record(this.label(this.active)+' ran out of time.','move','Lejárt az idő · '+this.label(this.active,true));this.advance()}
+        return true
+      }
+      if(now<this.nextBot)return false
+      this.nextBot=now+800
+      const auto=p=>p.kind==='bot'||p.auto
+      if(d){
+        if(d.type==='choose'){
+          const defender=this.who(d.b)
+          if(!auto(defender))return false
+          this.choose(defender,{duel:d.id,type:pick(this.actsFor(this.who(d.a),defender))})
+          return true
+        }
+        const p=this.p.find(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
+        if(!p)return false
+        if(d.type==='physical')this.vote(p,{duel:d.id,op:'switch'})
+        else{
+          const v=d.type==='text'?(Math.random()<.4?d.answer:'?'):d.type==='rps'?pick([0,1,2]):d.type==='quiz'?pick([0,1,2,3]):d.answer+(Math.random()<.25?0:pick([-1,1])*Math.ceil(Math.random()*9))
+          this.vote(p,{duel:d.id,op:'answer',value:v})
+        }
+        return true
+      }
+      const p=this.p.find(p=>auto(p)&&this.allowed(p))
+      if(!p)return false
+      this.autoMove(p);return true
+    }
+    view(forId,host=false,online=null){
+      const d=this.duel
+      const controlled=this.p.filter(p=>host?p.kind==='local':p.id===forId&&!p.auto)
+      const actions=Object.fromEntries(controlled.map(p=>[p.id,this.actions(p)]))
+      const categories=d?.type==='choose'&&controlled.some(p=>p.id===d.b)?this.actsFor(this.who(d.a),this.who(d.b)):undefined
+      return {phase:this.phase,cfg:this.cfg,map:this.map,custom:!!this.custom,turn:this.turn,round:this.round,
+        p:this.p.map(p=>({...p,online:p.kind!=='phone'||!online||online.has(p.id)})),actions,
+        bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,paused:this.paused,
+        winner:this.winner,active:this.active,order:this.order,log:this.log,
+        ms:this.deadline?Math.max(0,this.deadline-(this.paused?this.freeze:Date.now())):null,
+        result:this.resultView(forId,host),
+        duel:d?{categories,id:d.id,a:d.a,b:d.b,type:d.type,prompt:d.prompt,promptHU:d.promptHU,options:d.options,optionsHU:d.optionsHU,locked:Object.keys(d.votes).map(Number),ties:d.ties}:null,
+        me:forId,host,bank:host&&this.phase==='lobby'?this.bank:undefined}
+    }
+  }
+  return Room
+})(typeof require==='function'?require('./public/hex'):Hex,typeof require==='function'?require('./map'):Maps)
+if(typeof module!=='undefined')module.exports=Game
+
+</script>
+<script>
+// Vector art stays sharp at controller size and on a large projector.
+const Art=(H=>{
+  const colors=['#ff7654','#39edff','#cb98ff','#ffdb37','#75a5ff','#83ee6f','#b9e76b','#ffaeb1','#87edff','#babbff','#b1ffbb','#f9b578','#e997ef','#52e2ff','#ff7e79']
+  const species=H.species
+  const gems=['#ff5b83','#43e8ff','#b889ff','#84f782','#ffac49','#ff7ee7']
+  const names=['Diamond','Star','Heart','Triangle','Moon','Cross']
+  const inks=['#ff8639','#82c554','#a486ee','#c78b51','#fbefe1','#ffc34b','#f2f4ff','#96b5ce','#273a56','#9889cb','#a1b5b7','#fc963b','#ecaab5','#b16c44','#eaba87']
+  const iconPath={
+    home:'M3 11 12 3l9 8v9h-6v-6H9v6H3Z',maze:'M3 21V3h18v18H8V8h8v8h-3v-4M3 13h5M21 7h-5',
+    swords:'M4 3l4 1 11 12-3 3L4 7zM14 19l5-5m-2 3 4 4M20 3l-4 1-3 4m7-5-1 4-4 4M5 14l5 5m-3-2-4 4m3-6 3-3',
+    tv:'M2 4h20v13H2zM12 17v4m-5 0h10',sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+    mute:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',play:'M6 4v16l14-8Z',pause:'M8 5v14m8-14v14',
+    gear:'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M13 4h4v4h-4zM7 10h4v4H7zM13 16h4v4h-4z',
+    plus:'M4 12h16M12 4v16',close:'M5 5l14 14m0-14L5 19',back:'M20 12H4m7-7-7 7 7 7',arrow:'M3 12h17m-7-7 7 7-7 7',
+    undo:'M3 10h11a6 6 0 010 12H9M9 4l-6 6 6 6',refresh:'M20 9a9 9 0 10.1 6M20 4v5h-5',dice:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M8 8h.1M12 12h.1M16 16h.1M16 8h.1M8 16h.1',
+    users:'M14 21v-2a6 5 0 00-12 0v2M12 7a4 4 0 11-8 0 4 4 0 118 0m4-4a4 4 0 010 8m1 3q5 1 5 7',
+    bot:'M5 7h14q2 0 2 3v7q0 3-3 3H6q-3 0-3-3v-7q0-3 2-3M12 7V3m-2 0h4m-6 9v2m8-2v2M1 12v3m22-3v3',
+    help:'M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 016 0c0 3-3 2-3 5m0 3h.1',
+    expand:'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6',tick:'M4 12l5 5L20 6',
+    edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',clock:'M21 12a9 9 0 11-18 0 9 9 0 1118 0M12 7v5l4 2',
+    copy:'M8 8h13v13H8zM3 16V3h13',link:'M9 15l6-6m-2-3 2-2a4 4 0 016 6l-3 3m-7 5-2 2a4 4 0 01-6-6l3-3',
+    flag:'M5 21V3q4-3 8 0t8 0v10q-4 3-8 0t-8 0',skip:'M4 5v14l11-7zM19 5v14',
+    save:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',wifi:'M2 8q10-9 20 0M5 12q7-6 14 0m-11 4q4-4 8 0m-4 4h.1'
+  }
+  const icon=(name,size=19)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(name==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPath[name]+'"/></svg>'
+  const frame=(body,s=36)=>'<svg aria-hidden="true" width="'+s+'" height="'+s+'" viewBox="-32 -32 64 64" overflow="visible">'+body+'</svg>'
+  // A cream-feathered hen with a three-lobed comb, a tilted beak and freckles.
+  const hen='<g data-animal="hen" stroke="#1b2038" stroke-linejoin="round" stroke-width="2.4">'+
+    '<path d="M-19-3Q-24 6-24 11L-18 10Q-16 20-6 21L0 25L6 21Q18 20 19 10L24 11Q23 3 19-4Q16-18 0-19Q-16-18-19-3" fill="#fff7d9"/>'+
+    '<path d="M-10-14C-22-21-9-31-5-21C-5-35 9-33 6-21C16-29 21-16 9-13Q0-17-10-14Z" fill="#ff4658"/>'+
+    '<path d="M-1 7C-14 17 2 24 2 14C11 21 12 9 2 7Z" fill="#f3414e" stroke-width="1.7"/>'+
+    '<path d="M-8 6Q-1-2 2 1L10 6 1 12Z" fill="#ffa52a" stroke-width="2"/>'+
+    '<path d="M-6 6H8" stroke="#a95725" stroke-width="1.4"/>'+
+    '<g stroke="none"><ellipse cx="-10" cy="-1" rx="3.3" ry="4.8" fill="#202539"/><ellipse cx="10" cy="-1" rx="3.3" ry="4.8" fill="#202539"/>'+
+    '<circle cx="-9" cy="-2.5" r="1.25" fill="white"/><circle cx="11" cy="-2.5" r="1.25" fill="white"/>'+
+    '<ellipse cx="-14" cy="6" rx="4" ry="2.7" fill="#ffab92"/><ellipse cx="14" cy="6" rx="4" ry="2.7" fill="#ffab92"/></g></g>'
+  function face(i){
+    if(species[i]==='Hen')return hen
+    const dark='#142539',light='#fff1cd',fur=inks[i],eyes=i===8?'#061b27':dark
+    const type=['point','frog','owl','round','long','point','round','point','none','point','round','round','round','round','point'][i]
+    const ears={point:'M6-13L22-26Q27-24 23 3Z',round:'M9-12a10 10 0 112 9Z',long:'M4-10C0-38 20-40 16-11Z',frog:'M3-10a10 10 0 1120 0v8H6Z',owl:'M2-13 22-25 20 0Z'}
+    const half=part=>part+'<g transform="scale(-1 1)">'+part+'</g>'
+    const patch=[6,7,8,2].includes(i), round=type==='round'
+    return '<g stroke-linejoin="round">'+half((ears[type]?'<path d="'+ears[type]+'" fill="'+(i===6?dark:fur)+'" stroke="'+dark+'" stroke-width="2.6"/>':'')+
+      (type==='point'?'<path d="M12-12 21-20 20-7Z" fill="#723f52"/>':round?'<circle cx="18" cy="-13" r="5" fill="#8c525e"/>':type==='long'?'<path d="M10-12Q7-30 12-26L13-12Z" fill="#f3a5a4"/>':''))+
+      '<path d="M0-17Q19-18 22-4L25 7Q18 20 0 22Q-18 20-25 7L-22-4Q-19-18 0-17Z" fill="'+fur+'" stroke="'+dark+'" stroke-width="2.7"/>'+
+      '<path d="M-23 6Q-9 5 0 13Q9 5 23 6Q11 20 0 20Q-11 20-23 6" fill="'+(i===1?'#def6a2':light)+'"/>'+
+      half((patch?'<ellipse cx="10" cy="0" rx="9" ry="10" fill="'+(i===6||i===7?dark:light)+'"/>':'')+
+      (i===11||i===14?'<path d="M4-15l3 8 3-7M21-5l-6 3 7 1M22 3l-7 3 7 1" fill="#75422e"/>':'')+
+      '<ellipse cx="10" cy="1" rx="'+(i===2?5:3.3)+'" ry="'+(i===2?6:4.7)+'" fill="'+(i===6||i===7?'#050d18':eyes)+'"/><circle cx="11" cy="-.5" r="1.25" fill="white"/><ellipse cx="15" cy="7" rx="3.5" ry="2" fill="#ff8179" opacity=".62"/>')+
+      (i===2||i===8?'<path d="M-5 5 0 2 5 5 0 12Z" fill="#ffac27" stroke="#542f21" stroke-width="1.4"/>':i===1?'<path d="M-6 7Q0 14 6 7" fill="none" stroke="'+dark+'" stroke-width="2"/>':'<ellipse cy="10" rx="9" ry="7" fill="'+light+'"/><path d="M-4 7Q0 4 4 7Q0 14-4 7" fill="'+dark+'"/><path d="M-4 12Q0 15 4 12" fill="none" stroke="'+dark+'" stroke-width="1.7"/>')+'</g>'
+  }
+  const portrait=photo=>'<image href="'+photo+'" x="-27" y="-27" width="54" height="54" style="clip-path:circle(26px at center);transform-box:fill-box" preserveAspectRatio="xMidYMid slice"/>'
+  const avatar=(i,t,s=40,photo)=>frame('<circle r="30" fill="'+colors[t%colors.length]+'" stroke="#061923" stroke-width="2"/><circle r="22" fill="#0b2936" opacity=".33"/>'+(photo?portrait(photo):face(i)),s)
+  const cuts=[
+    ['M0-25 20-3 0 25-20-3Z','M-20-3H20L0 25 8-3 0-25-8-3 0 25Z','M-17-5 0-22-6-5Z'],
+    ['M0-26 7-9 25-8 11 4 15 23 0 13-15 23-11 4-25-8-7-9Z','M0 0 25-8 11 4 15 23 0 13-15 23ZM0 0 0-26 7-9Z','M-23-8-7-9 0-24 0 0Z'],
+    ['M0 24C-6 16-26 4-24-9Q-19-30 0-15Q19-30 24-9C26 4 6 16 0 24Z','M0 24Q6 16 21 1Q9 9 0 9T-22-1Q-7 17 0 24Z','M-19-5Q-16-19-5-13Q-14-12-19-5Z'],
+    ['M0-25 24 19H-24Z','M0-25 24 19 0 8-24 19Z','M0-20 0-6-15 10Z'],
+    ['M11-22A24 24 0 1 0 23 11A21 21 0 0 1 11-22Z','M-22 4Q-4 23 22 11Q-2 38-22 4Z','M-18 1Q-17-17 3-20Q-11-15-18 1Z'],
+    ['M-9-24H9V-9H24V9H9V24H-9V9H-24V-9H-9Z','M-24 0H24V9H9V24H-9V9H-24Z','M-7-21H6L-7-9Z']
+  ]
+  function jewel(i){
+    const [shape,shadow,light]=cuts[i]
+    return '<g data-shape="'+names[i]+'" stroke-linejoin="round"><path d="'+shape+'" fill="'+gems[i]+'" stroke="#071225" stroke-width="6"/><path d="'+shadow+'" fill="#320055" opacity=".35"/><path d="'+light+'" fill="white" opacity=".76"/><path d="'+shape+'" fill="none" stroke="#fffde8" stroke-width="2"/></g>'
+  }
+  const gateColors=['#21edff','#ff65bf','#ffe248','#87fc46','#be96ff','#ff803d']
+  const gateSymbols=[
+    '<path d="M-12 0Q-7-8 0-2T12-4M-11 7Q-6 1 0 6T11 3" fill="none" stroke="currentColor" stroke-width="4.5"/>',
+    '<path d="M1-14-10 2H-2L-5 14 11-4H3L8-14Z"/>',
+    '<circle r="6"/><path d="M0-13V-10M0 13V10M-13 0H-10M13 0H10M-9-9-7-7M9 9 7 7M-9 9-7 7M9-9 7-7" stroke="currentColor" stroke-width="3.6"/>',
+    '<path d="M-10 9C-15-9 0-8 11-13C14 3 5 15-6 10L5-5Z"/>',
+    '<path d="M1 12C-15 12-15-11-1-11C13-11 13 7 2 7C-7 7-6-4 0-4Q5-4 3 1" stroke="currentColor" stroke-width="4" fill="none"/>',
+    '<path d="M-2-14C7-10 10-2 10 3Q10 10 3 12Q7 7 0 2Q1 7-4 12C-13 9-13-1-6-7L-5 0Q1-6-2-14Z"/>'
+  ]
+  const magyar=()=>typeof document!=='undefined'&&document.documentElement?.lang==='hu'
+  function portal(n){
+    const c=gateColors[n-1],label=H.gates[n-1]
+    return '<g data-gate="'+label+'" stroke-linecap="round"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
+      '<circle r="25" fill="#09152b" stroke="#020916" stroke-width="2"/>'+
+      '<circle r="20" stroke="'+c+'" stroke-width="6" fill="'+c+'" fill-opacity=".12"/>'+
+      '<path d="M-19-2A19 19 0 0 1-3-19M19 2A19 19 0 0 1 3 19" fill="none" stroke="#fff" stroke-width="2.3"/>'+
+      '<g fill="'+c+'" color="'+c+'">'+gateSymbols[n-1]+'</g></g>'
+  }
+  const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
+  const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
+  const flag='<path d="M-12 19v-40" stroke="#fff3cd" stroke-width="5" stroke-linecap="round"/><path d="M-10-20H19L11-9 19 1H-10Z" fill="currentColor" stroke="#152336" stroke-width="2"/>'
+  function item(t){
+    if(typeof t==='number')return jewel(t)
+    if(t==='bow')return bow
+    if(t==='chest')return chest
+    if(t==='base')return flag
+    return '<g stroke="#9dbaff" stroke-linejoin="round" fill="none" stroke-width="6"><path d="M-18 8-8-2-18-12M-6 8 4-2-6-12M6 8 16-2 6-12"/></g>'+
+      (t==='dash'?'':'<text y="23" text-anchor="middle" fill="#d8e6ff" font-family="Arial" font-weight="900" font-size="18">'+t+'</text>')
+  }
+  const logo='<svg width="50" height="52" viewBox="-34 -34 68 68"><path fill="#f7ac39" d="M-32-14H-19L-5 18-28-3-17 1ZM32-14H19L5 18 28-3 17 1Z"/><path d="M0-30 20-14 15 11 0 28-15 11-20-14Z" fill="#0a3142" stroke="#ffda75" stroke-width="3"/><path d="M0-21 12-10 0 17-12-10Z" fill="#36e3d1"/><path d="M0-21V-5L-12-10Z" fill="#d2fff9"/><path d="M0 17V-5L12-10Z" fill="#0b9ba0"/><path d="M-4 24 0 20 4 24 0 29Z" fill="#ffda75"/></svg>'
+  function forest(){
+    const rand=H.rng(2813)
+    let s='<svg viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><defs>'+
+      '<linearGradient id="night" x2="0" y2="1"><stop stop-color="#081328"/><stop offset=".34" stop-color="#174064"/><stop offset=".58" stop-color="#478692"/><stop offset="1" stop-color="#0b1c2a"/></linearGradient>'+
+      '<radialGradient id="aura"><stop stop-color="#81efe2" stop-opacity=".33"/><stop offset="1" stop-color="#4fa5b7" stop-opacity="0"/></radialGradient>'+
+      '<radialGradient id="fire"><stop stop-color="#ffe995"/><stop offset=".18" stop-color="#ffd557" stop-opacity=".4"/><stop offset="1" stop-color="#ffc336" stop-opacity="0"/></radialGradient></defs>'+
+      '<path d="M0 0H1600V960H0Z" fill="url(#night)"/><circle cx="291" cy="271" r="330" fill="url(#aura)"/>'
+    for(let i=0;i<320;i++){
+      const x=rand()*1600,y=rand()*520,r=.45+rand()*1.45
+      s+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#d4ffff" opacity="'+(.15+rand()*.65)+'"/>'
+      if(i%20===1)s+='<path d="M'+x+' '+y+'m-6 0 5-1 1-6 1 6 5 1-5 1-1 6-1-6Z" fill="#fff6ca"/>'
+    }
+    s+='<path d="M225 172a49 49 0 1052 74A53 53 0 01225 172" fill="#ffedb9"/>'+
+      '<path d="M0 434 86 377 112 393 256 293 317 356 348 337 494 449 643 316 836 498 1084 254 1228 436 1390 302 1432 338 1600 230V960H0" fill="#255475"/>'+
+      '<path d="M182 345 256 293 317 356 279 339 266 345 252 317 223 341 218 333ZM997 340 1084 254 1155 344 1100 309 1094 319 1079 287" fill="#8fbfc7" opacity=".5"/>'
+    for(let l=0;l<5;l++){
+      let color=['#1b4963','#103751','#092b40','#081f30','#061725'][l]
+      let ground='M-10 990',trees=''
+      const terrain=x=>475+99*l+67*Math.sin(x/135-l*.76)+38*Math.sin(x/63+3*l)+65*Math.sin(x/452)
+      for(let x=-30;x<1660;x+=10)ground+='L'+x+' '+terrain(x)
+      for(let x=-15;x<1670;x+=6+l*4+rand()*12){
+        const y=terrain(x)+9,h=16+rand()*(40+l*l*8)
+        trees+='<path transform="translate('+x+' '+y+') scale('+h/100+')" d="M0-100-12-69-6-71-18-47-10-51-23-25-13-29-28 1H28L13-29 23-25 10-51 18-47 6-71 12-69Z"/>'
+      }
+      s+='<g fill="'+color+'"><path d="'+ground+'V990Z"/>'+trees+'</g>'
+    }
+    for(let i=0;i<78;i++){
+      const x=rand()*1600,y=570+rand()*410,r=4+rand()*13
+      s+='<g opacity="'+(.25+rand()*.7)+'"><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="url(#fire)"/><circle cx="'+x+'" cy="'+y+'" r="'+r/7+'" fill="#ffd670"/></g>'
+    }
+    return s+'</svg>'
+  }
+  const letters='ABCDEF'
+  const code=t=>letters[t]
+  const ink='#060f1b',open='#65ffbb',bar='#ffcb42'
+  // Wall edges use a single centered stroke. Drawing every casing together keeps
+  // junctions continuous. The black slash stays recognizable in grayscale.
+  const wallFace='<path d="M-17 0H17" stroke="'+bar+'" stroke-width="9" stroke-linecap="round"/>'+
+    '<path d="M-16-3H16" stroke="#fffba7" stroke-width="2.5" stroke-linecap="round"/>'+
+    '<path d="M-4 4.5 0-4.5H5L1 4.5Z" fill="#57340c"/>'
+  const wallGlyph='<path d="M-17 0H17" stroke="'+ink+'" stroke-width="14" stroke-linecap="round"/>'+wallFace
+  const arrow='<path d="M-10-3.5H-2V-9L10 0-2 9V3.5H-10Z" fill="'+open+'" stroke="'+ink+'" stroke-width="2.4" stroke-linejoin="round"/>'
+  const both='<path d="M-1-6-9 0-1 6ZM1-6 9 0 1 6Z" fill="'+open+'" stroke="'+ink+'" stroke-width="2.5" stroke-linejoin="round"/>'
+  const swords='<circle r="10" fill="#cf3342" stroke="'+ink+'" stroke-width="2.6"/><path d="M-5-5 5 5M5-5-5 5M1 5 5 1M-1 5-5 1" stroke="white" stroke-width="2.3" stroke-linecap="round"/>'
+  function cue(type,size=28){
+    const symbol=type==='wall'?wallGlyph:type==='duel'?swords:arrow
+    const box=type==='wall'?'-25 -14 50 28':'-12 -12 24 24'
+    return '<svg aria-hidden="true" width="'+(type==='wall'?size*1.52:size)+'" height="'+size+'" viewBox="'+box+'">'+symbol+'</svg>'
+  }
+  function tag(t,count=1){
+    const many=count>1, w=many?(count>9?36:30):20
+    return '<g data-team-badge="'+code(t)+'"><rect x="'+(-w/2)+'" y="-9" width="'+w+'" height="18" rx="5" fill="'+colors[t]+'" stroke="'+ink+'" stroke-width="2.6"/>'+
+      '<text font-size="'+(many?14:16)+'" font-weight="900" font-family="Arial, sans-serif" fill="#061220" y="5.6" text-anchor="middle">'+code(t)+(many?'·'+count:'')+'</text></g>'
+  }
+  // The spectator has no private action list. Only show adjacent exits inferred
+  // from public geometry. Personal destinations always come from the engine.
+  function exits(s,focusId=null){
+    if(s.phase!=='play'||s.duel||s.paused)return []
+    const walls=new Set(s.map.walls),found=new Map()
+    const ready=s.p.filter(p=>p.team===s.active&&!p.done&&(focusId==null||p.id===focusId))
+    for(const from of new Set(ready.map(p=>p.at))){
+      for(let d=0;d<6;d++){
+        const to=H.next(from,d),edge=H.edge(from,to)
+        if(H.dist(to)>s.cfg.radius||walls.has(edge))continue
+        const via=s.map.portals.find(pair=>pair.includes(to))
+        const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active)
+        const kind=found.has(edge)?'both':hostile?'duel':'walk'
+        found.set(edge,{from,to,edge,d,kind})
+      }
+    }
+    return [...found.values()]
+  }
+  function board(s,{edit=null,possible=[],previous={},focus=null,selected=null,viewer=null,inspect=null,aim=false}={}){
+    const R=s.cfg.radius, scale=34, w=scale*(Math.sqrt(3)*R+1.6),h=scale*(1.5*R+1.65)
+    const cells=H.cells(R),walls=new Set(edit||s.map.walls),rand=H.rng(1101)
+    const point=id=>H.point(id).map(v=>+(v*scale).toFixed(2))
+    let floor='',edges='',bars='',loot='',tokens='',touch='',hints=''
+    const polygon='0,-33 28.58,-16.5 28.58,16.5 0,33 -28.58,16.5 -28.58,-16.5'
+    const palettes=['#194656','#1b4959','#194354','#194452','#1c495a','#1d4a57']
+    const personal=s.p.find(p=>p.id===viewer)
+    const focusId=inspect??(personal?.team===s.active?viewer:null)
+    const showing=s.phase==='play'&&!s.paused&&!s.duel&&!edit
+    for(const a of cells){
+      const [x,y]=point(a),tr='translate('+x+' '+y+')',base=s.map.bases.indexOf(a),gem=s.map.sites.indexOf(a)
+      const group=s.p.filter(p=>p.at===a),pick=possible.filter(m=>m.to===a)
+      const highlight=pick.length?(pick.some(m=>m.target)?'#ff767e':open):null
+      const color=highlight||(base>=0?colors[base]:null)
+      const isTarget=selected===a
+      floor+='<g transform="'+tr+'"><polygon points="'+polygon+'" fill="#071f2b" stroke="#041729" stroke-width="2.4" transform="translate(0 10)"/>'+
+        '<polygon points="'+polygon+'" stroke="#123543" fill="'+palettes[Math.floor(rand()*6)]+'" stroke-width="1.5"/>'+
+        '<path d="M-27 14v-29L0-31 27-15" fill="none" stroke="#79c5cc" stroke-opacity=".16" stroke-width="1.5"/>'
+      if(rand()>.59)floor+='<path d="M-10 5q0-5-4-7m4 7 3-10m-3 10 5-4M7 11l2-1" stroke="#78b8af" opacity=".18" stroke-linecap="round" stroke-width="2.6"/>'
+      if(color)floor+='<polygon points="'+polygon+'" fill="'+color+'" fill-opacity="'+(isTarget?.68:highlight?.37:.25)+'" transform="scale(.84)" stroke="'+color+'" stroke-width="3.5"/>'
+      const ready=showing&&group.some(p=>p.team===s.active&&!p.done&&(focusId==null||focusId===p.id))
+      const here=group.some(p=>p.id===(inspect??viewer))
+      if(ready||here)floor+='<polygon points="'+polygon+'" fill="#fffddd" fill-opacity=".29" stroke="#fff" stroke-width="3" transform="scale(.87)"/>'
+      floor+='</g>'
+      const gate=(s.map.portals||[]).findIndex(pair=>pair.includes(a))+1
+      const symbol=s.chest===a?'chest':s.drops[a]?'bow':s.map.items[a]??(gem>=0?gem:base>=0?'base':null)
+      if(gate&&symbol===null&&!group.length)loot+='<g transform="'+tr+'">'+portal(gate)+'</g>'
+      if(symbol!==null&&!group.length){
+        const claimed=gem>=0&&s.bags[focus]?.includes(gem)
+        const glow=typeof symbol==='number'?gems[symbol]:symbol==='chest'?'#ffcd45':null
+        const baseFlag=symbol==='base'&&s.cfg.teams
+        loot+='<g transform="'+tr+'" opacity="'+(claimed?.43:1)+'" style="color:'+(base>=0?colors[base]:'#ffd077')+'">'+
+          (glow?'<circle r="21" opacity=".21" fill="'+glow+'"/><circle r="15" opacity=".38" fill="'+glow+'"/>':'')+
+          '<g transform="scale(.86)"><g class="'+(glow?'float':'')+'">'+item(symbol)+'</g></g>'+
+          (baseFlag?'<g transform="translate(6 10) scale(.83)">'+tag(base)+'</g>':'')+'</g>'
+      }
+      const priority=p=>p.id===(inspect??viewer)?4:p.id===s.carrier?3:p.team===s.active&&!p.done?2:1
+      group.sort((a,b)=>priority(b)-priority(a))
+      // A shared team tile gets one readable letter and count. Different teams
+      // sharing a safe flag keep independent colors and badges.
+      const parties=[]
+      for(const p of group){
+        let party=parties.find(ps=>ps[0].team===p.team)
+        if(!party){party=[];parties.push(party)}
+        party.push(p)
+      }
+      const shown=parties.slice(0,4)
+      shown.forEach((ps,j)=>{
+        const p=ps[0],large=shown.length===1,sub=large?1:shown.length===2?.55:.45
+        const ang=2*Math.PI*j/shown.length-(shown.length===3?Math.PI/2:Math.PI/4)
+        const px=x+(large?0:Math.cos(ang)*15),py=y+(large?0:Math.sin(ang)*15)
+        const before=previous[p.id],[ox,oy]=before?point(before):[x,y]
+        const team=colors[p.team], carrier=ps.some(x=>x.id===s.carrier)
+        const on=showing&&ps.some(x=>x.team===s.active&&!x.done&&(focusId==null||x.id===focusId))
+        const size=s.cfg.teams?.69:.79
+        const moving=before&&before!==a&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
+        const warp=moving&&p.warp?.from===before&&p.warp.exit===a
+        const entrance=warp?point(p.warp.entry).join(' '):''
+        const motion=warp?
+          '<animateTransform attributeName="transform" type="translate" values="'+ox+' '+oy+';'+entrance+';'+entrance+';'+px+' '+py+';'+px+' '+py+'" keyTimes="0;.38;.49;.51;1" dur=".55s"/>'+
+          '<animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.3;.46;.54;1" dur=".55s"/>':
+          moving?'<animateTransform attributeName="transform" type="translate" from="'+ox+' '+oy+'" to="'+px+' '+py+'" dur=".38s" calcMode="spline" keySplines=".2 .8 .3 1"/>':''
+        tokens+='<g transform="translate('+px+' '+py+')" data-party="'+p.team+'">'+
+          motion+
+          '<g transform="scale('+sub+')">'+
+          (on||here?'<circle class="pulse" r="23" stroke="white" stroke-width="3.5" fill="none"/>':'')+
+          '<circle r="21" fill="'+team+'" stroke="'+ink+'" stroke-width="2.5"/>'+
+          '<g transform="translate(0 '+(s.cfg.teams?-3:0)+') scale('+size+')">'+(p.photo?portrait(p.photo):face(p.avatar))+'</g>'+
+          (s.cfg.teams?'<g transform="translate(0 13)">'+tag(p.team,ps.length)+'</g>':'')+
+          (ps.some(x=>x.bow)?'<g transform="translate(-12 -12) scale(.39)">'+bow+'</g>':'')+
+          (carrier?'<g transform="translate(11 -12) scale(.5)">'+chest+'</g>':'')+'</g></g>'
+      })
+      if(gate&&(group.length||symbol!==null))tokens+='<g transform="translate('+(x+13)+' '+(y-12)+') scale(.60)">'+portal(gate)+'</g>'
+      if(group.length&&gem>=0)tokens+='<g transform="translate('+(x+14)+' '+(y-10)+') scale(.42)">'+jewel(gem)+'</g>'
+      if(parties.length>4)tokens+='<g transform="'+tr+'"><circle r="10" fill="'+ink+'"/><text y="5" fill="white" font-size="14" text-anchor="middle">+'+(parties.length-4)+'</text></g>'
+      if(pick.length&&!edit)touch+='<polygon data-tile="'+a+'" points="'+polygon+'" fill="transparent" style="cursor:pointer" transform="'+tr+'"/>'
+    }
+    for(const e of H.edges(R)){
+      const [a,b]=e.split('|'),[x,y]=point(a),[u,v]=point(b)
+      const dx=(y-v)/Math.sqrt(12),dy=(u-x)/Math.sqrt(12)
+      const path='M'+((x+u)/2-dx)+' '+((y+v)/2-dy)+'l'+dx*2+' '+dy*2
+      if(walls.has(e)){
+        edges+='<path d="'+path+'" stroke="'+ink+'" stroke-width="14"/>'
+        const angle=Math.round(Math.atan2(dy,dx)*180/Math.PI)
+        bars+='<g data-barrier="'+e+'" transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+angle+')">'+wallFace+'</g>'
+      }
+      if(edit)touch+='<path d="'+path+'" class="edge" data-wall="'+e+'" stroke="transparent" stroke-width="20" />'
+    }
+    if(showing&&!aim){
+      for(const {from,to,edge,d,kind} of exits(s,focusId)){
+        const [x,y]=point(from),[u,v]=point(to)
+        const mark=kind==='duel'?swords:kind==='both'?both:arrow
+        hints+='<g data-exit="'+edge+'" data-kind="'+kind+'" transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+(kind==='duel'?0:d*60)+')">'+mark+'</g>'
+      }
+    }
+    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'" viewBox="'+[-w,-h,2*w,2*h+9].join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
+  }
+  return {portal,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,tag,cue,exits}
+})(typeof require==='function'?require('./hex'):Hex)
+if(typeof module!=='undefined')module.exports=Art
+
+</script>
+<script>
+// Read tabular question banks and native Google Forms response files locally.
+// Values are always treated as text. No spreadsheet formulas are evaluated.
+const QuizCSV=(()=>{
+  function rows(text,delimiter){
+    const records=[]
+    let row=[],value='',quoted=false
+    for(let i=0;i<text.length;i++){
+      const c=text[i]
+      if(quoted){
+        if(c==='"'&&text[i+1]==='"'){value+='"';i++}
+        else if(c==='"')quoted=false
+        else value+=c
+      }else if(c==='"'&&!value)quoted=true
+      else if(c===delimiter){row.push(value.trim());value=''}
+      else if(c==='\n'||c==='\r'){
+        row.push(value.trim());value=''
+        if(row.some(Boolean))records.push(row)
+        row=[]
+        if(c==='\r'&&text[i+1]==='\n')i++
+      }else value+=c
+    }
+    if(quoted)throw Error('Unclosed quote in CSV.')
+    row.push(value.trim())
+    if(row.some(Boolean))records.push(row)
+    return records
+  }
+  const clean=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'')
+  const numeric=x=>/^[+-]?\d+([.,]\d+)?$/.test(x)
+  const number=x=>Number(x.replace(',','.'))
+  function parse(raw){
+    const text=raw.replace(/^\uFEFF/,'')
+    const candidates=[',',';','\t'].map(delim=>{
+      try{return rows(text,delim)}catch{return []}
+    }).sort((a,b)=>(b[0]?.length||0)-(a[0]?.length||0))
+    const [heads,...data]=candidates[0]
+    if(!heads||!data.length)throw Error('Expected a header and at least one row. Unzip the Forms download first.')
+    if(data.some(r=>r.length>heads.length))throw Error('Extra column found. Check the delimiter and quote marks.')
+    const header=heads.map(clean)
+    const col=(...labels)=>header.findIndex(x=>labels.includes(x))
+    const question=col('question','questiontext','prompt','kerdes','kerdesszovege')
+    const answer=col('correctanswer','answerkey','correct','answer','helyesvalasz','valasz','megoldas')
+    const type=col('type','category','kind','tipus','kategoria')
+    const choices=['a','b','c','d'].map((l,i)=>col(l,'option'+l,'choice'+l,'answer'+l,'option'+(i+1),'choice'+(i+1),'valasz'+(i+1)))
+    const wrong=[1,2,3].map(i=>col('wrong'+i,'wronganswer'+i,'distractor'+i,'alternative'+i,'rosszvalasz'+i))
+    if(question>=0&&answer>=0){
+      const bank=data.map((row,i)=>{
+        const error=message=>{throw Error('Row '+(i+2)+' — '+message)}
+        const q=row[question],a=row[answer],t=clean(row[type]||'')
+        if(!q)error('Missing question.')
+        if(['physical','task','feladat'].includes(t))return ['physical',q]
+        if(!a)error('Missing answer key.')
+        const opts=choices.map(j=>row[j]||'')
+        const fake=wrong.map(j=>row[j]||'')
+        if(opts.some(Boolean)){
+          if(!opts.every(Boolean))error('Provide all four options.')
+          let index=opts.findIndex(v=>v.toLowerCase()===a.toLowerCase())
+          if(index<0&&/^[a-d]$/i.test(a))index='abcd'.indexOf(a.toLowerCase())
+          if(index<0)error('Key must match an option or A–D.')
+          return ['quiz',q,[opts[index],...opts.filter((_,k)=>k!==index)]]
+        }
+        if(fake.some(Boolean)||['quiz','mcq'].includes(t)){
+          if(!fake.every(Boolean))error('Provide three alternative answers.')
+          return ['quiz',q,[a,...fake]]
+        }
+        const history=['history','year','tortenelem','evszam'].includes(t)
+        if(history||['estimate','number','numeric','becsles'].includes(t)||(!t&&numeric(a))){
+          if(!numeric(a))error('Expected a number.')
+          return [history?'history':'estimate',q,number(a)]
+        }
+        return ['text',q,a]
+      })
+      return {bank}
+    }
+    const meta=/^(timestamp|time|date|score|points|email|emailaddress|respondentemail|username|name|firstname|lastname|fullname|studentname|id|phone|phonenumber|idosbelyeg|idobelyeg|pontszam|osszesen|emailcim|nev|teljesnev|telefonszam|vezeteknev|keresztnev|felhasznalonev)$/
+    const columns=heads.flatMap((name,i)=>name&&!meta.test(header[i])?[{i,name}]:[])
+    if(!columns.length)throw Error('The file contains no usable question columns.')
+    return {columns,count:data.length,read(index,selected){
+      if(!Number.isInteger(index)||!data[index])throw Error('Select a known correct response row.')
+      return columns.filter(c=>selected.includes(c.i)).map(c=>{
+        const a=data[index][c.i]
+        if(!a)throw Error('Answer missing for '+c.name+'. Uncheck it or choose another row.')
+        return numeric(a)?['estimate',c.name,number(a)]:['text',c.name,a]
+      })
+    }}
+  }
+  return {parse,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\n"}
+})()
+if(typeof module!=='undefined')module.exports=QuizCSV
+
+</script>
+<script>
+// English is the fallback language. Never translate user input through this table.
+const Hungarian={
+  "Game room": "Játékszoba",
+  "Maze editor": "Pályaszerkesztő",
+  "Challenges": "Kihívások",
+  "Practice": "Gyakorlás",
+  "Connecting…": "Kapcsolódás…",
+  "Reconnecting…": "Újracsatlakozás…",
+  "How to play": "Játékszabályok",
+  "Turn sound on": "Hang bekapcsolása",
+  "Mute sound": "Némítás",
+  "Full screen": "Teljes képernyő",
+  "Projector": "Kivetítő",
+  "Back to controls": "Vissza az irányításhoz",
+  "Game settings": "Játékbeállítások",
+  "Relic Hunt": "Ereklyevadászat",
+  "Treasure Run": "Kincsrablás",
+  "Free-for-all": "Egyéni játék",
+  "Bring it home": "Vidd haza a kincset",
+  "Untimed": "Időkorlát nélkül",
+  "No LAN address. Connect the Mac to Wi-Fi and restart.": "Nincs helyi hálózati cím. Csatlakozz a Macen a Wi-Fihez, majd indítsd újra a játékot.",
+  "Enlarge join code": "Csatlakozási kód nagyítása",
+  "Join QR": "QR-kód a csatlakozáshoz",
+  "Scan to join": "Olvasd be a kódot!",
+  "Use the same Wi-Fi": "Csatlakozz ugyanahhoz a Wi-Fihez!",
+  "Change network": "Hálózatváltás",
+  "Bot": "Robot",
+  "On this Mac": "Ezen a Macen",
+  "Auto": "Automatikus",
+  "Connected": "Kapcsolódva",
+  "Offline": "Nincs kapcsolat",
+  "Team for": "Csapat",
+  "Edit profile for": "Profil szerkesztése",
+  "Remove": "Eltávolítás",
+  "Game lobby": "Várószoba",
+  "Local": "Helyi",
+  "Full": "Megtelt",
+  "Open": "Nyitva",
+  "Assisted round trips": "Könnyített oda-vissza utak",
+  "Players": "Játékosok",
+  "Manage": "Kezelés",
+  "Add player": "Új játékos",
+  "Waiting for players": "Játékosokra várunk",
+  "Join by phone or add bots to play.": "Csatlakozz telefonról, vagy adj hozzá robotokat!",
+  "Add bot": "Új robot",
+  "Start game": "Játék indítása",
+  "Play demo": "Próbajáték",
+  "Carrying": "Nálatok a kincs",
+  "Find the chest": "Keresd a ládát!",
+  "collected": "megszerezve",
+  "needed": "még hiányzik",
+  "Show team moves": "Csapat lépései",
+  "Select a ready player to see their exits.": "Válassz egy játékost, hogy lásd, merre léphet!",
+  "Defender’s choice": "A védő választ",
+  "Short answer": "Rövid válasz",
+  "Knowledge quiz": "Műveltségi kvíz",
+  "Rock · Paper · Scissors": "Kő · Papír · Olló",
+  "Mental math": "Fejszámolás",
+  "History": "Történelem",
+  "Closest guess": "Tippverseny",
+  "In the room": "Helyszíni próba",
+  "Locked in": "Válasz elküldve",
+  "Defender": "Védő",
+  "Attacker": "Támadó",
+  "Your defense · pick a game": "Te védekezel. Válassz játékot!",
+  "is choosing the game": "játékot választ",
+  "When time expires, play rock, paper, scissors.": "Ha lejár az idő, kő, papír, olló következik.",
+  "Tiebreak": "Döntő kör",
+  "Choose a hand in secret.": "Válassz titokban egy jelet!",
+  "Choose the winner": "Válaszd ki a győztest!",
+  "Switch to rock, paper, scissors": "Váltás kő, papír, ollóra",
+  "Answering as": "Válaszadó",
+  "Rock": "Kő",
+  "Paper": "Papír",
+  "Scissors": "Olló",
+  "Type a short answer": "Írj rövid választ!",
+  "Closest number wins": "A legközelebbi tipp nyer",
+  "Your guess": "A tipped",
+  "Lock answer": "Válasz elküldése",
+  "Your answer is locked.": "Válaszod elküldve.",
+  "Waiting for both players…": "Várjuk a válaszokat…",
+  "Wall": "Fal",
+  "Edge": "Pályaszél",
+  "No shot": "Nincs cél",
+  "Blocked": "Zárva",
+  "Fire": "Lövés",
+  "Duel": "Párbaj",
+  "Up to": "Legfeljebb",
+  "Portal": "Kapu",
+  "Move": "Lépés",
+  "Relics": "Ereklyék",
+  "Still needed": "Még hiányzik",
+  "Bow": "Íj",
+  "Dash to a wall": "Roham a falig",
+  "movement": "lépés",
+  "The host enabled auto-play.": "A játékvezető bekapcsolta az automatikus játékot.",
+  "Move complete.": "A lépésed kész.",
+  "to move": "következik",
+  "Your move": "Te lépsz",
+  "Fire an arrow": "Lőj egy nyilat!",
+  "Walk": "Lépés",
+  "Shoot": "Lövés",
+  "Challenge": "Kihívás",
+  "entrance": "bejárat",
+  "exit": "kijárat",
+  "The defender picks the game.": "A védő választ játékot.",
+  "Start duel": "Párbaj indítása",
+  "Fire arrow": "Lövés",
+  "Cancel": "Mégse",
+  "Pass turn": "Passzolok",
+  "Victory": "Győzelem",
+  "Round": "Kör",
+  "wins!": "győzött!",
+  "Back to lobby": "Vissza a várószobába",
+  "Paused": "Szünet",
+  "Resume": "Folytatás",
+  "Pause": "Szünet",
+  "Void": "Törlés",
+  "Skip": "Kihagyás",
+  "Manage match": "Játék kezelése",
+  "Open board": "Nyílt pálya",
+  "Base": "Bázis",
+  "Relic": "Ereklye",
+  "Treasure": "Kincs",
+  "Boost": "Gyorsító",
+  "Take another photo": "Új fotó készítése",
+  "Take photo": "Fotó készítése",
+  "Upload photo": "Fotó feltöltése",
+  "Optional. Everyone in the room can see your photo. Only a small cropped image goes to the host.": "A fotó választható, és a szobában mindenki láthatja. A játékvezető csak egy kis méretű képkivágást kap.",
+  "Your portrait": "A fotód",
+  "Use animal instead": "Állatfigurát választok",
+  "Pick a character": "Válassz figurát!",
+  "Photo": "Fotó",
+  "Edit profile": "Profil szerkesztése",
+  "The turn timer keeps running.": "A játékidő közben tovább telik.",
+  "Save profile": "Profil mentése",
+  "Your name": "Neved",
+  "Enter a nickname": "Írd be a beceneved!",
+  "Team": "Csapat",
+  "Auto assign": "Automatikus beosztás",
+  "Add local player": "Helyi játékos hozzáadása",
+  "Join game": "Csatlakozás",
+  "Your teammates": "Csapattársaid",
+  "You’re first on this team. Teammates will appear here as they join.": "Te vagy az első a csapatban. A többiek itt jelennek meg, amint csatlakoznak.",
+  "Auto-play": "Automatikus játék",
+  "Ready to play": "Játékra kész",
+  "Watch the big screen. Your controls will appear here when the game starts.": "Figyeld a kivetítőt! A játék kezdetén itt jelennek meg a vezérlőgombok.",
+  "Game in progress": "A játék már tart",
+  "The lobby will open again after the match.": "A várószoba a játék után újra megnyílik.",
+  "Join the maze": "Lépj be a labirintusba!",
+  "joined": "csatlakozott",
+  "Game paused": "A játék szünetel",
+  "Hide": "Elrejtés",
+  "Map": "Térkép",
+  "Close": "Bezárás",
+  "Objective": "Cél",
+  "Relic Hunt · collect the set": "Ereklyevadászat · gyűjtsd össze mindet",
+  "Treasure Run · return the chest": "Kincsrablás · vidd haza a ládát",
+  "Board": "Pálya",
+  "Maze": "Labirintus",
+  "Open · no walls": "Nyílt · falak nélkül",
+  "Portal pairs (0–6)": "Kapupárok (0–6)",
+  "Teams": "Csapatok",
+  "Relics in Hunt": "Ereklyék száma",
+  "Maze size": "Pályaméret",
+  "Turn timer": "Lépésidő",
+  "Treasure Run · shorter routes for smaller teams": "Kincsrablás · rövidebb út a kisebb csapatoknak",
+  "Bows · shoot up to five tiles": "Íjak · lövés legfeljebb öt mezőre",
+  "Speed tiles · ×2, ×3 and dash": "Gyorsítók · ×2, ×3 és roham",
+  "Host-judged contests between humans": "A játékvezető által eldöntött próbák emberek között",
+  "Changing team count reassigns seats. Resizing replaces drawn walls. Landing on a portal sends you to the matching color and symbol immediately.": "A csapatszám módosítása újraosztja a játékosokat. Az átméretezés törli a rajzolt falakat. A kapu rögtön átvisz az azonos színű és jelű párjához.",
+  "Save settings": "Beállítások mentése",
+  "Add your first player.": "Add hozzá az első játékost!",
+  "Local player": "Helyi játékos",
+  "Balance teams": "Egyenletes beosztás",
+  "Local players share the Mac. Use phones for private answers.": "A helyi játékosok ugyanazon a Macen játszanak. Titkos válaszokhoz használjatok telefont!",
+  "Enable automatic moves for a disconnected phone. Switch back when the player returns.": "Megszakadt kapcsolat esetén bekapcsolhatod az automatikus lépéseket. Ha a játékos visszatér, add vissza neki az irányítást!",
+  "Give back control": "Irányítás visszaadása",
+  "Recent events": "Legutóbbi események",
+  "End game and return to lobby": "Játék befejezése és vissza a várószobába",
+  "Google Forms answer key": "Google Űrlapok megoldókulcsa",
+  "Use a response you know is correct. Row 1 means the first response below the header. Check only question columns. Leave out personal information.": "Válassz egy biztosan helyes kitöltést! Az 1. sor a fejléc alatti első válasz. Csak a kérdéseket jelöld ki, személyes adatokat ne!",
+  "Correct response number": "Helyes kitöltés sorszáma",
+  "available": "kitöltés",
+  "Numbers become closest guesses. Other values become short answers. To keep all four quiz options, use the bank template.": "A számokból tippverseny, a többi értékből rövid válasz lesz. A négy válaszlehetőség megtartásához használd a kérdéssablont!",
+  "Review questions": "Kérdések ellenőrzése",
+  "Review": "Ellenőrzés",
+  "challenges": "kihívás",
+  "Check answers before saving. For quizzes the correct option appears first here. Players see a shuffled order.": "Mentés előtt ellenőrizd a válaszokat! A kvízben itt az első válasz helyes. A játékosok kevert sorrendet látnak.",
+  "Append skips existing questions. Replace changes the draft only. Press Save bank to publish to the game.": "A hozzáadás kihagyja a meglévő kérdéseket. A csere csak a piszkozatot érinti. A változtatások a kérdéstár mentése után lépnek életbe.",
+  "Replace": "Csere",
+  "Append": "Hozzáadás",
+  "Challenge bank": "Kérdéstár",
+  "Rock, paper, scissors and generated math are always available. Import Forms responses or a question bank via CSV / JSON. Quiz choices are shuffled.": "A kő, papír, olló és a fejszámolás mindig elérhető. Űrlapválaszokat vagy kérdéstárat CSV- vagy JSON-fájlból tölthetsz be. A válaszok sorrendje véletlenszerű.",
+  "Get CSV template": "CSV-sablon letöltése",
+  "In the room · host judges": "Helyszíni próba · a játékvezető dönt",
+  "Write a question or task": "Írj kérdést vagy feladatot!",
+  "Correct answer": "Helyes válasz",
+  "Alternative 1": "Másik válasz 1",
+  "Alternative 2": "Másik válasz 2",
+  "Alternative 3": "Másik válasz 3",
+  "Numerical answer": "Számszerű válasz",
+  "Correct text": "Helyes válasz szövege",
+  "Add challenge": "Kihívás hozzáadása",
+  "Remove question": "Kérdés törlése",
+  "Export": "Exportálás",
+  "Import": "Importálás",
+  "Save bank": "Kérdéstár mentése",
+  "Route balance": "Útvonalak összehasonlítása",
+  "Estimated turns including portals, excluding boosts and rivals. Empty teams count as one runner.": "Becsült körök a kapukkal együtt, gyorsítók és ellenfelek nélkül. Az üres csapat egy játékosnak számít.",
+  "Smaller teams get first choice of the shortest round trips. The gap is intentional.": "A kisebb csapatok kapják a rövidebb oda-vissza utakat. Az eltérés szándékos.",
+  "Tap or drag across an edge to draw a wall. Start on a wall to erase it.": "Koppints egy élre, vagy húzd végig az ujjad a fal megrajzolásához! A törléshez meglévő falon kezdd.",
+  "Undo": "Visszavonás",
+  "Clear": "Törlés",
+  "New maze": "Új labirintus",
+  "Save & rebalance": "Mentés és újraszámítás",
+  "Draft walls · save to recalculate routes": "Falvázlat · mentsd az utak újraszámításához",
+  "All changes saved": "Minden módosítás mentve",
+  "Turns": "Körök",
+  "Duels": "Párbajok",
+  "Portals": "Kapuk",
+  "Speed tiles": "Gyorsítómezők",
+  "Visit every different crystal. Each team can claim each one once. Your team keeps the set even if you lose a duel.": "Gyűjtsétek össze az összes különböző alakú kristályt! Minden csapat mindegyiket egyszer szerezheti meg. Az összegyűjtött kristályokat vereség után is megtartjátok.",
+  "Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.": "Vidd vissza a ládát a saját zászlódhoz! A kisebb csapatok rövidebb utat kaphatnak. Ha veszítesz, a láda ott marad a mezőn.",
+  "Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Letters match your team. A·3 means three teammates from A. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.": "A csapat minden tagja egyszer léphet, tetszőleges sorrendben. Lépj egy mezőt, passzolj vagy lőj! A sárga csíkos falak lezárják az utat. A zöld nyíl szabad utat, a piros kard párbajt jelez. A betű a csapatot jelöli. Az A·3 az A csapat három tagját jelenti. A csapattársak állhatnak egy mezőn. Több védő esetén először a kincset vivő játékos védekezik, és párbajonként csak egy védő eshet ki. A rajtzászlók biztonságosak, ott bárki megállhat.",
+  "Enter a rival’s tile. The defender chooses the contest within 15 seconds. Other moves wait until it ends. Closest number wins. Ties go to rock, paper, scissors. The loser teleports home.": "Ha ellenfél mezőjére lépsz, a védőnek 15 másodperce van játékot választani. Addig más nem léphet. Számoknál a legközelebbi tipp nyer. Döntetlennél kő, papír, olló dönt. A vesztes visszakerül a rajthoz.",
+  "Land on a portal to jump straight to its matching color and symbol. No extra turn. Boosting past it skips the jump. Rivals can defend either end.": "A kapu azonnal átvisz az azonos színű és jelű párjához. Ez nem kerül külön lépésbe. Ha gyorsítóval áthaladsz rajta, a kapu nem aktiválódik. Az ellenfelek mindkét végét védhetik.",
+  "Shoot once in a straight line, up to five clear tiles. The first player blocks the shot. Recover the bow where it lands.": "Lőj egyenes vonalban legfeljebb öt mezőre! Az első játékos megállítja a nyilat. Az íj a találat helyén vehető fel.",
+  "Next walk, pick a direction and move up to two, three or as many spaces as the path allows. Only the landing tile pays out.": "A következő lépésnél válassz irányt! Legfeljebb kettőt, hármat vagy az út végéig léphetsz. Csak az érkezési mezőről gyűjthetsz.",
+  "Join on your phone": "Csatlakozz telefonról!",
+  "End this game?": "Befejezed a játékot?",
+  "Scores and positions will reset. Players stay in the room.": "A pontok és a pozíciók törlődnek. A játékosok a szobában maradnak.",
+  "End game": "Játék befejezése",
+  "Diamond": "Gyémánt",
+  "Star": "Csillag",
+  "Heart": "Szív",
+  "Triangle": "Háromszög",
+  "Moon": "Hold",
+  "Cross": "Kereszt",
+  "Fox": "Róka",
+  "Frog": "Béka",
+  "Owl": "Bagoly",
+  "Bear": "Medve",
+  "Rabbit": "Nyúl",
+  "Cat": "Macska",
+  "Panda": "Panda",
+  "Wolf": "Farkas",
+  "Penguin": "Pingvin",
+  "Bat": "Denevér",
+  "Koala": "Koala",
+  "Tiger": "Tigris",
+  "Mouse": "Egér",
+  "Otter": "Vidra",
+  "Lynx": "Hiúz",
+  "Hen": "Tyúk",
+  "Question result": "A kérdés eredménye",
+  "Your answer": "A válaszod",
+  "No answer": "Nem érkezett válasz",
+  "You won": "Nyertél",
+  "You lost": "Vesztettél",
+  "Tie": "Döntetlen",
+  "Time expired": "Lejárt az idő",
+  "Correct": "Helyes",
+  "Incorrect": "Hibás",
+  "Off by": "Eltérés",
+  "Dismiss result": "Eredmény bezárása",
+  "Choose a photo under 25 MB.": "Válassz 25 MB-nál kisebb fotót!",
+  "Finish your duel first.": "Előbb fejezd be a párbajt!",
+  "Profile updated": "Profil frissítve",
+  "Select 1–200 valid questions.": "Válassz ki 1–200 érvényes kérdést!",
+  "Practice display. Use the back arrow to return to controls.": "Gyakorló mód. A vissza nyíllal térhetsz vissza a vezérlőkhöz.",
+  "Join address copied": "Csatlakozási cím kimásolva",
+  "Maze saved. Routes recalculated.": "Pálya mentve. Útvonalak újraszámolva.",
+  "Challenge bank saved": "Kérdéstár mentve",
+  "Use up to 200 questions. Try Replace.": "Legfeljebb 200 kérdés lehet. Próbáld a Cserét!",
+  "Draft ready. Save bank to apply.": "A vázlat kész. Mentsd a kérdéstárat az alkalmazáshoz!",
+  "Use a file below 2 MB.": "Válassz 2 MB-nál kisebb fájlt!",
+  "Pick a maze export.": "Válassz egy exportált pályát!",
+  "Use up to 200 challenges.": "Legfeljebb 200 feladatot adhatsz meg.",
+  "Check the challenge category and prompt.": "Ellenőrizd a feladat típusát és szövegét!",
+  "A quiz needs four different options.": "A kvízhez négy különböző válaszlehetőség kell.",
+  "Supply a short text answer.": "Adj meg egy rövid szöveges választ!",
+  "Give each quiz a numerical answer.": "Adj meg egy számot válaszként!",
+  "Use a small JPEG portrait.": "Válassz egy kis méretű JPEG-fotót!",
+  "Invalid image.": "Érvénytelen kép.",
+  "Use a 96 × 96 JPEG portrait.": "A JPEG-fotó mérete 96 × 96 képpont legyen!",
+  "Pick a character.": "Válassz figurát!",
+  "Someone just picked this character. Pick another.": "Ezt a figurát már elvitték. Válassz másikat!",
+  "A game is in progress. Join the next round.": "Már tart a játék. Csatlakozz a következőhöz!",
+  "All 15 seats are taken.": "Mind a 15 hely foglalt.",
+  "Enter a name of 1–16 characters.": "Írj be egy 1–16 karakter hosszú nevet!",
+  "That name is taken.": "Ez a név már foglalt.",
+  "Add at least two players or try the demo.": "Legalább két játékos kell. A próbajátékot egyedül is elindíthatod.",
+  "Assign players to at least two teams.": "Oszd a játékosokat legalább két csapatba!",
+  "Each team needs a player. Add bots or change the team count.": "Minden csapatba kell játékos. Adj hozzá robotokat, vagy módosítsd a csapatok számát!",
+  "This turn is no longer available.": "Már más következik.",
+  "The path has changed. Choose again.": "Megváltozott az útvonal. Válassz újra!",
+  "The defender chooses the contest.": "A védő választ játékot.",
+  "Only the current defender can choose.": "Csak a mostani védő választhat.",
+  "That category is unavailable.": "Ez a kategória nem választható.",
+  "This duel is closed.": "Ez a párbaj lezárult.",
+  "Waiting for the defender.": "A védőre várunk.",
+  "The host decides this challenge.": "A játékvezető dönt a győztesről.",
+  "Answer already locked.": "A válaszodat már elküldted.",
+  "Enter a valid guess.": "Adj meg érvényes választ!",
+  "Check the game settings.": "Ellenőrizd a játékbeállításokat!",
+  "Start a game first.": "Előbb indíts játékot!",
+  "Resume the game first.": "Előbb folytasd a játékot!",
+  "No such contest.": "Nincs ilyen párbaj.",
+  "Choose a phone player.": "Válassz telefonról játszó játékost!",
+  "Return to the lobby to change setup.": "A beállítások módosításához térj vissza a várószobába!",
+  "No such player.": "Nincs ilyen játékos.",
+  "Unknown team.": "Ismeretlen csapat.",
+  "Clear seats before starting the demo.": "A próbajáték előtt távolítsd el a játékosokat!",
+  "Unknown host action.": "Ismeretlen játékvezetői művelet.",
+  "Choose your own profile.": "A saját profilodat válaszd!",
+  "This player is unavailable.": "Ez a játékos nem érhető el.",
+  "Missing action.": "Hiányzó művelet.",
+  "Already joined.": "Már csatlakoztál.",
+  "Pick a local seat.": "Válassz helyi játékost!",
+  "Join from the lobby first.": "Előbb csatlakozz a várószobában!",
+  "Request too large.": "Túl sok adatot küldtél egyszerre.",
+  "Invalid action.": "Érvénytelen művelet.",
+  "Unclosed quote in CSV.": "Lezáratlan idézőjel a CSV-fájlban.",
+  "Expected a header and at least one row. Unzip the Forms download first.": "Fejléc és legalább egy adatsor kell. Előbb csomagold ki a Forms letöltését!",
+  "Extra column found. Check the delimiter and quote marks.": "Felesleges oszlop. Ellenőrizd az elválasztójelet és az idézőjeleket!",
+  "The file contains no usable question columns.": "A fájlban nincs használható kérdésoszlop.",
+  "Select a known correct response row.": "Jelölj ki egy biztosan helyes válaszsort!",
+  "Missing question.": "Hiányzó kérdés.",
+  "Missing answer key.": "Hiányzó megoldás.",
+  "Provide all four options.": "Add meg mind a négy lehetőséget!",
+  "Key must match an option or A–D.": "A megoldás egy megadott lehetőség vagy A–D betű legyen!",
+  "Provide three alternative answers.": "Adj meg három másik választ!",
+  "Expected a number.": "Számot adj meg!",
+  "No safe portal layout found. Try fewer pairs or open more walls.": "Nem sikerült minden mezőt elérhetően hagyni. Csökkentsd a kapupárok számát, vagy bonts le néhány falat!",
+  "Invalid wall edge.": "Érvénytelen falszakasz.",
+  "Those walls cut off part of the maze. Open a path to every hex.": "A falak elzárják a labirintus egy részét. Minden mezőhöz vezessen út!",
+  "Failed to fetch": "Megszakadt a kapcsolat. Próbáld újra!",
+  "Load failed": "Megszakadt a kapcsolat. Próbáld újra!"
+}
+
+</script>
+<script>
+
+'use strict'
+const $=q=>document.querySelector(q)
+const {icon,avatar,frame,item,logo,colors,species,names}=Art
+const offline=location.protocol==='file:'||window.PRACTICE
+const admin=offline||location.pathname==='/host'
+let projectorOnly=location.pathname==='/board',phone=!admin&&!projectorOnly
+const stage=$('#root'),overlay=$('#overlay')
+const types={choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room'}
+const esc=x=>String(x??'').replace(/[<>"&']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))
+const art=(t,n=30)=>frame(item(t),n)
+const btn=(a,t,cls='',attrs='')=>`<button type="button" class="${cls}" data-do="${a}" ${attrs}>${t}</button>`
+const ib=(a,i,title,cls='')=>btn(a,icon(i),`square ${cls}`,`aria-label="${title}" title="${title}"`)
+const opt=(v,txt,sel)=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(txt)}</option>`
+const picklist=(name,rows,v)=>`<select name="${name}">${rows.map(([k,t])=>opt(k,t,v)).join('')}</select>`
+const storage={get(k){try{return localStorage.getItem('rr:'+k)}catch{}},set(k,v){try{localStorage.setItem('rr:'+k,v)}catch{}}}
+const languageKey='language-'+(offline?'practice':phone?'phone':admin?'host':'board')
+let language=storage.get(languageKey)==='hu'?'hu':'en',dismissed=null
+const localize=(en,hu)=>language==='hu'?hu??en:en
+const tr=k=>language==='hu'&&Object.hasOwn(Hungarian,k)?Hungarian[k]:k
+const gateHint=i=>localize(' via '+Hex.gates[i]+' portal',' · kapu · '+Hex.gatesHU[i])
+const boostName=v=>v==='dash'?localize('Dash','Roham'):v
+const eventText=e=>localize(e?.text,e?.hu)
+function message(text){
+  if(language!=='hu')return text
+  const row=/^Row (\d+) — (.+)$/.exec(text)
+  if(row)return row[1]+'. sor — '+tr(row[2])
+  const missing=/^Answer missing for (.*)\. Uncheck it or choose another row\.$/.exec(text)
+  if(missing)return 'Hiányzó válasz · '+missing[1]+'. Hagyd ki, vagy válassz másik sort!'
+  if(text?.includes('JSON'))return 'Hibás JSON-fájl. Ellenőrizd a formátumot!'
+  return tr(text)
+}
+function languageMenu(){
+  return `<select name="language" class="language" aria-label="Language / Nyelv">${opt('en','English',language)}${opt('hu','Magyar',language)}</select>`
+}
+function changeLanguage(value){
+  const nick=$('#join [name=name]')?.value,teamChoice=$('#join [name=team]')?.value
+  language=value==='hu'?'hu':'en'
+  storage.set(languageKey,language)
+  render()
+  if(nick!=null)$('#join [name=name]').value=nick
+  if(teamChoice!=null)$('#join [name=team]').value=teamChoice
+}
+let s,practice,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx
+let inspect=null,portraitDraft=null,importDraft=null,pendingBank=null,profileId=null
+const person=(p,size)=>avatar(p.avatar,p.team,size,p.photo)
+let connection='Connecting…',walls,historyStack=[],paint,formAvatar=0,bankDraft,urlIndex=0,phoneMap=false,helpTimer,answerDraft='',lastTurn,lastDuel
+const player=id=>s.p.find(p=>p.id===id)
+const team=i=>s.cfg.teams?localize(Hex.teams,Hex.teamsHU)[i]:playerByTeam(i)?.name||`${localize('Seat','Játékos')} ${i+1}`
+const playerByTeam=i=>s.p.find(p=>p.team===i)
+const teamText=i=>'<span class="teamName" style="--team:'+colors[i]+'">'+(s.cfg.teams?`<span class="code">`+Art.code(i)+'</span>':'')+esc(team(i))+'</span>'
+const activeLabel=()=>teamText(s.active)
+const goal=()=>s.cfg.goal==='hunt'?tr('Relic Hunt'):tr('Treasure Run')
+const who=()=>{
+  if(phone)return player(s.me)
+  if(projectorOnly)return null
+  const local=s.p.filter(p=>p.kind==='local'),d=s.duel
+  const eligible=local.filter(p=>d?(d.type==='choose'?d.b===p.id:[d.a,d.b].includes(p.id)&&!d.locked.includes(p.id)):p.team===s.active&&!p.done)
+  return eligible.find(p=>p.id===localSeat)||eligible[0]||local.find(p=>p.id===localSeat)||local[0]
+}
+function toast(text){
+  clearTimeout(helpTimer)
+  $('#toast').textContent=message(text);$('#toast').className='show'
+  helpTimer=setTimeout(()=>$('#toast').className='',4000)
+}
+function sound(kind){
+  if(!audioCtx||muted)return
+  const tones=kind==='win'?[392,494,587,784,988]:kind==='pickup'?[620,830,1046]:kind==='duel'?[293,246]:[440]
+  tones.forEach((f,i)=>{
+    const o=audioCtx.createOscillator(),v=audioCtx.createGain(),t=audioCtx.currentTime+i*.095
+    o.frequency.value=f;v.gain.setValueAtTime(.052,t);v.gain.exponentialRampToValueAtTime(.001,t+.22)
+    o.connect(v);v.connect(audioCtx.destination);o.start(t);o.stop(t+.22)
+  })
+}
+async function send(m){
+  if(busy)return false
+  busy=true
+  try{
+    if(offline){
+      if(m.as)practice.act(m.as,m)
+      else practice.admin(m)
+      receive(JSON.parse(JSON.stringify(practice.view(null,true))))
+    }else{
+      const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,m})})
+      const reply=await response.json()
+      if(!response.ok)throw Error(reply.error)
+      if(reply.snapshot)receive(reply.snapshot)
+      if(reply.key){key=reply.key;storage.set('seat',key);connect()}
+    }
+    return true
+  }catch(e){toast(e.message);return false}
+  finally{busy=false}
+}
+function connect(){
+  source?.close()
+  source=new EventSource('/events'+(key?'?t='+encodeURIComponent(key):''))
+  source.onmessage=ev=>{connection='';receive(JSON.parse(ev.data))}
+  source.addEventListener('removed',()=>{
+    source.close();key=''
+    if(admin){location.reload();return}
+    storage.set('seat','');connect()
+  })
+  source.onerror=()=>{connection='Reconnecting…';if($('#network'))$('#network').textContent=tr(connection)}
+}
+function receive(packet){
+  if(s?.rev>packet.rev&&s.session===packet.session)return
+  const before=s,oldActor=s&&who()?.id
+  for(const p of packet.p)if(p.photo===true)p.photo=before?.p.find(x=>x.id===p.id&&x.photoRev===p.photoRev)?.photo||null
+  if(before?.session!==packet.session||packet.phase==='lobby')dismissed=null
+  s=packet
+  if(oldActor!==who()?.id)answerDraft=''
+  if(inspect&&(!player(inspect)||player(inspect).done||player(inspect).team!==s.active||s.phase!=='play'||s.duel||s.paused))inspect=null
+  if(s.turn!==lastTurn||s.duel?.id!==lastDuel){
+    selected=null;inspect=null;mode='move';answerDraft=''
+    lastTurn=s.turn;lastDuel=s.duel?.id
+  }
+  if(before?.phase!==s.phase){closePanel();phoneMap=false}
+  if(profileId&&(!player(profileId)||s.duel&&[s.duel.a,s.duel.b].includes(profileId)))closePanel()
+  if(s.log[0]&&before&&before.log[0]?.n!==s.log[0].n)sound(s.log[0].kind)
+  if(sheet==='seats')seats()
+  if(sheet==='editor'&&$('#metrics')){
+    $('#metrics').innerHTML=balanceText()
+    if(!historyStack.length&&!paint&&before?.map!==s.map){walls=new Set(s.map.walls);drawEditor()}
+  }
+  deadline=Date.now()+s.ms
+  if((phone&&!s.me)||sheet==='local'||sheet==='profile'){
+    if(avatarTaken(formAvatar)&&!profileId)formAvatar=firstAvailable()
+    if($('.picker')){$('.picker').outerHTML=avatarPicker();$('#character').textContent=portraitDraft?tr('Photo'):tr(species[formAvatar])}
+  }
+  if(phone&&!s.me&&$('#join')&&s.phase==='lobby'&&before?.cfg.teams===s.cfg.teams){
+    $('#joinedCount').textContent=`${s.p.length} / 15 ${tr('joined')}`
+    return
+  }
+  render()
+  if(phone&&s.result?.own&&!s.duel&&s.result.id!==before?.result?.id){
+    $('.review')?.scrollIntoView?.({block:'nearest'})
+  }
+  previous=Object.fromEntries(s.p.map(p=>[p.id,p.at]))
+}
+function brand(){
+  return `<div class="brand">${logo}<span>RELIC <b>RUN</b></span></div>`
+}
+function header(){
+  const lobby=s.phase==='lobby'
+  return `<header>${brand()}${admin&&!projectorOnly?`<nav>${btn('room',icon('home')+tr('Game room'),'on')}${btn('editor',icon('maze')+tr('Maze editor'),'',lobby?'':'disabled')}${btn('bank',icon('swords')+tr('Challenges'),'',lobby?'':'disabled')}</nav>`:''}
+  <div class="tools">${languageMenu()}${offline?`<span class="practice">${tr('Practice')}</span>`:''}<small id="network">${esc(tr(connection))}</small>${ib('help','help',tr('How to play'),'quiet')}${ib('audio',muted?'mute':'sound',muted?tr('Turn sound on'):tr('Mute sound'),'quiet')}${projectorOnly?ib('fullscreen','expand',tr('Full screen')):btn('project',icon('tv')+tr('Projector'),'outline')}${offline&&projectorOnly?ib('back','back',tr('Back to controls')):''}</div></header>`
+}
+function settingsLine(){
+  return `<div class="spread rules"><div>${art(s.cfg.goal==='hunt'?0:'chest',40)}<div><strong>${goal()}</strong><small>${s.cfg.teams?s.cfg.teams+localize(' teams',' csapat'):tr('Free-for-all')} · ${s.cfg.goal==='hunt'?s.cfg.count+localize(' relics',' ereklye'):tr('Bring it home')} · ${s.cfg.seconds?s.cfg.seconds+localize('s',' mp'):tr('Untimed')}</small></div></div>${!projectorOnly?ib('settings','gear',tr('Game settings')):''}</div>`
+}
+function qr(large=false){
+  if(offline)return ''
+  if(urlIndex>=s.urls.length)urlIndex=0
+  if(!s.urls.length)return `<p>${tr('No LAN address. Connect the Mac to Wi-Fi and restart.')}</p>`
+  const url=s.urls[urlIndex]||s.urls[0]
+  return `<div class="joinBox ${large?'large':''}"><button type="button" data-do="qr" class="qr" aria-label="${tr('Enlarge join code')}"><img src="/qr.svg?i=${urlIndex}" alt="${tr('Join QR')}"></button><div><strong>${tr('Scan to join')}</strong><small>${tr('Use the same Wi-Fi')}</small>${btn('copy',url.replace(/^http:\/\//,'').replace(/\/$/,'')+icon('copy',15),'copy')}${s.urls.length>1&&admin&&!projectorOnly?btn('address',tr('Change network'),'text'):''}</div></div>`
+}
+function rosterRow(p,edit=false){
+  const playing=s.phase==='play',turn=playing&&p.team===s.active
+  return `<div class="row ${turn?'current':''}" style="--team:${colors[p.team]}">${person(p,40)}
+    <div class="name"><b>${esc(p.name)}</b><small>${p.kind==='bot'?tr('Bot'):p.kind==='local'?tr('On this Mac'):p.auto?tr('Auto'):p.online?tr('Connected'):tr('Offline')}</small></div>
+    ${edit&&s.cfg.teams?`<select aria-label="${tr('Team for')} ${esc(p.name)}" data-team="${p.id}" style="color:${colors[p.team]}">${s.map.bases.map((_,i)=>opt(i,Art.code(i)+' · '+team(i),p.team)).join('')}</select>`:s.cfg.teams?teamText(p.team):''}
+    ${edit&&p.kind==='local'?ib('profile:'+p.id,'edit',tr('Edit profile for')+' '+esc(p.name),'quiet'):''}
+    ${edit?ib('remove:'+p.id,'close',tr('Remove')+' '+esc(p.name),'quiet'):p.bow?art('bow',28):p.boost?`<b>${boostName(p.boost)}</b>`:turn&&p.done?icon('tick'):''}</div>`
+}
+function lobbyPanel(){
+  const num=s.p.length
+  return `<div class="spread"><h2>${tr('Game lobby')}</h2><span class="live"><i></i>${offline?tr('Local'):num===15?tr('Full'):tr('Open')}</span></div>
+    ${qr(projectorOnly)}${settingsLine()}
+    ${s.map.assisted?`<small class="trip">`+tr('Assisted round trips')+' · '+s.map.costs.map((n,i)=>Art.code(i)+' '+n).join('  /  ')+localize(' turns',' kör')+'</small>':''}
+    <div class="spread"><h3>${icon('users')}${tr('Players')} <span>${num} / 15</span></h3>${!projectorOnly?btn('seats',num?tr('Manage'):tr('Add player')+' '+icon('plus',15),'text'):''}</div>
+    <div class="list">${num?s.p.map(p=>rosterRow(p)).join(''):`<div class="empty"><div class="buddies">${[3,0,1].map((v,i)=>avatar(v,i,58)).join('')}</div><b>${tr('Waiting for players')}</b><small>${tr('Join by phone or add bots to play.')}</small></div>`}</div>
+    ${!projectorOnly?`<div class="foot">${num<15?btn('bot',icon('bot')+' '+tr('Add bot'),'wide soft'):''}${btn(num?'start':'demo',icon('play',20)+(num?tr('Start game'):tr('Play demo')),'primary wide',num===1?'disabled':'')}</div>`:''}`
+}
+function bag(t){
+  if(s.cfg.goal==='vault')return s.carrier&&player(s.carrier)?.team===t?art('chest',35)+' '+tr('Carrying'):tr('Find the chest')
+  return `<div class="bag">${s.map.sites.map((_,i)=>`<span class="${s.bags[t].includes(i)?tr('collected'):'missing'}" role="img" aria-label="${tr(names[i])} ${s.bags[t].includes(i)?tr('collected'):tr('needed')}" title="${tr(names[i])} · ${s.bags[t].includes(i)?tr('collected'):tr('needed')}">${art(i,31)}</span>`).join('')}</div>`
+}
+
+function scoreboard(){
+  const pin=s.phase==='play'&&!s.paused&&!s.duel&&!phone
+  return `<div class="score ${!s.cfg.teams&&s.p.length>6?'compact':''}">
+    ${pin&&s.cfg.teams?`<small class="inspectHelp">${inspect?btn('unpin',tr('Show team moves')+' '+icon('close',14),'text'):tr('Select a ready player to see their exits.')}</small>`:''}
+    ${s.order.map(t=>{
+      const ps=s.p.filter(p=>p.team===t)
+      return `<section style="--team:${colors[t]}" class="${s.active===t?'current':''}"><div class="spread"><b>${teamText(t)}</b>${bag(t)}</div>
+        <div class="members">${ps.map(p=>{
+          const content=`${person(p,34)}<span>${esc(p.name)}${!p.online?localize(' • off',' • offline'):''}</span>${p.bow?art('bow',24):p.boost?' '+boostName(p.boost):''}`
+          return pin&&s.cfg.teams&&s.active===t&&!p.done?btn('pin:'+p.id,content,'member'+(inspect===p.id?' pinned':''),`aria-pressed="${inspect===p.id}"`):`<div class="${p.done?'spent':''}">${content}${p.done?icon('tick',15):''}</div>`
+        }).join('')}</div></section>`
+    }).join('')}</div>`
+}
+
+function clock(){
+  return `<span class="clock">${icon('clock',18)}<span data-clock></span></span>`
+}
+function updateClock(){
+  if(!s)return
+  const val=s.ms===null?'∞':Math.max(0,Math.ceil((s.paused?s.ms:deadline-Date.now())/1000))
+  document.querySelectorAll('[data-clock]').forEach(n=>{n.textContent=val==='∞'?val:val+localize('s',' mp');n.style.color=val<=5?'#ff8b79':''})
+}
+
+// Keep the solution in reach until the player dismisses it or finishes another question.
+function resultCard(){
+  const r=s.result
+  if(!r||dismissed===r.id)return ''
+  const answers=projectorOnly?[]:r.own?[r.own]:r.local||[]
+  const fmt=v=>esc(typeof v==='number'&&language==='hu'?String(v).replace('.',','):v)
+  const title=!r.winner?tr(r.expired?'Time expired':'Tie'):r.own?tr(r.own.id===r.winner?'You won':'You lost'):tr('Question result')
+  return `<section class="review" role="status">
+    <div class="spread"><b>${r.own?localize('Last question','Legutóbbi kérdés')+' · ':''}${title}${r.expired&&r.winner?' · '+tr('Time expired'):''}</b>${ib('dismiss','close',tr('Dismiss result'),'quiet')}</div>
+    <div class="asked">${esc(localize(r.prompt,r.promptHU))}</div>
+    <div class="solution"><small>${tr('Correct answer')}</small><strong>${fmt(localize(r.correct,r.correctHU))}</strong></div>
+    ${answers.map(a=>{
+      const label=r.own?tr('Your answer'):esc(player(a.id)?.name)
+      const given=localize(a.given,a.givenHU)
+      const detail=a.right?tr('Correct'):a.error!=null?tr('Off by')+' '+fmt(a.error):tr('Incorrect')
+      return `<div class="submission ${a.right?'right':'miss'}"><small>${label}${given!=null?' · '+detail:''}</small><strong>${given==null?tr('No answer'):fmt(given)}</strong></div>`
+    }).join('')}
+  </section>`
+}
+function duelBox(p){
+  const d=s.duel,a=player(d.a),b=player(d.b),mine=p&&!p.auto&&[d.a,d.b].includes(p.id)
+  const head=`<div class="spread"><h3>${icon('swords')} ${tr(types[d.type])}</h3>${clock()}</div>
+    <div class="versus">${[a,b].map(x=>`<div>${person(x,56)}<b>${esc(x.name)}</b>${s.cfg.teams?teamText(x.team):''}<small>${d.locked.includes(x.id)?tr('Locked in'):x===b?tr('Defender'):tr('Attacker')}</small></div>`).join(`<em>VS</em>`)}</div>`
+  if(d.type==='choose'){
+    const canPick=mine&&p.id===b.id&&d.categories
+    return `<div class="duel">${head}<h3>${canPick?tr('Your defense · pick a game'):esc(b.name)+' '+tr('is choosing the game')}</h3>
+      ${canPick?`<div class="categories">${d.categories.map(t=>btn('choose:'+t,tr(types[t]),'soft')).join('')}</div>`:''}
+      <small>${tr('When time expires, play rock, paper, scissors.')}</small></div>`
+  }
+  const physical=d.type==='physical',rps=d.type==='rps',word=d.type==='text'
+  return `<div class="duel">${head}
+    ${d.ties?`<small>${tr('Tiebreak')}</small>`:''}<h3>${esc(rps?tr(d.prompt):localize(d.prompt,d.promptHU))}</h3>
+    ${physical?`${admin&&!projectorOnly?`<p>${tr('Choose the winner')}</p>${[a,b].map(x=>btn('judge:'+x.id,esc(x.name),'wide soft')).join('')}`:''}${mine?btn('switch',tr('Switch to rock, paper, scissors'),'wide'):''}`:
+      mine&&!d.locked.includes(p.id)?`<small>${tr('Answering as')} ${esc(p.name)}</small>${rps?`<div class="rps">${[tr('Rock'),tr('Paper'),tr('Scissors')].map((t,i)=>btn('hand:'+i,t)).join('')}</div>`:
+        d.type==='quiz'?localize(d.options,d.optionsHU).map((v,i)=>btn('hand:'+i,esc(v),'wide soft answer')).join(''):
+        `<form id="guess"><label>${word?tr('Type a short answer'):tr('Closest number wins')}<input required autocomplete="off" ${word?'type="text" maxlength="120"':'type="number" step="any" min="-1000000000000" max="1000000000000"'} name="value" value="${esc(answerDraft)}" placeholder="${tr('Your guess')}"></label><button class="primary wide">${tr('Lock answer')}</button></form>`}`:
+        `<small>${mine?tr('Your answer is locked.'):tr('Waiting for both players…')}</small>`}
+    </div>`
+}
+function landingIcon(to){
+  const pair=s.map.portals.findIndex(ends=>ends.includes(to))
+  if(to===s.chest)return art('chest',22)
+  if(pair>=0)return frame(Art.portal(pair+1),22)
+  const gem=s.map.sites.indexOf(to)
+  if(gem>=0)return art(gem,22)
+  const item=s.drops[to]?'bow':s.map.items[to]
+  return item?art(item,22):''
+}
+function directionButton(p,moves,n,d){
+  const opts=moves.filter(m=>m.d===d), m=opts[0],to=Hex.next(p.at,d)
+  const barrier=s.map.walls.includes(Hex.edge(p.at,to)),edge=Hex.dist(to)>s.cfg.radius
+  const reason=barrier?tr('Wall'):edge?tr('Edge'):mode==='shoot'?tr('No shot'):tr('Blocked')
+  const label=!m?reason:mode==='shoot'?tr('Fire'):m.target?tr('Duel'):opts.length>1?localize('Up to ','Max. ')+opts.length:m.exit?tr('Portal'):tr('Move')
+  const mark=!m?(barrier?Art.cue('wall',22):icon('close',22)):m.target?Art.cue('duel',26):`<b style="transform:rotate(${d*60}deg)">${Art.cue('walk',27)}</b>`
+  const extra=m&&(!m.target||m.exit)&&mode==='move'?landingIcon(m.to):''
+  const hint=m?.exit?gateHint(s.map.portals.findIndex(pair=>pair.includes(m.to))):''
+  return btn('dir:'+d,`<span class="stepCue">${mark}${extra}</span><span>${n} · ${label}</span>`,!m?barrier?'barrier':'edgeKey':m.target?'target':'clear',
+    `style="--x:${50+Math.cos(d*Math.PI/3)*36}%;--y:${50+Math.sin(d*Math.PI/3)*38}%" aria-label="${n} ${label}${hint}" ${m?'':'disabled'}`)
+}
+
+
+function controller(p){
+  const legal=s.actions[p.id]||[],canFire=legal.some(a=>a.op==='shoot')
+  if(!canFire&&mode==='shoot'){mode='move';selected=null}
+  const moves=legal.filter(a=>a.op===mode)
+  const local=s.p.filter(x=>x.kind==='local'&&x.team===s.active&&!x.done)
+  const act=moves.find(a=>a.to===selected),arr=['→','↘','↙','←','↖','↗']
+  const active=p.team===s.active&&!p.done&&!p.auto
+  const needed=s.map.sites.flatMap((_,i)=>s.bags[p.team].includes(i)?[]:[tr(names[i])])
+  const row=s.cfg.goal==='hunt'?`<small>${tr('Relics')} ${s.bags[p.team].length}/${s.cfg.count}</small>`:''
+  return `<div class="controller">
+    <div class="me">${person(p,54)}<div><b>${esc(p.name)}</b>${s.cfg.teams?`<small>${teamText(p.team)}</small>`:''}</div><div class="inventory">${row}${bag(p.team)}</div></div>
+    ${phone&&needed.length?`<small>${tr('Still needed')} · ${needed.join(' · ')}</small>`:''}
+    ${p.bow||p.boost?`<div class="gear">${p.bow?art('bow',26)+' '+tr('Bow'):''} ${p.boost?' · '+(p.boost==='dash'?tr('Dash to a wall'):p.boost+' '+tr('movement')):''}</div>`:''}
+    ${!active?`<p>${p.auto?tr('The host enabled auto-play.'):p.done?tr('Move complete.'):activeLabel()+' '+tr('to move')+'.'}</p>`:
+    `<div class="spread">${local.length>1&&admin?`<div class="seg">${local.map(x=>btn('seat:'+x.id,esc(x.name),p===x?'on':'')).join('')}</div>`:`<b>${mode==='move'?tr('Your move'):tr('Fire an arrow')}</b>`}${clock()}</div>
+    ${canFire?`<div class="seg">${btn('walk',tr('Walk'),mode==='move'?'on':'')}${btn('aim',art('bow',25)+' '+tr('Shoot'),mode==='shoot'?'on':'')}</div>`:''}
+    ${act&&act.target?`<div class="choice"><h3>${person(player(act.target),38)}${mode==='shoot'?tr('Shoot'):tr('Challenge')} ${esc(player(act.target).name)}</h3>
+       ${mode!=='shoot'?`<small>${act.exit?landingIcon(act.to)+' '+tr('Portal')+' '+(player(act.target).at===act.to?tr('entrance'):tr('exit'))+localize(' guarded. ',' őrzés alatt. '):''}${tr('The defender picks the game.')}</small>${btn('attack',icon('swords')+' '+tr('Start duel'),'primary wide')}`:btn('fire',tr('Fire arrow'),'primary wide')}
+       ${btn('cancel',tr('Cancel'),'text')}</div>`:
+    `<div class="pad">${localize(Hex.names,Hex.namesHU).map((n,d)=>directionButton(p,moves,n,d)).join('')}<div>${person(p,58)}</div></div>
+    ${act?`<div class="seg steps">${moves.filter(x=>x.d===act.d).map(x=>btn('step:'+x.to,arr[x.d]+' '+x.i+(x.target?' ⚔'+(x.exit?landingIcon(x.to):''):landingIcon(x.to)),'soft')).join('')}</div>`:''}
+    ${btn('pass',icon('skip',16)+' '+tr('Pass turn'),'text')}`}`}
+    </div>`
+}
+
+function gamePanel(p){
+  const host=admin&&!projectorOnly
+  if(s.phase==='won')return `<div class="victory">${art('chest',108)}<small>${tr('Victory')} · ${tr('Round')} ${s.round}</small><h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${esc(eventText(s.log[1]))}</p>${host?btn('return',tr('Back to lobby'),'primary wide'):''}</div>${resultCard()}${scoreboard()}`
+  return `<div class="spread"><div><small>${tr('Round')} ${s.round} · ${goal()}</small><h2>${s.paused?tr('Paused'):activeLabel()+' '+tr('to move')}</h2></div>${!s.duel&&(!p||p.team!==s.active||p.done)?clock():''}</div>
+    ${!s.paused&&(s.duel?duelBox(p):p?controller(p):'')||''}
+    ${s.log[0]?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}
+    ${resultCard()}<div class="list">${scoreboard()}</div>
+    ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('skip')+(s.duel?' '+tr('Void'):' '+tr('Skip')),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
+}
+
+function legend(){
+  return `<div class="legend">
+    ${s.map.walls.length?`<span>${Art.cue('wall',24)} ${tr('Wall')}</span>`:`<span>${tr('Open board')}</span>`}
+    <span>${Art.cue('walk',20)} ${tr('Move')}</span><span>${Art.cue('duel',22)} ${tr('Duel')}</span>
+    <span style="color:#ffb963">${art('base')} ${tr('Base')}</span>
+    <span>${s.cfg.goal==='hunt'?art(0)+' '+tr('Relic'):art('chest')+' '+tr('Treasure')}</span>
+    ${s.cfg.bows?`<span>`+art('bow')+' '+tr('Bow')+'</span>':''}${s.cfg.boosts?`<span>`+art('dash')+' '+tr('Boost')+'</span>':''}
+    ${s.cfg.portals?`<span>`+frame(Art.portal(1),28)+' '+tr('Portal')+'</span>':''}</div>`
+}
+
+
+function photoTools(){
+  return `<div class="portraits"><div class="seg">
+    ${btn('camera',portraitDraft?tr('Take another photo'):tr('Take photo'),'soft')}${btn('upload',tr('Upload photo'),'soft')}
+    <input id="cameraFile" type="file" accept="image/*" capture="user" hidden>
+    <input id="photoFile" type="file" accept="image/*" hidden></div>
+    <div id="preview">${photoPreview()}</div>
+    <small>${tr('Optional. Everyone in the room can see your photo. Only a small cropped image goes to the host.')}</small></div>`
+}
+function photoPreview(){
+  return portraitDraft?`<img alt="${tr('Your portrait')}" src="${portraitDraft}">${btn('resetPhoto',tr('Use animal instead'),'text')}`:''
+}
+async function resizePortrait(file){
+  if(!file.type.startsWith('image/')||file.type==='image/svg+xml'||file.size>25*1024*1024)throw Error('Choose a photo under 25 MB.')
+  const img=new Image(),url=URL.createObjectURL(file)
+  try{
+    img.src=url
+    await img.decode()
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=96
+    const ctx=canvas.getContext('2d'),side=Math.min(img.naturalWidth,img.naturalHeight)
+    ctx.imageSmoothingQuality='high'
+    ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,96,96)
+    return canvas.toDataURL('image/jpeg',.78)
+  }finally{URL.revokeObjectURL(url)}
+}
+function chooseAsset(photo){
+  portraitDraft=photo
+  const camera=$('[data-do="camera"]')
+  if(camera)camera.textContent=photo?tr('Take another photo'):tr('Take photo')
+  if($('#preview'))$('#preview').innerHTML=photoPreview()
+  if($('.picker'))$('.picker').outerHTML=avatarPicker()
+  if($('#character'))$('#character').textContent=photo?tr('Photo'):tr(species[formAvatar])
+}
+
+const avatarTaken=i=>s.p.some(p=>p.id!==profileId&&!p.photo&&p.avatar===i)
+const firstAvailable=()=>species.findIndex((_,i)=>!avatarTaken(i))
+function avatarPicker(){
+  return `<div class="picker">${species.map((a,i)=>btn('avatar:'+i,avatar(i,i,47),!portraitDraft&&i===formAvatar?'picked':'',`title="${tr(a)}" aria-label="${tr(a)}" aria-pressed="${!portraitDraft&&i===formAvatar}" ${avatarTaken(i)?'disabled':''}`)).join('')}</div>`
+}
+function appearanceForm(){
+  return `<div class="spread"><b>${tr('Pick a character')}</b><small id="character">${portraitDraft?tr('Photo'):tr(species[formAvatar])}</small></div>${avatarPicker()}${photoTools()}`
+}
+function editProfile(id){
+  const p=player(id)
+  if(!p||(phone?s.me!==id:p.kind!=='local'))return
+  if(s.duel&&[s.duel.a,s.duel.b].includes(id))return toast('Finish your duel first.')
+  sheet='profile';profileId=id;portraitDraft=p.photo
+  formAvatar=avatarTaken(p.avatar)?firstAvailable():p.avatar
+  modal(tr('Edit profile'),`<form id="profile">
+    <div class="spread"><b>${esc(p.name)}</b>${s.cfg.teams?teamText(p.team):''}</div>
+    ${appearanceForm()}
+    ${s.phase==='play'&&!s.paused?`<small>${tr('The turn timer keeps running.')}</small>`:''}
+    <div class="seg">${btn('close',tr('Cancel'),'soft')}<button class="primary">${tr('Save profile')}</button></div></form>`)
+}
+async function saveProfile(){
+  if(!profileId)return
+  const m={op:'profile',avatar:formAvatar,photo:portraitDraft}
+  if(!phone)m.as=profileId
+  if(await send(m)){closePanel();toast('Profile updated')}
+}
+function joinForm(local=false){
+  return `<form id="${local?'local':'join'}"><label>${tr('Your name')}<input name="name" maxlength="16" placeholder="${tr('Enter a nickname')}" required autocomplete="off"></label>
+    ${appearanceForm()}
+    ${s.cfg.teams?`<label>${tr('Team')} ${picklist('team',[[-1,tr('Auto assign')],...s.map.bases.map((_,i)=>[i,Art.code(i)+' · '+team(i)])],-1)}</label>`:''}
+    <button class="primary wide">${local?tr('Add local player'):tr('Join game')} ${icon('arrow')}</button></form>`
+}
+function teammates(p){
+  if(!s.cfg.teams||!p)return ''
+  const mates=s.p.filter(x=>x.team===p.team&&x.id!==p.id)
+  if(!mates.length&&s.phase!=='lobby')return ''
+  return `<section class="teammates" aria-labelledby="teamHeading" style="--team:${colors[p.team]}">
+    <div class="spread"><h3 id="teamHeading">${icon('users')} ${tr('Your teammates')} <span>${mates.length}</span></h3>${teamText(p.team)}</div>
+    ${!mates.length?`<small>${tr('You’re first on this team. Teammates will appear here as they join.')}</small>`:
+      `<ul>${mates.map(m=>{
+        const status=m.auto?tr('Auto-play'):!m.online?tr('Offline'):m.kind==='bot'?tr('Bot'):m.kind==='local'?tr('On this Mac'):''
+        return `<li>${person(m,64)}<b>${esc(m.name)}</b>${status?`<small>${status}</small>`:''}</li>`
+      }).join('')}</ul>`}
+  </section>`
+}
+function phoneLobby(p){
+  return `<div class="joined">${person(p,78)}
+    <div><span class="live"><i></i> ${tr('Ready to play')}</span><h2>${esc(p.name)}</h2></div>
+    ${btn('profile:'+p.id,icon('edit',16)+' '+tr('Edit profile'),'text')}
+  </div>
+  ${teammates(p)}
+  <p>${tr('Watch the big screen. Your controls will appear here when the game starts.')}</p>
+  ${settingsLine().replace(/<button.*?<\/button>/,'')}`
+}
+function phoneView(p){
+  const locked=s.phase!=='lobby'
+  return `<main class="phone"><div class="spread">${brand()}${languageMenu()}${ib('help','help',tr('How to play'),'quiet')}</div><small id="network">${esc(tr(connection))}</small><div class="panel">
+  ${p&&!s.duel?resultCard():''}
+  ${!p?locked?`<h2>${tr('Game in progress')}</h2><p>${tr('The lobby will open again after the match.')}</p>`:
+    `<div class="spread"><h2>${tr('Join the maze')}</h2><small id="joinedCount">${s.p.length} / 15 ${tr('joined')}</small></div>${joinForm()}`:
+    !locked?phoneLobby(p):
+    s.phase==='won'?`<div class="victory">${art('chest',90)}<h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${tr('Round')} ${s.round}</p></div>`:
+    s.paused?`<h2>${tr('Game paused')}</h2>`:
+    `<div class="spread"><small>${tr('Round')} ${s.round} · ${goal()}</small>${btn('phoneMap',icon('maze',16)+(phoneMap?' '+tr('Hide'):' '+tr('Map')),'text')}</div>
+    ${phoneMap?Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]}):''}
+    ${s.duel?duelBox(p)+resultCard():controller(p)}
+    <div class="event">${esc(eventText(s.log[0]))}</div>`}
+    ${locked?teammates(p):''}
+    ${locked&&p&&(!s.duel||![s.duel.a,s.duel.b].includes(p.id))?btn('profile:'+p.id,icon('edit',16)+' '+tr('Edit profile'),'text'):''}</div></main>`
+}
+function render(){
+  if(document.documentElement)document.documentElement.lang=language
+  document.title=localize('Relic Run · Maze arena','Relic Run · Labirintus')
+  const p=who(),oldScroll=$('.list')?.scrollTop||0
+  const editing=document.activeElement?.name==='value'
+  if(phone)stage.innerHTML=phoneView(p)
+  else{
+    const options=inspect?[]:(s.actions[p?.id]||[]).filter(a=>a.op===mode)
+    stage.innerHTML=`<div class="shell ${projectorOnly?'project':''}">${header()}<main class="main">
+      <section class="arena">
+      <div class="boardFrame">${Art.board(s,{possible:options,previous,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
+      ${legend()}</section>
+      <aside class="panel">${s.phase==='lobby'?lobbyPanel():gamePanel(p)}</aside></main></div>`
+  }
+  if($('.list'))$('.list').scrollTop=oldScroll
+  if(editing)$('#guess input')?.focus()
+  updateClock()
+}
+function modal(title,content,cls=''){
+  overlay.innerHTML=`<div class="shade"><section class="panel dialog ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="spread"><h2>${esc(title)}</h2>${ib('close','close',tr('Close'),'quiet')}</div>${content}</section></div>`
+}
+function closePanel(){
+  if(sheet==='local'||sheet==='profile')portraitDraft=null
+  profileId=null
+  importDraft=null;pendingBank=null;sheet='';overlay.innerHTML=''
+}
+function settings(){
+  const c=s.cfg
+  sheet='settings'
+  modal(tr('Game settings'),`<form id="config">
+    <label>${tr('Objective')} ${picklist('goal',[['hunt',tr('Relic Hunt · collect the set')],['vault',tr('Treasure Run · return the chest')]],c.goal)}</label>
+    <div class="two"><label>${tr('Board')} ${picklist('open',[[0,tr('Maze')],[1,tr('Open · no walls')]],+c.open)}</label>
+    <label>${tr('Portal pairs (0–6)')}<input name="portals" type="number" min="0" max="6" required step="1" value="${c.portals}"></label>
+    <label>${tr('Teams')} ${picklist('teams',[[0,tr('Free-for-all')],...[2,3,4,5,6].map(n=>[n,n+localize(' teams',' csapat')])],c.teams)}</label>
+    <label>${tr('Relics in Hunt')} ${picklist('count',[1,2,3,4,5,6].map(i=>[i,i]),c.count)}</label>
+    <label>${tr('Maze size')} ${picklist('radius',[4,5,6,7].map(r=>[r,Hex.cells(r).length+localize(' tiles',' mező')]),c.radius)}</label>
+    <label>${tr('Turn timer')} ${picklist('seconds',[0,15,30,45,60,90].map(t=>[t,t?t+localize(' seconds',' mp'):tr('Untimed')]),c.seconds)}</label></div>
+    ${[['assist',tr('Treasure Run · shorter routes for smaller teams')],['bows',tr('Bows · shoot up to five tiles')],['boosts',tr('Speed tiles · ×2, ×3 and dash')],['physical',tr('Host-judged contests between humans')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
+    <small>${tr('Changing team count reassigns seats. Resizing replaces drawn walls. Landing on a portal sends you to the matching color and symbol immediately.')}</small>
+    <button class="primary wide">${tr('Save settings')}</button></form>`)
+}
+function seats(){
+  sheet='seats'
+  modal(tr('Players'),`<div class="list seats">${s.p.map(p=>rosterRow(p,true)).join('')||`<p>${tr('Add your first player.')}</p>`}</div>
+    <div class="seg">${btn('local',icon('plus')+' '+tr('Local player'))}${btn('bot',icon('bot')+' '+tr('Bot'))}${s.cfg.teams?btn('balance',tr('Balance teams')):''}</div>
+    <small>${tr('Local players share the Mac. Use phones for private answers.')}</small>`)
+}
+function manage(){
+  sheet='manage'
+  modal(tr('Manage match'),`<p>${tr('Enable automatic moves for a disconnected phone. Switch back when the player returns.')}</p>
+    ${s.p.filter(p=>p.kind==='phone').map(p=>`<div class="spread"><b>${esc(p.name)}</b>${btn('auto:'+p.id,p.auto?tr('Give back control'):tr('Auto-play'))}</div>`).join('')}
+    ${s.p.filter(p=>p.kind==='local').map(p=>`<div class="spread"><b>${esc(p.name)}</b>${btn('profile:'+p.id,tr('Edit profile'))}</div>`).join('')}
+    <h3>${tr('Recent events')}</h3>${s.log.map(e=>`<small>${esc(eventText(e))}</small>`).join('')}
+    ${btn('end',tr('End game and return to lobby'),'wide danger')}`)
+}
+
+function importQuestions(raw,csv){
+  const parsed=csv?QuizCSV.parse(raw):{bank:JSON.parse(raw)}
+  if(parsed.bank)return previewImport(parsed.bank)
+  importDraft=parsed;sheet='key'
+  modal(tr('Google Forms answer key'),`<p>${tr('Use a response you know is correct. Row 1 means the first response below the header. Check only question columns. Leave out personal information.')}</p>
+    <form id="keyForm"><label>${tr('Correct response number')} · ${parsed.count} ${tr('available')}<input required name="row" type="number" min="1" max="${parsed.count}" step="1"></label>
+    <div class="questions list">${parsed.columns.map(c=>`<label class="check"><input type="checkbox" name="col" value="${c.i}">${esc(c.name)}</label>`).join('')}</div>
+    <small>${tr('Numbers become closest guesses. Other values become short answers. To keep all four quiz options, use the bank template.')}</small>
+    <button class="primary">${tr('Review questions')}</button></form>${btn('bankBack',tr('Cancel'),'text')}`)
+}
+function questionPreview([type,prompt,value,hu]){
+  const v=localize(value,hu?.answer)
+  return `<div><small>${esc(tr(types[type]))}</small>${esc(localize(prompt,hu?.prompt))} <b>${esc(Array.isArray(v)?v.join(' · '):v)}</b></div>`
+}
+const promptKey=q=>q[1].split('||')[0].trim().toLowerCase()
+function previewImport(bank){
+  if(!Array.isArray(bank)||!bank.length||bank.length>200||bank.some(q=>!Array.isArray(q)||!['text','quiz','history','physical','estimate'].includes(q[0])||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–200 valid questions.')
+  const seen=new Set()
+  const fresh=bank.filter(q=>{
+    const key=promptKey(q)
+    if(seen.has(key))return false
+    seen.add(key);return true
+  })
+  pendingBank=fresh;sheet='review'
+  modal(tr('Review')+' '+fresh.length+' '+tr('challenges'),`<p>${tr('Check answers before saving. For quizzes the correct option appears first here. Players see a shuffled order.')}</p>
+    <div class="list questions">${fresh.map(questionPreview).join('')}</div>
+    <small>${tr('Append skips existing questions. Replace changes the draft only. Press Save bank to publish to the game.')}</small>
+    <div class="seg">${btn('bankBack',tr('Cancel'))}${btn('replaceDraft',tr('Replace'))}${btn('appendDraft',tr('Append'),'primary')}</div>`)
+}
+
+function showBank(){
+  sheet='bank'
+  modal(tr('Challenge bank'),`<p>${tr('Rock, paper, scissors and generated math are always available. Import Forms responses or a question bank via CSV / JSON. Quiz choices are shuffled.')} ${btn('template',tr('Get CSV template'),'text')}</p>
+    <small>${localize('For a bilingual question, write English || Magyar in the prompt and each word answer. Use one number for both languages.','A kérdést és a szöveges válaszokat az English || Magyar minta szerint írhatod be. Számot elég egyszer megadni.')}</small>
+    <form id="question">${picklist('kind',[['estimate',tr('Closest guess')],['history',tr('History')],['quiz',tr('Knowledge quiz')],['text',tr('Short answer')],['physical',tr('In the room · host judges')]],'estimate')}
+    <input required name="prompt" maxlength="364" placeholder="${tr('Write a question or task')}">
+    <div id="options" hidden>${[tr('Correct answer'),tr('Alternative 1'),tr('Alternative 2'),tr('Alternative 3')].map((txt,i)=>`<input name="option${i}" maxlength="134" placeholder="${txt}">`).join('')}</div>
+    <div class="seg"><input name="number"  type="number" step="any" placeholder="${tr('Numerical answer')}" required><button>${tr('Add challenge')}</button></div></form>
+    <div class="list questions">${bankDraft.map((row,i)=>`<div class="spread">${questionPreview(row)}${ib('delete:'+i,'close',tr('Remove question'),'quiet')}</div>`).join('')}</div>
+    <div class="seg">${btn('exportBank',tr('Export'))}${btn('importBank','CSV / JSON')}<input hidden type="file" id="readBank" accept=".json,.csv,.tsv,text/csv">${btn('saveBank',tr('Save bank')+' ('+bankDraft.length+')','primary')}</div>`)
+}
+function balanceText(){
+  const cost=s.map.costs,diff=Math.max(...cost)-Math.min(...cost)
+  return `<h3>${tr('Route balance')}</h3><small>${tr('Estimated turns including portals, excluding boosts and rivals. Empty teams count as one runner.')}</small>
+    <div class="costs">${cost.map((c,t)=>`<div>${teamText(t)} <b>${c}</b></div>`).join('')}</div>
+    <small>${s.map.assisted?tr('Smaller teams get first choice of the shortest round trips. The gap is intentional.'):''}</small>
+    <strong class="${diff>1&&!s.map.assisted?'warn':'good'}">${localize('Gap of '+diff+' turn'+(diff===1?'':'s'),'Különbség · '+diff+' kör')}</strong>`
+}
+function editor(){
+  sheet='editor'
+  modal(tr('Maze editor'),`<div class="editLayout"><div id="canvas"></div><div class="editorTools"><p>${tr('Tap or drag across an edge to draw a wall. Start on a wall to erase it.')}</p>
+    <div class="seg">${btn('undo',icon('undo',16)+tr('Undo'))}${btn('clear',tr('Clear'))}${btn('shuffle',icon('dice',16)+tr('New maze'))}</div>
+    <div id="metrics">${balanceText()}</div>
+    <div class="seg">${btn('exportMap',tr('Export'))}${btn('importMap',tr('Import'))}<input hidden type="file" id="readMap" accept=".json"></div>
+    ${btn('apply',icon('tick')+' '+tr('Save & rebalance'),'wide primary')}<small id="pending"></small></div></div>`,'editor')
+  drawEditor()
+}
+function drawEditor(){
+  $('#canvas').innerHTML=Art.board(s,{edit:[...walls]})
+  $('#pending').textContent=historyStack.length?tr('Draft walls · save to recalculate routes'):tr('All changes saved')
+}
+function help(){
+  sheet='help'
+  modal(tr('How to play'),`<div class="help"><h3>${art(0)} ${tr('Relic Hunt')}</h3><p>${tr('Visit every different crystal. Each team can claim each one once. Your team keeps the set even if you lose a duel.')}</p>
+    <h3>${art('chest')} ${tr('Treasure Run')}</h3><p>${tr('Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.')}</p>
+    <h3>${icon('users')} ${tr('Turns')}</h3><p>${tr('Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Letters match your team. A·3 means three teammates from A. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.')}</p>
+    <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('Enter a rival’s tile. The defender chooses the contest within 15 seconds. Other moves wait until it ends. Closest number wins. Ties go to rock, paper, scissors. The loser teleports home.')}</p>
+    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a portal to jump straight to its matching color and symbol. No extra turn. Boosting past it skips the jump. Rivals can defend either end.')}</p>
+    <h3>${art('bow')} ${tr('Bow')}</h3><p>${tr('Shoot once in a straight line, up to five clear tiles. The first player blocks the shot. Recover the bow where it lands.')}</p>
+    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Next walk, pick a direction and move up to two, three or as many spaces as the path allows. Only the landing tile pays out.')}</p></div>`)
+}
+
+
+function saveData(name,value,csv=false){
+  const link=document.createElement('a')
+  link.download=name+(csv?'.csv':'.json')
+  link.href=URL.createObjectURL(new Blob([csv?value:JSON.stringify(value,null,2)],{type:csv?'text/csv;charset=utf-8':'application/json'}))
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+}
+function act(m){
+  if(!who())return
+  const body={turn:s.turn,duel:s.duel?.id,...m}
+  if(admin)body.as=who().id
+  selected=null;mode='move'
+  return send(body)
+}
+function destination(to){
+  const a=s.actions[who()?.id]?.find(a=>a.to===to&&a.op===mode)
+  if(!a)return
+  inspect=null
+  if(a.target){selected=to;render()}
+  else act(a)
+}
+function rerenderModal(){
+  if(sheet==='seats')seats()
+  if(sheet==='manage')manage()
+  if(sheet==='editor'){
+    walls=new Set(s.map.walls);historyStack=[];editor()
+  }
+}
+async function hostUpdate(m){
+  if(await send(m))rerenderModal()
+}
+async function handleButton(name,v){
+  switch(name){
+    case 'dismiss':dismissed=s.result?.id;render();break
+    case 'room':case 'close':return closePanel()
+    case 'audio':
+      audioCtx??=new (window.AudioContext||window.webkitAudioContext)()
+      await audioCtx.resume();muted=!muted;sound('pickup');render();break
+    case 'project':
+      if(offline){projectorOnly=true;render();toast('Practice display. Use the back arrow to return to controls.')}
+      else window.open('/board?i='+urlIndex,'_blank','noopener')
+      break
+    case 'fullscreen':
+      if(document.fullscreenElement)document.exitFullscreen()
+      else document.documentElement.requestFullscreen?.()
+      break
+    case 'back':projectorOnly=false;render();break
+    case 'help':help();break
+    case 'qr':sheet='qr';modal(tr('Join on your phone'),qr(true));break
+    case 'copy':
+      try{await navigator.clipboard.writeText(s.urls[urlIndex]);toast('Join address copied')}
+      catch{toast(s.urls[urlIndex])}break
+    case 'address':urlIndex=(urlIndex+1)%s.urls.length;render();if(sheet==='qr')modal(tr('Join on your phone'),qr(true));break
+    case 'seats':seats();break
+    case 'settings':settings();break
+    case 'manage':manage();break
+    case 'local':portraitDraft=null;sheet='local';formAvatar=firstAvailable();modal(tr('Local player'),joinForm(true));break
+    case 'profile':editProfile(+v);break
+    case 'auto':await hostUpdate({op:'takeover',id:+v});break
+    case 'avatar':formAvatar=+v;chooseAsset(null);break
+    case 'camera':$('#cameraFile').click();break
+    case 'upload':$('#photoFile').click();break
+    case 'resetPhoto':if(avatarTaken(formAvatar))formAvatar=firstAvailable();chooseAsset(null);break
+    case 'pin':inspect=inspect===+v?null:+v;selected=null;mode='move';render();break
+    case 'unpin':inspect=null;render();break
+    case 'remove':await hostUpdate({op:'remove',id:+v});break
+    case 'bot':await hostUpdate({op:'add',bot:true});break
+    case 'balance':await hostUpdate({op:'balance'});break
+    case 'demo':case 'start':case 'pause':case 'skip':await send({op:name});break
+    case 'return':await send({op:'lobby'});break
+    case 'end':modal(tr('End this game?'),`<p>${tr('Scores and positions will reset. Players stay in the room.')}</p>${btn('return',tr('End game'),'wide danger')}`);break
+    case 'editor':walls=new Set(s.map.walls);historyStack=[];editor();break
+    case 'undo':if(historyStack.length)walls=historyStack.pop();drawEditor();break
+    case 'clear':historyStack.push(walls);walls=new Set();drawEditor();break
+    case 'shuffle':
+      await hostUpdate({op:'config',cfg:{seed:Math.floor(Math.random()*999999),open:false},walls:null});break
+    case 'apply':
+      if(await send({op:'config',walls:[...walls]})){rerenderModal();toast('Maze saved. Routes recalculated.')}break
+    case 'exportMap':saveData('RelicRun-maze',{cfg:s.cfg,walls:[...walls]});break
+    case 'importMap':$('#readMap').click();break
+    case 'bank':bankDraft=s.bank.slice();showBank();break
+    case 'delete':bankDraft.splice(+v,1);showBank();break
+    case 'saveBank':if(await send({op:'bank',bank:bankDraft})){storage.set('questions',JSON.stringify(bankDraft));closePanel();toast('Challenge bank saved')}break
+    case 'bankBack':importDraft=null;pendingBank=null;showBank();break
+    case 'replaceDraft':case 'appendDraft':{
+      const names=new Set(bankDraft.map(promptKey))
+      const next=name==='replaceDraft'?pendingBank:[...bankDraft,...pendingBank.filter(q=>!names.has(promptKey(q)))]
+      if(next.length>200)throw Error('Use up to 200 questions. Try Replace.')
+      bankDraft=next;pendingBank=null;importDraft=null;showBank();toast('Draft ready. Save bank to apply.');break
+    }
+    case 'template':saveData('quiz-template',QuizCSV.template,true);break
+    case 'importBank':$('#readBank').click();break
+    case 'exportBank':saveData('RelicRun-challenges',bankDraft);break
+    case 'phoneMap':phoneMap=!phoneMap;render();break
+    case 'seat':inspect=null;localSeat=+v;selected=null;mode='move';render();break
+    case 'pass':case 'switch':act({op:name});break
+    case 'aim':case 'walk':case 'cancel':selected=null;mode=name==='aim'?'shoot':'move';render();break
+    case 'dir':{
+      const opts=s.actions[who().id].filter(a=>a.d===+v&&a.op===mode)
+      if(opts.length===1)destination(opts[0].to)
+      else if(opts.length){selected=opts[0].to;render()}
+      break
+    }
+    case 'step':destination(v);break
+    case 'choose':act({op:'choose',type:v});break
+    case 'fire':case 'attack':{
+      const a=s.actions[who().id].find(m=>m.to===selected&&m.op===mode)
+      if(a)act(a);break
+    }
+    case 'judge':await send({op:'judge',duel:s.duel.id,id:+v});break
+    case 'hand':act({op:'answer',value:+v});break
+  }
+}
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('shade'))return closePanel()
+  const b=e.target.closest('[data-do]'),tile=e.target.closest('[data-tile]')
+  if(b&&!b.disabled)handleButton(...b.dataset.do.split(':')).catch(err=>toast(err.message))
+  else if(tile)destination(tile.dataset.tile)
+})
+function edgeStroke(node){
+  const id=node?.dataset.wall
+  if(!id||paint.ids.has(id))return
+  paint.ids.add(id)
+  if(paint.draw)walls.add(id);else walls.delete(id)
+  node.style.stroke=paint.draw?'#7affd8':'#0a3846';node.style.strokeWidth=9
+}
+document.addEventListener('pointerdown',e=>{
+  const id=e.target.dataset.wall
+  if(sheet!=='editor'||!id)return
+  e.preventDefault();historyStack.push(new Set(walls))
+  paint={ids:new Set(),draw:!walls.has(id)};edgeStroke(e.target)
+})
+document.addEventListener('pointermove',e=>{if(paint)edgeStroke(document.elementFromPoint(e.clientX,e.clientY))})
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{if(paint){paint=null;if(sheet==='editor')drawEditor()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()})
+document.addEventListener('change',async e=>{
+  const n=e.target
+  if(n.name==='language')return changeLanguage(n.value)
+  if(n.dataset.team)return hostUpdate({op:'team',id:+n.dataset.team,team:+n.value})
+  if(n.name==='kind'){
+    const a=$('[name=number]');a.hidden=['physical','quiz'].includes(n.value);a.required=!a.hidden
+    a.type=n.value==='text'?'text':'number';a.value='';a.placeholder=n.value==='text'?tr('Correct text'):tr('Numerical answer')
+    $('#options').hidden=n.value!=='quiz'
+    document.querySelectorAll('#options input').forEach(x=>x.required=n.value==='quiz')
+  }
+  if(n.type!=='file'||!n.files[0])return
+  try{
+    const file=n.files[0];n.value=''
+    if(['cameraFile','photoFile'].includes(n.id)){
+      const submit=n.form.querySelector('button:not([type])')
+      submit.disabled=true
+      try{
+        const pic=await resizePortrait(file)
+        if(n.isConnected)chooseAsset(pic)
+      }finally{submit.disabled=false}
+      return
+    }
+    if(file.size>2*1024*1024)throw Error('Use a file below 2 MB.')
+    const raw=await file.text()
+    if(n.id==='readMap'){
+      const data=JSON.parse(raw)
+      if(!data.cfg||!Array.isArray(data.walls))throw Error('Pick a maze export.')
+      await hostUpdate({op:'config',cfg:{open:false,assist:true,portals:0,...data.cfg},walls:data.walls})
+    }else importQuestions(raw,!file.name.toLowerCase().endsWith('.json'))
+  }catch(err){toast(err.message)}
+})
+document.addEventListener('input',e=>{if(e.target.name==='value')answerDraft=e.target.value})
+document.addEventListener('submit',async e=>{
+  e.preventDefault()
+  const f=e.target,data=Object.fromEntries(new FormData(f))
+  if(f.id==='profile')return saveProfile()
+  if(['join','local'].includes(f.id)){
+    const local=f.id==='local'
+    if(await send({op:local?'add':'join',name:data.name,avatar:formAvatar,team:+data.team,photo:portraitDraft})){
+      portraitDraft=null
+      if(local)seats()
+    }
+  }
+  if(f.id==='keyForm'){
+    try{previewImport(importDraft.read(Number(data.row)-1,new FormData(f).getAll('col').map(Number)))}
+    catch(err){toast(err.message)}
+  }
+  if(f.id==='config'){
+    const cfg={goal:data.goal,open:data.open==='1',portals:Number(data.portals)}
+    for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
+    for(const k of ['boosts','bows','physical','assist'])cfg[k]=!!data[k]
+    if(await send({op:'config',cfg}))closePanel()
+  }
+  if(f.id==='question'){
+    if(!data.prompt.trim())return
+    const row=[data.kind,data.prompt]
+    if(data.kind==='quiz')row.push([0,1,2,3].map(i=>data['option'+i]))
+    else if(data.kind==='text')row.push(data.number)
+    else if(data.kind!=='physical')row.push(+data.number)
+    bankDraft.unshift(row);showBank()
+  }
+  if(f.id==='guess')await act({op:'answer',value:s.duel.type==='text'?data.value:Number(data.value)})
+})
+async function init(){
+  if(projectorOnly)urlIndex=Math.max(0,parseInt(new URLSearchParams(location.search).get('i'),10)||0)
+  $('#sky').innerHTML=Art.forest()
+  setInterval(updateClock,250)
+  if(offline){
+    practice=new Game()
+    practice.admin({op:'config',cfg:{teams:0}})
+    practice.add(localize('You','Te'),0,'local')
+    for(let i=1;i<6;i++)practice.add(null,null,'bot')
+    try{if(storage.get('questions'))practice.admin({op:'bank',bank:JSON.parse(storage.get('questions'))})}catch{}
+    connection='';receive(JSON.parse(JSON.stringify(practice.view(null,true))))
+    setInterval(()=>{if(practice.tick())receive(JSON.parse(JSON.stringify(practice.view(null,true))))},160)
+  }else{
+    if(admin){
+      const res=await fetch('/host-key')
+      if(!res.ok)throw Error(localize('Open the host page on the Mac. ','A Macen nyisd meg a játékvezető oldalát! ')+'http://127.0.0.1:'+location.port+'/host')
+      key=(await res.json()).key
+    }
+    connect()
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)connect()})
+  }
+}
+init().catch(err=>{stage.innerHTML=`<main class="phone"><div class="panel">${esc(err.message)}</div></main>`})
+
+
+</script>
+</body></html>

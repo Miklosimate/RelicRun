@@ -1,0 +1,4 @@
+{"fixed":true,"teams":3,"players":15,"goal":"hunt","boards":100,"maxGap":0,"wins":[29,41,28],"byOrder":[46,22,30],"medianRound":11,"duels":1611,"unfinished":2}
+{"fixed":true,"teams":3,"players":15,"goal":"vault","boards":100,"maxGap":0,"wins":[16,34,50],"byOrder":[8,19,73],"medianRound":12,"duels":961,"unfinished":0}
+{"fixed":true,"teams":2,"players":10,"goal":"hunt","boards":100,"maxGap":0,"wins":[46,54],"byOrder":[60,40],"medianRound":10,"duels":574,"unfinished":0}
+{"fixed":true,"teams":0,"players":5,"goal":"hunt","boards":100,"maxGap":2,"wins":[11,24,27,21,17],"byOrder":[22,23,22,16,17],"medianRound":16,"duels":576,"unfinished":0}
