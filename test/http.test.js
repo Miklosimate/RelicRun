@@ -6,6 +6,7 @@ const http=require('node:http')
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {service}=require('../server')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 class Wire extends Duplex{
   constructor(ip){super();this.remoteAddress=ip;this.raw=''}
   _read(){}
@@ -14,7 +15,8 @@ class Wire extends Duplex{
   setNoDelay(){return this}
 }
 test('HTTP parser sends the host key only locally, issues a seat, and streams a real SSE response', {timeout:3000}, async()=>{
-  const room=service(4173,['192.168.10.1']),server=http.createServer(room.handle)
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'relic-http-')),bankFile=path.join(dir,'saved-banks.json')
+  const room=service(4173,['192.168.10.1'],bankFile),server=http.createServer(room.handle)
   const wires=[]
   async function get(url,local=false,payload){
     const wire=new Wire(local?'127.0.0.1':'192.168.10.55')
@@ -41,5 +43,17 @@ test('HTTP parser sends the host key only locally, issues a seat, and streams a 
     assert.match(added.raw,/200 OK/)
     await new Promise(resolve=>setImmediate(resolve))
     assert.match(stream.raw,/"kind":"bot"/)
-  }finally{for(const socket of wires)socket.destroy();server.close()}
+    const banks=JSON.parse(JSON.stringify(room.game.banks))
+    banks[0].enabled=false;banks[1].enabled=true
+    const saved=await get('/api',true,{key,m:{op:'bank',banks,enabled:['quiz','text']}})
+    assert.match(saved.raw,/200 OK/)
+    const restored=service(4173,[],bankFile).game
+    assert.equal(restored.bank.length,100)
+    assert.equal(restored.banks[0].enabled,false)
+    assert.equal(restored.cfg.math,false)
+    assert.equal(restored.cfg.quiz,true)
+    assert.equal(fs.existsSync(bankFile+'.tmp'),false)
+    assert.match((await get('/xlsx.full.min.js',true)).raw,/200 OK/)
+    assert(!stream.raw.includes('"banks":'))
+  }finally{for(const socket of wires)socket.destroy();server.close();fs.rmSync(dir,{recursive:true,force:true})}
 })

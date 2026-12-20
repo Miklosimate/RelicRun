@@ -20,7 +20,7 @@ Finish the current game and export any custom maze and challenge bank you want t
 3. In the host window choose **Projector**. Move that tab into its own window on the TV and use the full-screen button. The host can stay private on the Mac. The host is at [127.0.0.1:4173/host](http://127.0.0.1:4173/host) and the board at [127.0.0.1:4173/board](http://127.0.0.1:4173/board).
 4. Players scan the QR code in the lobby with their cameras, or type the complete displayed address including `http://` and the port. Each picks a unique nickname and a character. **Take photo** and **Upload photo** also work at this step. The device may present a camera or a file picker. Only choose a picture you want the room to see. Leave the team on **Auto assign** for balanced groups. A fresh browser profile is one seat. After joining a team, look under **Your teammates** for their names and photos or avatars. The count excludes you. The list updates automatically when players join or the host changes assignments. During play, scroll below the controls to see it again.
 5. Use the settings button beside the objective to change the rules. **Manage** assigns teams and removes seats. **Add bot** fills an empty seat. Every configured team needs at least one player. Click **Start game**.
-6. Stop the server with **Control+C** in Terminal when finished. Export maps and question banks before quitting. The server keeps the current game in memory.
+6. Stop the server with **Control+C** in Terminal when finished. Export maps before quitting. Saved quiz banks and switches persist on disk; the active game stays in memory.
 
 ## Choose a language and picture
 
@@ -65,19 +65,20 @@ In **Game settings**, choose **Open · no walls** for a clear field in either mo
 
 Open **Challenges → Duel games** in the host lobby. Switch individual games on or off, or start with **All**, **Knowledge only** or **Off**. Click **Save challenges** to apply your switches and questions together. The count excludes categories with no prompts. With no available contest, opponents can share a tile. Bows have their own switch under **Game settings**.
 
-The bank starts with 73 bilingual prompts. Add a task under **Add challenge** or import a file. Each category uses every prompt before repeating. Mental math generates sums until you supply your own math questions. Rock, paper, scissors is built in and needs no questions.
+The built-in bank starts with 73 bilingual prompts. The quiz folder also supplies two independently switchable 100-question banks. See [quiz/README.md](quiz/README.md) for the folder format, XLSX worksheets and saved library. Add a task under **Add challenge** or import a file. Each category uses every prompt before repeating. Mental math generates sums until you supply your own math questions. Rock, paper, scissors is built in and needs no questions.
 
 **In the room** is off by default. It requires two human participants. Keep tasks voluntary and accessible. The host judges the winner. Either player may switch to an enabled digital game or skip the contest if none is available.
 
 ### Import a quiz
 
-In the lobby open **Challenges → Import CSV / JSON**. Import runs in the host browser. Keep the projector on its separate board window so the answer bank stays on the Mac.
+In the lobby open **Challenges → Import XLSX / CSV / JSON**. Import runs in the host browser. Keep the projector on its separate board window so the answer bank stays on the Mac.
 
 - **Google Forms responses** — Download the responses as CSV and unzip the download if needed. Submit a complete correct response yourself if you need a key. Choose its response number, counting from 1 below the header. Check only the quiz columns. Choose short answer, mental math, history or closest guess per column. Auto treats numbers as estimates and words as short answers. Try `examples/forms-responses.csv`, response **2**, selecting both questions.
+- **XLSX** — Use **XLSX template**. Supply `en` and `hu` worksheets with matching rows and answer letters, or one sheet with bilingual fields.
 - **Multiple choice** — Use **Get CSV template** or `examples/quiz-template.csv`. Supply the correct option letter A–D or the exact correct text. Provide all four options for a quiz. The review puts the correct answer first. The game shuffles the options in play.
 - **Other subjects** — Use `text` for short answers and `math`, `history` or `estimate` for number questions. For a host-judged activity, set the type to `physical` and leave the answer blank.
 - **Separate language files** — Select a matching pair such as `quiz-en.csv` and `quiz-hu.csv` together. You can select multiple pairs in the same import. Keep each pair in the same row order, with the same types, correct option letters and numeric keys. Review both translations before saving.
-- **Apply** — Choose **Append** to skip existing prompts or **Replace** for a fresh draft. Check that the desired categories are on. Click **Save challenges** to activate up to 500 prompts. Export the bank as JSON before stopping the Mac server. Reimport it next time. The standalone practice file can also keep its last saved bank and switches in browser storage.
+- **Apply** — Choose **Append** to skip existing prompts or **Replace** for a fresh draft. Check that the desired categories are on. Choose **Add as new bank** for an independent named bank with its own switch. Click **Save challenges** to apply (500 prompts per bank). **Export** downloads the selected bank as XLSX. Saved banks and switches survive server restarts. The standalone practice file keeps its library in browser storage.
 
 For a single bilingual file use `English || Magyar` in the prompt and each word answer. Numeric keys and names common to both languages need only one value. For example, enter `What is the capital of Portugal? || Mi Portugália fővárosa?` and `Lisbon || Lisszabon` for a short answer. Either spelling scores on either phone. For a four-choice question put both languages together in each option cell and mark the correct option with A, B, C or D. Both players get the same shuffled positions. The CSV template shows seven examples. Single-language files still work.
 

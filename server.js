@@ -17,9 +17,15 @@ function qrSVG(text){
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+='M'+c+' '+r+'h1v1h-1z'
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><path fill="white" d="M-4 -4H'+(n+4)+'V'+(n+4)+'H-4Z"/><path fill="#071829" d="'+d+'"/></svg>'
 }
-const staticFiles=new Map(['index.html','app.js','hex.js','art.js','csv.js','locale.js','style.css'].map(f=>['/'+f,()=>fs.readFileSync(path.join(__dirname,'public',f))]))
-function service(port=4173,ips=ipv4()){
+const staticFiles=new Map(['index.html','app.js','hex.js','art.js','csv.js','xlsx.full.min.js','locale.js','style.css'].map(f=>['/'+f,()=>fs.readFileSync(path.join(__dirname,'public',f))]))
+function service(port=4173,ips=ipv4(),bankFile=null){
   const game=new Game(), hostKey=token(), sessions=new Map(), listeners=new Set()
+  if(bankFile&&fs.existsSync(bankFile)){
+    const saved=JSON.parse(fs.readFileSync(bankFile,'utf8'))
+    const ids=new Set(saved.banks.map(b=>b.id))
+    saved.banks.push(...game.banks.filter(b=>!ids.has(b.id)))
+    game.admin({op:'bank',...saved})
+  }
   const sessionId=token().slice(0,12)
   let rev=0
   const urls=ips.map(ip=>'http://'+ip+':'+port+'/')
@@ -79,7 +85,7 @@ function service(port=4173,ips=ipv4()){
       if(req.method!=='POST'||route!=='/api')return respond(404,{error:'Unknown route.'})
       if(!/^application\/json\b/i.test(req.headers['content-type']||''))return respond(415,{error:'JSON required.'})
       // The laptop can send an entire bilingual bank in one save.
-      const maxBytes=local?2*1024*1024:512*1024
+      const maxBytes=local?16*1024*1024:512*1024
       const chunks=[];let bytes=0
       for await(const buf of req){bytes+=buf.length;if(bytes>maxBytes)return respond(413,{error:'Request too large.'});chunks.push(buf)}
       const {key,m}=JSON.parse(Buffer.concat(chunks).toString())
@@ -95,7 +101,16 @@ function service(port=4173,ips=ipv4()){
         if(m.as!==undefined){
           if(game.who(m.as)?.kind!=='local')throw Error('Pick a local seat.')
           game.act(m.as,m)
-        }else game.admin(m)
+        }else {
+          const before=m.op==='bank'?{banks:game.banks,bank:game.bank,cfg:{...game.cfg},draws:game.draws}:null
+          game.admin(m)
+          if(m.op==='bank'&&bankFile){
+            try{
+              fs.writeFileSync(bankFile+'.tmp',JSON.stringify({banks:game.banks,enabled:require('./public/hex').contests.filter(t=>game.cfg[t])}))
+              fs.renameSync(bankFile+'.tmp',bankFile)
+            }catch(error){Object.assign(game,before);throw error}
+          }
+        }
       }else if(id&&game.who(id))game.act(id,m)
       else return respond(403,{error:'Join from the lobby first.'})
       for(const [k,v] of sessions)if(!game.who(v))sessions.delete(k)
@@ -118,7 +133,7 @@ function start(port=4173,host='0.0.0.0',open=false){
   })
   server.listen(port,host,()=>{
     const p=server.address().port
-    room=service(p,host==='127.0.0.1'?['127.0.0.1']:ipv4())
+    room=service(p,host==='127.0.0.1'?['127.0.0.1']:ipv4(),path.join(__dirname,'quiz','saved-banks.json'))
     const admin='http://127.0.0.1:'+p+'/host'
     console.log('\nRELIC RUN   •   Keep this window open. Ctrl+C stops the game.\nHost       '+admin+'\nProjector  http://127.0.0.1:'+p+'/board\nPhones     '+(room.urls.join('  ')||'Connect to Wi-Fi and restart.')+'\n')
     const clock=setInterval(room.timer,180), beat=setInterval(room.heartbeat,12000)

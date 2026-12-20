@@ -335,5 +335,15 @@ const Hungarian={
   "Choose a single bank or matching -en.csv and -hu.csv files.": "Egy kérdéstárat vagy összetartozó -en.csv és -hu.csv fájlokat válassz!",
   "Pair both languages with equal row counts.": "Mindkét nyelv fájlját jelöld ki azonos számú sorral!",
   "Check matching types and answer keys.": "Ellenőrizd a típusok és a megoldások egyezését!",
-  "Rock, paper, scissors has no question bank.": "A kő, papír, ollóhoz nem tartoznak kérdések."
+  "Rock, paper, scissors has no question bank.": "A kő, papír, ollóhoz nem tartoznak kérdések.",
+  "Built-in challenges": "Beépített kihívások",
+  "The workbook contains no worksheets.": "A munkafüzetben nincs munkalap.",
+  "Use up to 500 questions and 31 columns per worksheet.": "Munkalaponként legfeljebb 500 kérdés és 31 oszlop használható.",
+  "Use values instead of spreadsheet formulas.": "Képletek helyett értékeket adj meg a táblázatban!",
+  "Use exactly two worksheets named en and hu, or one bilingual worksheet.": "Pontosan két munkalapot használj en és hu néven, vagy egy kétnyelvű munkalapot!",
+  "Use the quiz template columns in your workbook.": "Használd a kvízsablon oszlopait a munkafüzetben!",
+  "Choose one XLSX workbook at a time.": "Egyszerre egy XLSX-munkafüzetet válassz!",
+  "Use 1–50 quiz banks.": "1–50 kérdéstár használható.",
+  "Check quiz bank names and switches.": "Ellenőrizd a kérdéstárak nevét és kapcsolóit!",
+  "Use up to 5000 questions across banks.": "A kérdéstárakban összesen legfeljebb 5000 kérdés lehet."
 }

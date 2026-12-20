@@ -116,6 +116,38 @@ const QuizCSV=(()=>{
     }
     return bank
   }
-  return {parse,paired,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nmath,\"What is 15% of 240? || Mennyi 240-nek a 15 százaléka?\",36,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\n"}
+  function workbook(data,engine){
+    const book=engine.read(data,{type:'array',cellFormula:true,sheetRows:502})
+    const sheets=book.SheetNames
+    if(!sheets.length)throw Error('The workbook contains no worksheets.')
+    function csv(name){
+      const sheet=book.Sheets[name]
+      const range=engine.utils.decode_range(sheet['!fullref']||sheet['!ref']||'A1')
+      if(range.e.r>500||range.e.c>30)throw Error('Use up to 500 questions and 31 columns per worksheet.')
+      if(Object.values(sheet).some(c=>c&&typeof c==='object'&&c.f))throw Error('Use values instead of spreadsheet formulas.')
+      return engine.utils.sheet_to_csv(sheet,{blankrows:false})
+    }
+    const en=sheets.find(n=>n.toLowerCase()==='en'),hu=sheets.find(n=>n.toLowerCase()==='hu')
+    if(en||hu){
+      if(!en||!hu||sheets.length!==2)throw Error('Use exactly two worksheets named en and hu, or one bilingual worksheet.')
+      return {bank:paired([{name:'book-en.csv',text:csv(en)},{name:'book-hu.csv',text:csv(hu)}])}
+    }
+    if(sheets.length!==1)throw Error('Use exactly two worksheets named en and hu, or one bilingual worksheet.')
+    const parsed=parse(csv(sheets[0]))
+    if(!parsed.bank)throw Error('Use the quiz template columns in your workbook.')
+    return parsed
+  }
+  function toWorkbook(bank,engine){
+    const book=engine.utils.book_new()
+    for(const lang of ['en','hu']){
+      const rows=[['Type','Question','Correct answer','Option A','Option B','Option C','Option D'],...bank.map(([type,prompt,value,hu])=>{
+        if(lang==='hu'){prompt=hu?.prompt??prompt;value=hu?.answer??value}
+        return [type,prompt,type==='quiz'?'A':value??'',...(type==='quiz'?value:['','','',''])]
+      })]
+      engine.utils.book_append_sheet(book,engine.utils.aoa_to_sheet(rows),lang)
+    }
+    return book
+  }
+  return {parse,paired,workbook,toWorkbook,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nmath,\"What is 15% of 240? || Mennyi 240-nek a 15 százaléka?\",36,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\n"}
 })()
 if(typeof module!=='undefined')module.exports=QuizCSV

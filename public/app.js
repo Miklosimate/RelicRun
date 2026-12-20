@@ -38,10 +38,12 @@ function changeLanguage(value){
   language=value==='hu'?'hu':'en'
   storage.set(languageKey,language)
   render()
+  if(sheet==='bank')showBank()
   if(nick!=null)$('#join [name=name]').value=nick
   if(teamChoice!=null)$('#join [name=team]').value=teamChoice
 }
 let s,practice,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx
+let libraryDraft=null,bankIndex=0,importName=null
 let laneDir=null,enabledDraft,spotlightUntil=0,spotlightTimer,dismissedDuel=null
 let inspect=null,portraitDraft=null,importDraft=null,pendingBank=null,profileId=null
 const person=(p,size)=>avatar(p.avatar,p.team,size,p.photo)
@@ -592,11 +594,12 @@ function previewImport(bank){
   modal(tr('Review')+' '+fresh.length+' '+tr('challenges'),`<p>${tr('Check answers before saving. For quizzes the correct option appears first here. Players see a shuffled order.')}</p>
     <div class="list questions">${fresh.map(row=>row[3]?.prompt?'<div class="bilingual">'+questionPreview(row.slice(0,3))+questionPreview([row[0],row[3].prompt,row[3].answer??row[2]])+'</div>':questionPreview(row)).join('')}</div>
     <small>${tr('Append skips existing questions. Replace changes the draft only. Press Save challenges to apply.')}</small>
-    <div class="seg">${btn('bankBack',tr('Cancel'))}${btn('replaceDraft',tr('Replace'))}${btn('appendDraft',tr('Append'),'primary')}</div>`)
+    <div class="seg">${btn('bankBack',tr('Cancel'))}${btn('replaceDraft',tr('Replace'))}${btn('appendDraft',tr('Append'))}${btn('newBankDraft',localize('Add as new bank','Új kérdéstár hozzáadása'),'primary')}</div>`)
 }
 
 function gameSwitches(){
-  const count=t=>bankDraft.filter(q=>q[0]===t).length
+  const active=libraryDraft?libraryDraft.filter(b=>b.enabled).flatMap((b)=>b===libraryDraft[bankIndex]?bankDraft:b.bank):bankDraft
+  const count=t=>active.filter(q=>q[0]===t).length
   const offered=Hex.contests.filter(t=>enabledDraft.has(t)&&(t==='rps'||t==='math'||count(t)))
   return `<div class="spread"><h3>${localize('Duel games','Párbajjátékok')}</h3><span class="gameCount">${offered.length} / ${Hex.contests.length}</span></div>
     <div class="seg presets">${btn('preset:all',localize('All','Mind'))}${btn('preset:knowledge',localize('Knowledge only','Csak tudás'))}${btn('preset:none',localize('Off','Ki'))}</div>
@@ -613,12 +616,19 @@ function refreshSwitches(){
 }
 function showBank(){
   sheet='bank'
+  if(!libraryDraft){libraryDraft=[{id:'custom',name:'Custom challenges',enabled:true,bank:bankDraft}];bankIndex=0}
+  libraryDraft[bankIndex].bank=bankDraft
   enabledDraft??=new Set(Hex.contests.filter(t=>s.cfg[t]))
   modal(tr('Challenges'),`<div class="bankLayout">
     <section id="gameSwitches">${gameSwitches()}</section>
     <section class="bankEditor">
-      <div class="spread"><h3>${tr('Challenge bank')} · ${bankDraft.length}</h3>${btn('template',tr('Get CSV template'),'text')}</div>
-      <div class="seg">${btn('importBank',icon('plus',16)+' '+localize('Import CSV / JSON','CSV / JSON importálása'),'soft')}${btn('exportBank',tr('Export'))}<input hidden type="file" id="readBank" multiple accept=".json,.csv,.tsv,text/csv"></div>
+      <h3>${localize('Quiz banks','Kérdéstárak')}</h3>
+      ${libraryDraft.map((b,i)=>`<div class="spread"><label class="check"><input type="checkbox" role="switch" data-bank="${i}" ${b.enabled?'checked':''}>${esc(tr(b.name))} · ${b.bank.length}</label>${btn('selectBank:'+i,localize('Edit','Szerkesztés'),i===bankIndex?'on':'')}</div>`).join('')}
+      <small>${localize('Switch banks independently. Save challenges to apply.','A kérdéstárak külön kapcsolhatók. A véglegesítéshez mentsd a kihívásokat!')}</small>
+      <label>${localize('Bank name','Kérdéstár neve')}<input name="bankName" maxlength="120" value="${esc(libraryDraft[bankIndex].name)}"></label>
+      <div class="spread"><h3>${tr('Challenge bank')} · ${bankDraft.length}</h3>${btn('xlsxTemplate',localize('XLSX template','XLSX sablon'),'text')}${btn('template',tr('Get CSV template'),'text')}</div>
+      <div class="seg">${btn('importBank',icon('plus',16)+' '+localize('Import XLSX / CSV / JSON','XLSX / CSV / JSON importálása'),'soft')}${btn('exportBank',tr('Export'))}<input hidden type="file" id="readBank" multiple accept=".xlsx,.json,.csv,.tsv,text/csv"></div>
+      <small>${localize('XLSX: use en and hu worksheets with matching rows and answer columns, or one sheet with English || Magyar fields.','XLSX: en és hu munkalapok egyező sorokkal és válaszoszlopokkal, vagy egy munkalap English || Magyar mezőkkel.')}</small>
       <small>${localize('Select a single file or both -en.csv and -hu.csv together. Match row order and answer columns.','Válassz egy fájlt vagy az -en.csv és -hu.csv fájlokat együtt! A sorok sorrendje és a megoldások oszlopa egyezzen meg.')}</small>
       <small>${localize('Import any subject, including math. Your math questions replace generated sums while present. Only rock, paper, scissors has no question bank.','Bármilyen témát importálhatsz. Saját matekfeladatok esetén ezeket használjuk a generált példák helyett. Csak a kő, papír, olló nem igényel feladatokat.')}</small>
       <details class="compose"><summary>${tr('Add challenge')}</summary>
@@ -744,19 +754,27 @@ async function handleButton(name,v){
       if(await send({op:'config',walls:[...walls]})){rerenderModal();toast('Maze saved. Routes recalculated.')}break
     case 'exportMap':saveData('RelicRun-maze',{cfg:s.cfg,walls:[...walls]});break
     case 'importMap':$('#readMap').click();break
-    case 'bank':bankDraft=s.bank.slice();enabledDraft=null;showBank();break
+    case 'bank':libraryDraft=JSON.parse(JSON.stringify(s.banks||[{id:'custom',name:'Custom challenges',enabled:true,bank:s.bank}]));bankIndex=0;bankDraft=libraryDraft[0].bank;enabledDraft=null;showBank();break
+    case 'selectBank':libraryDraft[bankIndex].bank=bankDraft;bankIndex=+v;bankDraft=libraryDraft[bankIndex].bank;showBank();break
     case 'preset':
       enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&!['physical','rps'].includes(t)))
       refreshSwitches();break
     case 'delete':bankDraft.splice(+v,1);showBank();break
     case 'saveBank':
-      if(await send({op:'bank',bank:bankDraft,enabled:[...enabledDraft]})){
-        storage.set('questions',JSON.stringify(bankDraft))
+      if(await send({op:'bank',banks:libraryDraft.map((b,i)=>({...b,bank:i===bankIndex?bankDraft:b.bank})),enabled:[...enabledDraft]})){
+        storage.set('banks',JSON.stringify(s.banks))
         storage.set('enabled',JSON.stringify([...enabledDraft]))
         closePanel();toast(localize('Challenges saved','Kihívások mentve'))
       }
       break
     case 'bankBack':importDraft=null;pendingBank=null;showBank();break
+    case 'newBankDraft':{
+      libraryDraft[bankIndex].bank=bankDraft
+      const id='import-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)
+      libraryDraft.push({id,name:(importName||localize('New bank','Új kérdéstár')).slice(0,120),enabled:true,bank:pendingBank})
+      bankIndex=libraryDraft.length-1;bankDraft=pendingBank;pendingBank=null;importDraft=null;showBank();break
+    }
+    case 'xlsxTemplate':XLSX.writeFile(QuizCSV.toWorkbook(QuizCSV.paired([{name:'template-en.csv',text:'Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,Capital of Hungary?,B,London,Budapest,Paris,Rome'}, {name:'template-hu.csv',text:'Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,Magyarország fővárosa?,B,London,Budapest,Párizs,Róma'}]),XLSX),'quiz-template.xlsx');break
     case 'replaceDraft':case 'appendDraft':{
       const names=new Set(bankDraft.map(promptKey))
       const next=name==='replaceDraft'?pendingBank:[...bankDraft,...pendingBank.filter(q=>!names.has(promptKey(q)))]
@@ -765,7 +783,7 @@ async function handleButton(name,v){
     }
     case 'template':saveData('quiz-template',QuizCSV.template,true);break
     case 'importBank':$('#readBank').click();break
-    case 'exportBank':saveData('RelicRun-challenges',bankDraft);break
+    case 'exportBank':XLSX.writeFile(QuizCSV.toWorkbook(bankDraft,XLSX),'RelicRun-challenges.xlsx');break
     case 'phoneMap':phoneMap=!phoneMap;render();break
     case 'seat':laneDir=null;inspect=null;localSeat=+v;selected=null;mode='move';render();break
     case 'pass':case 'switch':act({op:name});break
@@ -816,6 +834,8 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',async e=>{
   const n=e.target
   if(n.name==='language')return changeLanguage(n.value)
+  if(n.name==='bankName'){libraryDraft[bankIndex].name=n.value.trim()||libraryDraft[bankIndex].name;n.value=libraryDraft[bankIndex].name;return}
+  if(n.dataset.bank!==undefined){libraryDraft[+n.dataset.bank].enabled=n.checked;refreshSwitches();return}
   if(n.dataset.contest){
     if(n.checked)enabledDraft.add(n.dataset.contest)
     else enabledDraft.delete(n.dataset.contest)
@@ -843,6 +863,13 @@ document.addEventListener('change',async e=>{
       return
     }
     if(files.reduce((sum,f)=>sum+f.size,0)>2*1024*1024)throw Error('Use a file below 2 MB.')
+    if(n.id==='readBank'){
+      importName=file.name.replace(/(?:[-_. ](?:en|hu))?\.[^.]+$/i,'')
+      if(files.some(f=>/\.xlsx$/i.test(f.name))){
+        if(files.length!==1)throw Error('Choose one XLSX workbook at a time.')
+        return previewImport(QuizCSV.workbook(await file.arrayBuffer(),XLSX).bank)
+      }
+    }
     if(n.id==='readBank'&&files.length>1){
       const group=await Promise.all(files.map(async f=>({name:f.name,text:await f.text()})))
       return previewImport(QuizCSV.paired(group))
@@ -896,7 +923,7 @@ async function init(){
     practice.admin({op:'config',cfg:{teams:0}})
     practice.add(localize('You','Te'),0,'local')
     for(let i=1;i<6;i++)practice.add(null,null,'bot')
-    try{if(storage.get('questions'))practice.admin({op:'bank',bank:JSON.parse(storage.get('questions')),enabled:storage.get('enabled')?JSON.parse(storage.get('enabled')):undefined})}catch{}
+    try{if(storage.get('banks'))practice.admin({op:'bank',banks:JSON.parse(storage.get('banks')),enabled:storage.get('enabled')?JSON.parse(storage.get('enabled')):undefined});else if(storage.get('questions'))practice.admin({op:'bank',bank:JSON.parse(storage.get('questions')),enabled:storage.get('enabled')?JSON.parse(storage.get('enabled')):undefined})}catch{}
     connection='';receive(JSON.parse(JSON.stringify(practice.view(null,true))))
     setInterval(()=>{if(practice.tick())receive(JSON.parse(JSON.stringify(practice.view(null,true))))},160)
   }else{

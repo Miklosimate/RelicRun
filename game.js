@@ -1,6 +1,7 @@
 // The only authority for turns, positions, pickups, duels and bot decisions.
 const Game = ((H,M)=>{
-  const defaultBank=typeof require==='function'?require('./examples/challenges.json'):SampleQuestions
+  const defaultBanks=typeof require==='function'?require('./quiz-banks')():SampleBanks
+  const defaultBank=defaultBanks.find(b=>b.id==='builtin/builtin').bank
   const bots=['Rusty','Sage','Mochi','Pip','Blaze','Ivy','Pebble','Luna','Sky','Olive','Rory','Dash','Ash','Finn','Nova']
   const choices=['Rock','Paper','Scissors']
   const check=(test,msg)=>{if(!test)throw Error(msg)}
@@ -28,7 +29,7 @@ const Game = ((H,M)=>{
     })
   }
   function cleanQuestion(q){
-      check(Array.isArray(q)&&H.contests.includes(q[0])&&q[0]!=='rps'&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=180,'Check the challenge category and prompt.')
+      check(Array.isArray(q)&&H.contests.includes(q[0])&&q[0]!=='rps'&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=1000,'Check the challenge category and prompt.')
       if(q[0]==='quiz'){
         const answers=q[2]
         check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=120)&&
@@ -43,13 +44,24 @@ const Game = ((H,M)=>{
       check(Number.isFinite(q[2])&&Math.abs(q[2])<=1e12,'Give each quiz a numerical answer.')
       return [q[0],q[1].trim(),q[2]]
   }
+  function cleanBanks(banks){
+    check(Array.isArray(banks)&&banks.length>0&&banks.length<=50,'Use 1–50 quiz banks.')
+    const ids=new Set()
+    const result=banks.map(b=>{
+      check(b&&typeof b.id==='string'&&b.id.length<=160&&!ids.has(b.id)&&typeof b.name==='string'&&b.name.trim()&&b.name.length<=120&&typeof b.enabled==='boolean','Check quiz bank names and switches.')
+      ids.add(b.id)
+      return {id:b.id,name:b.name.trim(),enabled:b.enabled,bank:cleanBank(b.bank)}
+    })
+    check(result.reduce((n,b)=>n+b.bank.length,0)<=5000,'Use up to 5000 questions across banks.')
+    return result
+  }
   const normalize=x=>String(x).normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase()
   const exact=(d,v)=>v!==undefined&&(d.type==='text'?[d.answer,d.answerHU].some(a=>a!=null&&normalize(a)===normalize(v)):v===d.answer)
   class Room {
     constructor(){
       this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,bows:true,boosts:true,open:false,assist:true,portals:0,
         ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
-      this.p=[];this.bank=cleanBank(defaultBank);this.seq=0;this.ticket=0;this.serial=0
+      this.p=[];this.banks=cleanBanks(defaultBanks);this.bank=this.banks.filter(b=>b.enabled).flatMap(b=>b.bank);this.seq=0;this.ticket=0;this.serial=0
       this.lobby()
     }
     lobby(){
@@ -451,12 +463,13 @@ const Game = ((H,M)=>{
         }
         case 'balance':this.balance();break
         case 'bank':{
-          const bank=cleanBank(m.bank)
+          const banks=m.banks!==undefined?cleanBanks(m.banks):[{id:'custom',name:'Custom challenges',enabled:true,bank:cleanBank(m.bank)}]
+          const bank=banks.filter(b=>b.enabled).flatMap(b=>b.bank)
           if(m.enabled!==undefined){
             check(Array.isArray(m.enabled)&&m.enabled.every(t=>H.contests.includes(t)),'Check the game settings.')
             for(const type of H.contests)this.cfg[type]=m.enabled.includes(type)
           }
-          this.bank=bank;this.draws={};break
+          this.banks=banks;this.bank=bank;this.draws={};break
         }
         case 'demo':
           check(!this.p.length,'Clear seats before starting the demo.')
@@ -553,7 +566,7 @@ const Game = ((H,M)=>{
         available:this.available(),outcome:this.outcome,result:this.resultView(forId,host),
         duel:d?{categories,id:d.id,a:d.a,b:d.b,type:d.type,prompt:d.prompt,promptHU:d.promptHU,options:d.options,optionsHU:d.optionsHU,locked:Object.keys(d.votes).map(Number),
           followup:d.followup,fallback:['choose','physical'].includes(d.type)?this.fallback(d):undefined}:null,
-        me:forId,host,bank:host&&this.phase==='lobby'?this.bank:undefined}
+        me:forId,host,banks:host&&this.phase==='lobby'?this.banks:undefined,bank:host&&this.phase==='lobby'?this.bank:undefined}
     }
   }
   return Room

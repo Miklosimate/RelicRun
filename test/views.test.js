@@ -14,10 +14,11 @@ function sandbox(){
   return {nodes,run,context,main:()=>nodes['#root'].innerHTML}
 }
 test('practice file has current sources, six seats, board, editor, quiz editor, and play controls',async()=>{
-  for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','examples/challenges.json']){
+  for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','public/xlsx.full.min.js']){
     assert(html.includes(fs.readFileSync(__dirname+'/../'+f,'utf8')),'Rebuild practice file after changing '+f)
   }
   const b=sandbox()
+  assert.equal(b.run('JSON.stringify(SampleBanks)'),JSON.stringify(require('../quiz-banks')()))
   assert.match(b.main(),/6 \/ 15/);assert.match(b.main(),/Hexagonal maze/)
   await b.run("handleButton('editor')")
   assert.match(b.nodes['#canvas'].innerHTML,/data-wall/)
@@ -277,4 +278,28 @@ test('host can save a knowledge-only preset and turn all games off from the chal
   await b.run("handleButton('preset','none')")
   await b.run("handleButton('saveBank')")
   assert.equal(b.run("practice.available().length"),0)
+})
+test('XLSX preview adds a named bank and its switch excludes questions without deleting them',async()=>{
+  const b=sandbox()
+  await b.run("handleButton('bank')")
+  assert.equal(b.run('libraryDraft.length'),3)
+  assert.match(b.nodes['#overlay'].innerHTML,/\.xlsx/)
+  b.run(`importName='Geography';previewImport(QuizCSV.workbook(XLSX.write(QuizCSV.toWorkbook([['text','Capital?','Rome',{prompt:'Főváros?',answer:'Róma'}]],XLSX),{type:'array',bookType:'xlsx'}),XLSX).bank)`)
+  assert.match(b.nodes['#overlay'].innerHTML,/Add as new bank/)
+  await b.run("handleButton('newBankDraft')")
+  assert.equal(b.run('libraryDraft[3].name'),'Geography')
+  b.run('libraryDraft[0].enabled=false')
+  await b.run("handleButton('saveBank')")
+  assert.equal(b.run('practice.bank.length'),1)
+  assert.equal(b.run('practice.bank[0][3].answer'),'Róma')
+  await b.run("handleButton('bank')")
+  b.run('libraryDraft[3].enabled=false')
+  await b.run("handleButton('saveBank')")
+  assert.equal(b.run('practice.bank.length'),0)
+  assert.equal(b.run('practice.banks[3].bank.length'),1)
+  await b.run("handleButton('bank')")
+  await b.run("handleButton('selectBank','3')")
+  b.run('changeLanguage("hu")')
+  assert.match(b.nodes['#overlay'].innerHTML,/Főváros\?/)
+  assert.match(b.nodes['#overlay'].innerHTML,/Kérdéstárak/)
 })
