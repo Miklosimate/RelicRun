@@ -380,3 +380,11 @@ html[lang=hu] .phone h2{font-size:22px}
   .bankEditor .questions{max-height:32dvh;flex-basis:220px}
   .bankDialog .spread{flex-wrap:wrap}
 }
+
+.ticBoard{text-align:center;width:100%;margin:12px auto}
+.ticBoard p{margin:8px 0}.ticBoard small{display:block;margin-bottom:12px}
+.ticGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-width:320px;margin:auto}
+.ticGrid .ticCell{aspect-ratio:1;min-height:64px;padding:0;font-size:clamp(28px,6vw,52px);font-weight:900;border:2px solid #6a9da9;background:#123342;color:#fff}
+.ticGrid .ticCell:disabled{opacity:1;cursor:default}
+.ticGrid .ticCell:not(:disabled){background:#205064;border-color:#42e5cb}
+.showContent .ticGrid{max-width:350px}

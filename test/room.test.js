@@ -34,17 +34,17 @@ test('a full bilingual bank can be saved on the Mac and stays off the LAN stream
   assert.deepEqual(tv.latest.available,['quiz'])
   assert(!tv.latest.bank)
 })
-test('real request handler with 15 simulated phone streams, projector, host, reconnect and 60 actions',async t=>{
+test('real request handler with 30 simulated phone streams, projector, host, reconnect and 120 actions',async t=>{
   const r=service(4173,['192.168.10.1']),request=mock(r)
   const hostKey=(await request('/host-key',null,true)).data.key
   const send=(key,m,local=false)=>request('/api',{key,m},local)
   const host=await request('/events?t='+hostKey,null,true),tv=await request('/events')
-  const seats=await Promise.all(Array.from({length:15},async(_,i)=>{
+  const seats=await Promise.all(Array.from({length:30},async(_,i)=>{
     const result=await send(null,{op:'join',avatar:i,name:'Seat '+i})
     assert.equal(result.status,200)
     return {...result.data,stream:await request('/events?t='+result.data.key)}
   }))
-  assert.equal(tv.latest.p.length,15);assert.equal(host.latest.p.length,15)
+  assert.equal(tv.latest.p.length,30);assert.equal(host.latest.p.length,30)
   assert((await request('/qr.svg')).raw.includes('<svg'))
   assert(!tv.latest.bank);assert(host.latest.bank)
   assert.equal((await send(null,{op:'join',name:'extra',avatar:1})).status,400)
@@ -54,7 +54,7 @@ test('real request handler with 15 simulated phone streams, projector, host, rec
   for(let turn=0;turn<12;turn++){
     const snapshot=tv.latest
     const active=seats.filter(x=>snapshot.p.find(p=>p.id===x.id).team===snapshot.active)
-    assert.equal(active.length,5)
+    assert.equal(active.length,10)
     const a=await Promise.all(active.map(x=>{
       const action=x.stream.latest.actions[x.id].find(m=>!m.target&&m.op==='move')
       return send(x.key,{turn:snapshot.turn,...(turn===0?action:{op:'pass'})})
@@ -68,13 +68,13 @@ test('real request handler with 15 simulated phone streams, projector, host, rec
       assert.deepEqual(Object.keys(packet.actions),[String(seat.id)])
     }
   }
-  t.diagnostic('60 accepted requests and broadcasts in '+Math.round(performance.now()-start)+' ms in memory. Median stream bytes including lobby '+seats.map(x=>x.stream.bytes).sort((a,b)=>a-b)[7])
+  t.diagnostic('120 accepted requests and broadcasts in '+Math.round(performance.now()-start)+' ms in memory. Median stream bytes including lobby '+seats.map(x=>x.stream.bytes).sort((a,b)=>a-b)[7])
   seats[0].stream.emit('close')
   assert.equal(tv.latest.p.find(p=>p.id===seats[0].id).online,false)
   const restored=await request('/events?t='+seats[0].key)
   assert.equal(restored.latest.me,seats[0].id)
   assert.equal(restored.latest.turn,tv.latest.turn)
-  assert.equal(tv.latest.p.filter(p=>p.online).length,15)
+  assert.equal(tv.latest.p.filter(p=>p.online).length,30)
 })
 test('host control is local only, unknown resources are denied, actions do not trust claimed identity',async()=>{
   const r=service(4173,['192.168.10.1']),request=mock(r)

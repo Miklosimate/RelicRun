@@ -3,12 +3,23 @@ const Hex = (() => {
   const dirs = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
   const names = ['E','SE','SW','W','NW','NE']
   const species=['Fox','Frog','Owl','Bear','Rabbit','Cat','Panda','Wolf','Penguin','Bat','Koala','Tiger','Mouse','Otter','Lynx','Hen']
+  species.push(...species.slice(0,14).map(name=>name+' II'))
+  const maxPlayers=30
+  function playerPlan(n){
+    if(!Number.isInteger(n)||n<2||n>maxPlayers)throw Error('Use 2–30 joined players.')
+    const candidates=Array.from({length:Math.min(6,n)-1},(_,i)=>i+2)
+    const score=t=>(Math.ceil(n/t)>5?1000:0)+(n%t?10:0)+Math.abs(n/t-3)+t/100
+    const teams=candidates.sort((a,b)=>score(a)-score(b))[0]
+    const sizes=Array.from({length:teams},(_,i)=>Math.floor(n/teams)+(i<n%teams?1:0))
+    const radius=[3,4,5,6,7].find(r=>1+3*r*(r+1)>=n*5)||7
+    return {teams,sizes,radius,count:Math.ceil(Math.max(...sizes)*1.4)}
+  }
   const gates=['cyan','pink','yellow','green','purple','orange']
-  const contests=['rps','math','history','estimate','quiz','text','physical']
+  const contests=['rps','ttt','math','history','estimate','quiz','text','physical']
   const human=p=>p&&p.kind!=='bot'&&!p.auto
-  const canFight=(available,a,b)=>available.some(t=>t!=='physical'||human(a)&&human(b))
-  const teams=['Ember','Tide','Dusk','Sun','Frost','Bloom']
-  const teamsHU=['Parázs','Dagály','Alkony','Nap','Dér','Virág']
+  const canFight=(available,a,b,types={})=>available.some(t=>(types[t]||[t]).some(kind=>kind!=='physical'||human(a)&&human(b)))
+  const teams=['Orange','Cyan','Purple','Yellow','Blue','Green']
+  const teamsHU=['Narancssárga','Türkiz','Lila','Sárga','Kék','Zöld']
   const gatesHU=['türkiz','rózsaszín','sárga','zöld','lila','narancssárga']
   const namesHU=['K','DK','DNy','Ny','ÉNy','ÉK']
   const xy = id => id.split(',').map(Number)
@@ -34,6 +45,6 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex

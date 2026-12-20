@@ -48,6 +48,7 @@ const QuizCSV=(()=>{
         const error=message=>{throw Error('Row '+(i+2)+' — '+message)}
         const q=row[question],a=row[answer],t=clean(row[type]||'')
         if(!q)error('Missing question.')
+        if(['ttt','tictactoe','amoba'].includes(t))error('Tic-tac-toe has no question bank.')
         if(['rps','rockpaperscissors','kopapirollo'].includes(t))error('Rock, paper, scissors has no question bank.')
         if(['physical','task','feladat','helysziniproba'].includes(t))return ['physical',q]
         if(!a)error('Missing answer key.')

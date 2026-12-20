@@ -1,0 +1,27 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs')
+const Game=require('../game')
+const photo='data:image/jpeg;base64,'+fs.readFileSync(__dirname+'/portrait.jpg').toString('base64')
+test('photo requirement validates joins and profile changes on the server, with bots exempt',()=>{
+  const g=new Game();g.admin({op:'config',cfg:{requirePhotos:true,teams:2}})
+  for(const kind of ['phone','local']){
+    assert.throws(()=>g.add(kind,0,kind),/photo is required/)
+    assert.throws(()=>g.add(kind,0,kind,0,'invalid'),/JPEG/)
+  }
+  const id=g.add('Photo',0,'phone',0,photo)
+  g.add(null,null,'bot',1)
+  assert.equal(g.p.length,2)
+  for(const value of [null,undefined,'invalid'])assert.throws(()=>g.act(id,{op:'profile',avatar:1,photo:value}))
+  assert.equal(g.who(id).photo,photo)
+  g.start();g.act(id,{op:'profile',photo,avatar:2})
+  assert.throws(()=>g.act(id,{op:'profile',avatar:1,photo:null}),/photo is required/)
+})
+test('enabling the requirement after joining blocks start until all human players supply photos',()=>{
+  const g=new Game();g.admin({op:'config',cfg:{teams:2}})
+  const id=g.add('Human',0,'local',0);g.add(null,null,'bot',1)
+  g.admin({op:'config',cfg:{requirePhotos:true}})
+  assert.throws(()=>g.start(),/Every human/);assert.equal(g.phase,'lobby')
+  g.act(id,{op:'profile',photo,avatar:0});g.start();assert.equal(g.phase,'play')
+  g.lobby();g.admin({op:'config',cfg:{requirePhotos:false}})
+  g.act(id,{op:'profile',photo:null,avatar:0});assert.equal(g.who(id).photo,null)
+  assert.throws(()=>g.admin({op:'config',cfg:{requirePhotos:'yes'}}),/settings/)
+})

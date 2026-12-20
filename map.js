@@ -132,6 +132,7 @@ const Maps = (H => {
     const vault=vaultLayout(g,D,bases,sizes,ends,goal==='vault'&&cfg.assist!==false)
     bases=vault.bases
     const pool=g.all.filter(a=>dist(a)<R&&dist(a)>0&&!ends.has(a))
+    if(pool.length<count)pool.push('0,0')
     let sites=[], score=Infinity, costs=[], first=[]
     if(goal==='vault'){
       first=bases.map(b=>D[b][vault.tile])
@@ -148,7 +149,7 @@ const Maps = (H => {
           }
           if(count===4)a[3]='0,0'
         }else if(t%2===0)a[0]='0,0'
-        if(a.some(x=>ends.has(x)))continue
+        if(a.length!==count||new Set(a).size!==count||a.some(x=>ends.has(x)))continue
         const nearest=bases.map(b=>Math.min(...a.map(x=>D[b][x])))
         const cost=bases.map((b,i)=>makespan(D,b,a,sizes[i]))
         const close=a.flatMap((x,i)=>a.slice(i+1).map(y=>Math.max(0,3-D[x][y]))).reduce((x,y)=>x+y,0)

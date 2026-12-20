@@ -16,8 +16,25 @@ The two supplied 100-question banks are available but off by default.
 Restart the server to discover new folder banks. Run `npm run practice` to update
 the standalone HTML after changing bundled content.
 
-In **Challenges**, import an XLSX workbook and choose **Add as new bank**, then
-**Save challenges**. Use **XLSX template** for a working example. A workbook uses
+In **Challenges**, import an XLSX workbook and choose **Add as duel category**,
+then **Save challenges** to offer the bank by name during a duel. The defender
+can choose that bank; all questions come only from it. Tied results (including
+two wrong answers) use the universal rock-paper-scissors tiebreaker instead of
+drawing more questions, even if RPS is disabled as a normal duel choice.
+A category can mix multiple choice, short answer, math, history, closest guess
+and physical tasks. Each drawn question uses its original scoring and controls.
+Physical tasks require two human players; skipping one stays in the same bank
+or ends the duel without a winner if no alternative is available.
+
+For an existing bank, select **Edit** and enable **Selectable duel category**.
+Category banks have their own switch under **Duel games** and are not mixed into
+the standard question-type decks. Those format switches affect ordinary banks;
+a category can use all of its own formats independently. Turn off other duel
+games and categories to play with only one group's bank. The category setting
+and bank switches are included in the saved library.
+
+**Add as new bank** keeps the original behavior: questions join the enabled
+standard game types. Both import options keep the bank independently switchable. Use **XLSX template** for a working example. A workbook uses
 two worksheets named `en` and `hu`, with the same columns and paired rows as CSV.
 Alternatively use one worksheet with `English || Magyar` fields. Missing
 translations fall back to the supplied text; translations are not automatic.

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const http=require('node:http')
 const {start}=require('../server')
 const count=Number(process.argv[2]||15)
-if(![5,10,15].includes(count))throw Error('Use 5, 10 or 15 seats.')
+if(![5,10,15,30].includes(count))throw Error('Use 5, 10, 15 or 30 seats.')
 async function main(){
   const server=start(0,'127.0.0.1')
   const streams=[]

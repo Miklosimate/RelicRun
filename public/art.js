@@ -1,9 +1,10 @@
 // Vector art stays sharp at controller size and on a large projector.
 const Art=(H=>{
   const colors=['#ff7654','#39edff','#cb98ff','#ffdb37','#75a5ff','#83ee6f','#b9e76b','#ffaeb1','#87edff','#babbff','#b1ffbb','#f9b578','#e997ef','#52e2ff','#ff7e79']
+  colors.push(...colors)
   const species=H.species
-  const gems=['#ff5b83','#43e8ff','#b889ff','#84f782','#ffac49','#ff7ee7']
-  const names=['Diamond','Star','Heart','Triangle','Moon','Cross']
+  const gems=['#ff5b83','#43e8ff','#b889ff','#84f782','#ffac49','#ff7ee7','#ffe86a']
+  const names=['Diamond','Star','Heart','Triangle','Moon','Cross','Hexagon']
   const inks=['#ff8639','#82c554','#a486ee','#c78b51','#fbefe1','#ffc34b','#f2f4ff','#96b5ce','#273a56','#9889cb','#a1b5b7','#fc963b','#ecaab5','#b16c44','#eaba87']
   const iconPath={
     home:'M3 11 12 3l9 8v9h-6v-6H9v6H3Z',maze:'M3 21V3h18v18H8V8h8v8h-3v-4M3 13h5M21 7h-5',
@@ -35,6 +36,7 @@ const Art=(H=>{
     '<circle cx="-9" cy="-2.5" r="1.25" fill="white"/><circle cx="11" cy="-2.5" r="1.25" fill="white"/>'+
     '<ellipse cx="-14" cy="6" rx="4" ry="2.7" fill="#ffab92"/><ellipse cx="14" cy="6" rx="4" ry="2.7" fill="#ffab92"/></g></g>'
   function face(i){
+    if(i>=16)return face(i-16)+'<g><circle cx="18" cy="19" r="11" fill="#103746" stroke="#fff1cd" stroke-width="2"/><text x="18" y="24" text-anchor="middle" fill="white" font-family="sans-serif" font-size="14" font-weight="bold">II</text></g>'
     if(species[i]==='Hen')return hen
     const dark='#142539',light='#fff1cd',fur=inks[i],eyes=i===8?'#061b27':dark
     const type=['point','frog','owl','round','long','point','round','point','none','point','round','round','round','round','point'][i]
@@ -58,7 +60,8 @@ const Art=(H=>{
     ['M0 24C-6 16-26 4-24-9Q-19-30 0-15Q19-30 24-9C26 4 6 16 0 24Z','M0 24Q6 16 21 1Q9 9 0 9T-22-1Q-7 17 0 24Z','M-19-5Q-16-19-5-13Q-14-12-19-5Z'],
     ['M0-25 24 19H-24Z','M0-25 24 19 0 8-24 19Z','M0-20 0-6-15 10Z'],
     ['M11-22A24 24 0 1 0 23 11A21 21 0 0 1 11-22Z','M-22 4Q-4 23 22 11Q-2 38-22 4Z','M-18 1Q-17-17 3-20Q-11-15-18 1Z'],
-    ['M-9-24H9V-9H24V9H9V24H-9V9H-24V-9H-9Z','M-24 0H24V9H9V24H-9V9H-24Z','M-7-21H6L-7-9Z']
+    ['M-9-24H9V-9H24V9H9V24H-9V9H-24V-9H-9Z','M-24 0H24V9H9V24H-9V9H-24Z','M-7-21H6L-7-9Z'],
+    ['M0-25 22-13 22 13 0 25-22 13-22-13Z','M0 0 22-13 22 13 0 25Z','M-18-11 0-21 0-7Z']
   ]
   function jewel(i){
     const [shape,shadow,light]=cuts[i]
@@ -116,7 +119,7 @@ const Art=(H=>{
     return s+'</svg>'
   }
   const letters='ABCDEF'
-  const code=t=>letters[t]
+  const code=t=>t<26?String.fromCharCode(65+t):'A'+String.fromCharCode(65+t-26)
   const ink='#060f1b',open='#65ffbb',bar='#ffcb42'
   // Wall edges use a single centered stroke. Drawing every casing together keeps
   // junctions continuous. The black slash stays recognizable in grayscale.
@@ -132,11 +135,6 @@ const Art=(H=>{
     const box=type==='wall'?'-25 -14 50 28':'-12 -12 24 24'
     return '<svg aria-hidden="true" width="'+(type==='wall'?size*1.52:size)+'" height="'+size+'" viewBox="'+box+'">'+symbol+'</svg>'
   }
-  function tag(t,count=1){
-    const many=count>1, w=many?(count>9?36:30):20
-    return '<g data-team-badge="'+code(t)+'"><rect x="'+(-w/2)+'" y="-9" width="'+w+'" height="18" rx="5" fill="'+colors[t]+'" stroke="'+ink+'" stroke-width="2.6"/>'+
-      '<text font-size="'+(many?14:16)+'" font-weight="900" font-family="Arial, sans-serif" fill="#061220" y="5.6" text-anchor="middle">'+code(t)+(many?'·'+count:'')+'</text></g>'
-  }
   // The spectator has no private action list. Only show adjacent exits inferred
   // from public geometry. Personal destinations always come from the engine.
   function exits(s,focusId=null){
@@ -149,7 +147,7 @@ const Art=(H=>{
         if(H.dist(to)>s.cfg.radius||walls.has(edge))continue
         const via=s.map.portals.find(pair=>pair.includes(to))
         const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active&&
-          ready.some(a=>a.at===from&&H.canFight(s.available??H.contests,a,p)))
+          ready.some(a=>a.at===from&&H.canFight(s.available??H.contests,a,p,s.categoryTypes)))
         const kind=found.has(edge)?'both':hostile?'duel':'walk'
         found.set(edge,{from,to,edge,d,kind})
       }
@@ -182,21 +180,29 @@ const Art=(H=>{
       if(ready||here)floor+='<polygon points="'+polygon+'" fill="#fffddd" fill-opacity=".29" stroke="#fff" stroke-width="3" transform="scale(.87)"/>'
       floor+='</g>'
       const gate=(s.map.portals||[]).findIndex(pair=>pair.includes(a))+1
-      const symbol=s.chest===a?'chest':s.drops[a]?'bow':s.map.items[a]??(gem>=0?gem:base>=0?'base':null)
-      if(gate&&symbol===null&&!group.length)loot+='<g transform="'+tr+'">'+portal(gate)+'</g>'
-      if(symbol!==null&&!group.length){
-        const claimed=gem>=0&&s.bags[focus]?.includes(gem)
-        const glow=typeof symbol==='number'?gems[symbol]:symbol==='chest'?'#ffcd45':null
-        const baseFlag=symbol==='base'&&s.cfg.teams
-        loot+='<g transform="'+tr+'" opacity="'+(claimed?.43:1)+'" style="color:'+(base>=0?colors[base]:'#ffd077')+'">'+
-          (glow?'<circle r="21" opacity=".21" fill="'+glow+'"/><circle r="15" opacity=".38" fill="'+glow+'"/>':'')+
-          '<g transform="scale(.86)"><g class="'+(glow?'float':'')+'">'+item(symbol)+'</g></g>'+
-          (baseFlag?'<g transform="translate(6 10) scale(.83)">'+tag(base)+'</g>':'')+'</g>'
+      const objects=[]
+      if(gem>=0)objects.push({kind:'gem',draw:jewel(gem),name:names[gem],claimed:s.bags[focus]?.includes(gem)})
+      if(base>=0)objects.push({kind:'base',draw:item('base'),name:magyar()?H.teamsHU[base]||'Rajthely':H.teams[base]||'Base'})
+      if(s.chest===a)objects.push({kind:'chest',draw:item('chest'),name:magyar()?'Kincs':'Treasure'})
+      if(s.map.items[a])objects.push({kind:s.map.items[a],draw:item(s.map.items[a]),name:s.map.items[a]})
+      if(s.drops[a]&&!objects.some(o=>o.kind==='bow'))objects.push({kind:'bow',draw:bow,name:magyar()?'Íj':'Bow'})
+      if(gate)objects.push({kind:'portal',draw:portal(gate),name:magyar()?'Kapu':'Portal'})
+      // Every object gets a separate slot. Players use the upper part of an
+      // occupied tile; its persistent objects remain visible along the bottom.
+      function drawObjects(occupied=false){
+        const n=objects.length,cols=n>3?2:n,rows=Math.ceil(n/cols)
+        return objects.map((o,i)=>{
+          const col=i%cols,row=Math.floor(i/cols)
+          const scale=occupied?(rows>1?.22:n>2?.29:.36):n===1?.86:n===2?.43:n===4?.38:.29
+          const dx=n===1?0:(col-(cols-1)/2)*(occupied?(cols===2?18:18):cols===2?25:18)
+          const dy=occupied?(rows>1?9+row*14:18):rows===1?0:(row-(rows-1)/2)*25
+          return '<g data-object="'+o.kind+'" transform="translate('+dx+' '+dy+') scale('+scale+')" opacity="'+(o.claimed?.43:1)+'" style="color:'+(base>=0?colors[base]:'#ffd077')+'">'+o.draw+'</g>'
+        }).join('')
       }
+      if(!group.length)loot+='<g data-objects="'+a+'" transform="'+tr+'">'+drawObjects()+'</g>'
       const priority=p=>p.id===(inspect??viewer)?4:p.id===s.carrier?3:p.team===s.active&&!p.done?2:1
       group.sort((a,b)=>priority(b)-priority(a))
-      // A shared team tile gets one readable letter and count. Different teams
-      // sharing a safe flag keep independent colors and badges.
+      // Shared tiles keep one avatar per team, identified by its colored ring.
       const parties=[]
       for(const p of group){
         let party=parties.find(ps=>ps[0].team===p.team)
@@ -205,13 +211,13 @@ const Art=(H=>{
       }
       const shown=parties.slice(0,4)
       shown.forEach((ps,j)=>{
-        const p=ps[0],large=shown.length===1,sub=large?1:shown.length===2?.55:.45
+        const p=ps[0],large=shown.length===1,occupied=objects.length>0,sub=(large?1:shown.length===2?.55:.45)*(occupied?.61:1)
         const ang=2*Math.PI*j/shown.length-(shown.length===3?Math.PI/2:Math.PI/4)
-        const px=x+(large?0:Math.cos(ang)*15),py=y+(large?0:Math.sin(ang)*15)
+        const px=x+(large?0:Math.cos(ang)*(occupied?12:15)),py=y+(large?0:Math.sin(ang)*(occupied?5:15))-(occupied?(objects.length>3?14:9):0)
         const before=previous[p.id],[ox,oy]=before?point(before):[x,y]
         const team=colors[p.team], carrier=ps.some(x=>x.id===s.carrier)
         const on=showing&&ps.some(x=>x.team===s.active&&!x.done&&(focusId==null||x.id===focusId))
-        const size=s.cfg.teams?.69:.79
+        const size=.79
         const moving=before&&before!==a&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
         const warp=moving&&p.warp?.from===before&&p.warp.exit===a
         const entrance=warp?point(p.warp.entry).join(' '):''
@@ -224,27 +230,22 @@ const Art=(H=>{
           '<g transform="scale('+sub+')">'+
           (on||here?'<circle class="pulse" r="23" stroke="white" stroke-width="3.5" fill="none"/>':'')+
           '<circle r="21" fill="'+team+'" stroke="'+ink+'" stroke-width="2.5"/>'+
-          '<g transform="translate(0 '+(s.cfg.teams?-3:0)+') scale('+size+')">'+(p.photo?portrait(p.photo):face(p.avatar))+'</g>'+
-          (s.cfg.teams?'<g transform="translate(0 13)">'+tag(p.team,ps.length)+'</g>':'')+
+          '<g transform="scale('+size+')">'+(p.photo?portrait(p.photo):face(p.avatar))+'</g>'+
           (ps.some(x=>x.bow)?'<g transform="translate(-12 -12) scale(.39)">'+bow+'</g>':'')+
           (carrier?'<g transform="translate(11 -12) scale(.5)">'+chest+'</g>':'')+'</g></g>'
       })
-      if(gate&&(group.length||symbol!==null))tokens+='<g transform="translate('+(x+13)+' '+(y-12)+') scale(.60)">'+portal(gate)+'</g>'
-      if(group.length&&gem>=0)tokens+='<g transform="translate('+(x+14)+' '+(y-10)+') scale(.42)">'+jewel(gem)+'</g>'
+      if(group.length&&objects.length)tokens+='<g data-objects="'+a+'" transform="'+tr+'">'+drawObjects(true)+'</g>'
       if(parties.length>4)tokens+='<g transform="'+tr+'"><circle r="10" fill="'+ink+'"/><text y="5" fill="white" font-size="14" text-anchor="middle">+'+(parties.length-4)+'</text></g>'
       if(pick.length&&!edit){
         const move=pick[0],numbered=lane&&move.op==='move'
         let label=''
         if(numbered){
           const accent=move.target?'#ff8b89':'#7affe1'
-          const rival=group.find(x=>x.id===move.target)
-          const badge=gate?portal(gate):rival?face(rival.avatar):symbol!==null?item(symbol):''
-          const offset=badge?-9:0
           hints+='<g data-steps="'+move.i+'" transform="'+tr+'">'+
             '<polygon points="'+polygon+'" transform="scale(.89)" fill="'+(move.target?'#6e2536':'#063b3b')+'" stroke="'+accent+'" stroke-width="4"/>'+
-            '<text x="'+offset+'" y="10" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="'+(move.i>9&&badge?21:30)+'" font-weight="900">'+move.i+'</text>'+
-            (badge?'<g transform="translate(13 -4) scale(.43)">'+badge+'</g>':'')+
-            (move.target?'<g transform="translate(13 12) scale(.89)">'+swords+'</g>':'')+'</g>'
+            '<text x="'+(move.target?-7:0)+'" y="'+(objects.length?'-5':'10')+'" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="'+(objects.length?21:30)+'" font-weight="900">'+move.i+'</text>'+
+            drawObjects(true)+
+            (move.target?'<g transform="translate(13 -13) scale(.65)">'+swords+'</g>':'')+'</g>'
           label=(magyar()?H.namesHU:H.names)[move.d]+' · '+move.i+(magyar()?' lépés':move.i===1?' step':' steps')+
             (gate?' · '+(magyar()?H.gatesHU:H.gates)[gate-1]:'')+(move.target?(magyar()?' · párbaj':' · duel'):'')
         }
@@ -281,6 +282,6 @@ const Art=(H=>{
     }
     return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'"'+style+' viewBox="'+box.join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
   }
-  return {portal,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,tag,cue,exits}
+  return {portal,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,cue,exits}
 })(typeof require==='function'?require('./hex'):Hex)
 if(typeof module!=='undefined')module.exports=Art

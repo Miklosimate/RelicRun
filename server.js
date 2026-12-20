@@ -114,7 +114,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       }else if(id&&game.who(id))game.act(id,m)
       else return respond(403,{error:'Join from the lobby first.'})
       for(const [k,v] of sessions)if(!game.who(v))sessions.delete(k)
-      if(local&&key===hostKey&&['config','add','team','remove','takeover','balance','bank'].includes(m.op)){
+      if(local&&key===hostKey&&['config','add','team','remove','takeover','balance','generate','bank'].includes(m.op)){
         reply.snapshot={...game.view(null,true,new Set([...listeners].map(c=>c.id))),urls,rev:rev+1,session:sessionId}
       }
       emit();respond(200,reply)

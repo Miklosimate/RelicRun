@@ -1,5 +1,5 @@
 # Relic Run
-### A local party game for 2–15 players · v0.4.0
+### A local party game for 2–30 players · v0.4.0
 
 ![Fifteen players in round seven of a simulated Relic Hunt](RelicRun-Board.png)
 
@@ -26,9 +26,40 @@ Finish the current game and export any custom maze and challenge bank you want t
 
 Select **English** or **Magyar** at the top of the screen before joining or during play. Each phone remembers its choice in that browser at that address. The Mac host and projector have separate menus. Players sharing the Mac use the same menu. Switching keeps the same turn, timer, question, answer positions and typed guess.
 
-All 73 built-in prompts have both versions. Custom content appears as supplied. To provide both languages, see the CSV example below. Team letters stay the same even when the name changes, so **A · Ember** and **A · Parázs** are the same team.
+All 73 built-in prompts have both versions. Custom content appears as supplied. To provide both languages, see the CSV example below. Teams are named by color in both languages: Orange, Cyan, Purple, Yellow, Blue and Green.
 
 Open **Edit profile** beside your name in the lobby or below your controls during a match. Choose **Take another photo**, upload an image or tap an available animal, including the hen. Use **Save profile** to update everyone’s view. Cancel keeps the old picture. On the Mac use **Manage** or **Manage match** for a local player. Finish your own duel before editing. The clock keeps running.
+
+The host can enable **Game settings → Require photos for human players (bots exempt)**.
+Players must then take or upload a photo to join, and cannot switch back to an
+illustrated avatar while the option is on. If enabled after players have joined,
+the lobby marks missing photos and blocks starting until those players use
+**Edit profile** to add one. This setting is off by default; bots are exempt.
+
+## Generate a setup from joined players
+
+After everyone joins, open **Game settings → Generate from joined players**.
+The preview shows the team split, board size and gems. **Apply player-count setup**
+reassigns the joined players evenly and generates a new map. Run it again if the
+roster changes. Select **Board → Open · no walls** before clicking Apply to generate a wallless board. The generator reads your current form selections directly; no separate Save step is needed. Manual settings remain available.
+
+The planner chooses 2–6 teams, prefers equal groups near three players per team,
+and keeps teams at five players or fewer. Uneven groups differ by at most one.
+It rounds five tiles per joined player up to a complete hexagon, with a 37-tile minimum and 169-tile maximum. The preview updates as players join or leave.
+Each team collects `ceil(1.4 × largest team size)` shared gems, up to seven:
+
+| Joined players | Teams | Tiles | Gems per team |
+| --- | --- | --- | --- |
+| 4 | 2–2 | 37 | 3 |
+| 9 | 3–3–3 | 61 | 5 |
+| 15 | 3–3–3–3–3 | 91 | 5 |
+| 20 | 4–4–4–4–4 | 127 | 6 |
+| 30 | 5–5–5–5–5–5 | 169 | 7 |
+
+Treasure Run keeps one shared chest. Generation calculates teams, tiles and gems from the joined players. It applies the current objective, wall mode, portal count, timer, item and photo settings, preserves duel settings, and replaces any hand-drawn map.
+There are 30 distinct character slots, including numbered II variants; photos
+are optional. Automated tests cover 30 simulated clients, not 30 physical phones
+on Wi-Fi. Team sizing is a setup heuristic, not a guarantee of equal win rates.
 
 ## First session presets
 
@@ -43,13 +74,14 @@ For a first room game, explain the six arrows and run a practice duel. Try Treas
 
 ## What to tell players
 
-- **Relic Hunt** awards the first complete set. Collect one of every displayed shape. Look for the diamond, star, heart, triangle, moon and cross. The phone lists the shapes still needed, and collected ones get check marks. Everyone on a team contributes. Each side can collect each site once, and collected relics survive defeats.
+- **Relic Hunt** awards the first complete set. Collect one of every displayed shape. Look for the diamond, star, heart, triangle, moon, cross and hexagon. The phone lists the shapes still needed, and collected ones get check marks. Everyone on a team contributes. Each side can collect each site once, and collected relics survive defeats.
 - **Treasure Run** starts with a shared chest. Equal teams race to the center. Smaller teams get shorter routes when assistance is on, so the chest can move away from center. Bring it to your own starting flag. A defeated carrier drops the chest.
 - During your side's turn, everyone on that side can act once. Walk, fire a bow or pass. Striped gold walls stop movement and arrows. **Edge** marks the board boundary. Teammates can travel together. All flags are safe. Follow the glowing ring to see who can act.
-- **Team letters** match the flags, roster and controller. A·3 means three players from A on that tile. Select a ready teammate on the scoreboard to isolate their exits. Select again to restore the team view.
+- **Team colors** match the flags, avatar rings, roster and controller. Avatars have no team-letter or player-count badges beneath them. Select a ready teammate on the scoreboard to isolate their exits. Select again to restore the team view.
 - **Defend your tile.** Confirm a move marked with crossed swords to challenge a rival. The defender has 15 seconds to choose from the games the host enabled. The countdown shows which game will start automatically. The loser returns to base. A group on one tile defends one member at a time, starting with the chest carrier.
 - **Portals** are hollow colored circles. End your move on one to jump to the matching circle for free. Walk off normally on your next turn. Passing over a portal during a boost skips it. Rivals can defend both ends, so you might face two duels on one move.
-- **Win a duel.** The correct answer, closer number or winning hand takes priority. Equal scores go to the first response the Mac accepts, including two wrong answers, two correct answers, equally close guesses and identical hands. A slow connection can affect close calls. Only one player responded in time? That player wins. If neither answers, both stay put.
+- **Win a duel.** A correct answer, closer estimate or winning hand wins. Every scored tie switches to rock-paper-scissors: both correct, both wrong, equally close estimates, a drawn tic-tac-toe board, or the host's **Tie** decision for a physical challenge. RPS is always available as a tiebreaker, even when its normal duel switch is off or a dedicated bank was selected. Matching RPS hands repeat only RPS until someone wins. Nobody moves or loses items before the tiebreaker is settled. Only one player responded before a question's timer expired? That player wins. If neither answers in time, both stay put.
+
 - **Check the result.** The projector replaces the board with the duel, then shows the winner, reason and correct answer before returning to the map. Every phone shows who won and why. Contestants can compare their own response with the solution and see the difference for number guesses. Use **×** to dismiss the card. The game continues while the card is open.
 - **Bow** fires up to five straight hexes. The first player blocks the arrow. A successful shot sends a rival home and leaves the bow on the target tile. A defeated archer drops their bow too.
 - **Boosts** power the next walk. Pick a direction. When several landing spots are available, tap the number of steps directly on the map. Drag the map to see a long dash or tap **Change direction**. Red destinations ask you to confirm a duel. Only the landing tile pays out.
@@ -63,9 +95,18 @@ In **Game settings**, choose **Open · no walls** for a clear field in either mo
 
 ### Choose the duel games
 
+**Tic-tac-toe / Amőba (3×3)** has its own switch. The defender can choose it
+for a duel. The first starter is random and uses X; the other player uses O.
+Tap an empty cell on your turn. Three in a row, column or diagonal wins the duel.
+Each move has a 25-second timer; running out of time forfeits to the opponent.
+A full board without a winner switches immediately to rock-paper-scissors. The
+tiebreaker settles the same duel without consuming another maze turn. Phones,
+local laptop players, bots and the projector share the same board.
+
+
 Open **Challenges → Duel games** in the host lobby. Switch individual games on or off, or start with **All**, **Knowledge only** or **Off**. Click **Save challenges** to apply your switches and questions together. The count excludes categories with no prompts. With no available contest, opponents can share a tile. Bows have their own switch under **Game settings**.
 
-The built-in bank starts with 73 bilingual prompts. The quiz folder also supplies two independently switchable 100-question banks. See [quiz/README.md](quiz/README.md) for the folder format, XLSX worksheets and saved library. Add a task under **Add challenge** or import a file. Each category uses every prompt before repeating. Mental math generates sums until you supply your own math questions. Rock, paper, scissors is built in and needs no questions.
+The built-in bank starts with 73 bilingual prompts. The quiz folder also supplies two independently switchable 100-question banks. See [quiz/README.md](quiz/README.md) for the folder format, XLSX worksheets and saved library. Add a task under **Add challenge** or import a file. Each category uses every prompt before repeating. Mental math generates sums until you supply your own math questions. Rock, paper, scissors and 3×3 tic-tac-toe are built in and need no questions.
 
 **In the room** is off by default. It requires two human participants. Keep tasks voluntary and accessible. The host judges the winner. Either player may switch to an enabled digital game or skip the contest if none is available.
 
@@ -78,7 +119,7 @@ In the lobby open **Challenges → Import XLSX / CSV / JSON**. Import runs in th
 - **Multiple choice** — Use **Get CSV template** or `examples/quiz-template.csv`. Supply the correct option letter A–D or the exact correct text. Provide all four options for a quiz. The review puts the correct answer first. The game shuffles the options in play.
 - **Other subjects** — Use `text` for short answers and `math`, `history` or `estimate` for number questions. For a host-judged activity, set the type to `physical` and leave the answer blank.
 - **Separate language files** — Select a matching pair such as `quiz-en.csv` and `quiz-hu.csv` together. You can select multiple pairs in the same import. Keep each pair in the same row order, with the same types, correct option letters and numeric keys. Review both translations before saving.
-- **Apply** — Choose **Append** to skip existing prompts or **Replace** for a fresh draft. Check that the desired categories are on. Choose **Add as new bank** for an independent named bank with its own switch. Click **Save challenges** to apply (500 prompts per bank). **Export** downloads the selected bank as XLSX. Saved banks and switches survive server restarts. The standalone practice file keeps its library in browser storage.
+- **Apply** — Choose **Append** to skip existing prompts or **Replace** for a fresh draft. Check that the desired categories are on. Choose **Add as duel category** to let defenders choose that bank by name and draw only its questions, including mixed formats. Existing banks can enable **Selectable duel category** under **Edit**. **Add as new bank** keeps the original pooled question-type behavior. Click **Save challenges** to apply (500 prompts per bank). **Export** downloads the selected bank as XLSX. Saved banks and switches survive server restarts. The standalone practice file keeps its library in browser storage.
 
 For a single bilingual file use `English || Magyar` in the prompt and each word answer. Numeric keys and names common to both languages need only one value. For example, enter `What is the capital of Portugal? || Mi Portugália fővárosa?` and `Lisbon || Lisszabon` for a short answer. Either spelling scores on either phone. For a four-choice question put both languages together in each option cell and mark the correct option with A, B, C or D. Both players get the same shuffled positions. The CSV template shows seven examples. Single-language files still work.
 

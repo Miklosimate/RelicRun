@@ -197,8 +197,8 @@ test('projector exits agree with legal steps, including wall overlays, focused s
   for(let i=0;i<5;i++)g.add('Seat'+i,i)
   g.start();g.order=[0,1];g.begin(0)
   const svg=Art.board(g.view())
-  for(const name of Art.names)assert(svg.includes('data-shape="'+name+'"'))
-  assert(svg.includes('A·3'));assert(svg.includes('B·2'))
+  for(const name of Art.names.slice(0,g.map.sites.length))assert(svg.includes('data-shape="'+name+'"'))
+  assert(!svg.includes('data-team-badge'));assert(!svg.includes('A·3'));assert(!svg.includes('B·2'))
   assert(svg.indexOf('data-barrier')>svg.lastIndexOf('data-party'))
   assert.equal(svg.match(/data-barrier/g).length,g.map.walls.length)
   assert.equal(svg.match(/data-gate/g).length,4)
@@ -294,11 +294,11 @@ test('zero, absolute error, tiebreak and timeout reviews respect the answer dead
   const duel=g.duel.id
   g.act(1,{op:'answer',duel,value:4})
   g.act(2,{op:'answer',duel,value:-4})
-  assert.equal(g.duel,null)
-  assert.equal(g.outcome.reason,'sameDistance')
+  assert.equal(g.duel.type,'rps')
+  assert.equal(g.duel.tiebreak,'equal')
   assert.equal(g.view(1).result.correct,0)
   assert.equal(g.view(1).result.own.error,4)
-  assert.equal(g.view(1).result.winner,1)
+  assert.equal(g.view(1).result.winner,null)
   g.tick(g.deadline)
   assert.equal(g.view(1).result.id,duel)
   g.challenge(...g.p,'estimate')
@@ -311,8 +311,8 @@ test('zero, absolute error, tiebreak and timeout reviews respect the answer dead
   assert.equal(g.view(2).result.winner,1)
   assert.equal(g.view().result.correct,0)
 })
-test('tie wins follow accepted packet order for higher IDs, invalid submissions and both wrong answers',()=>{
-  for(const [type,why] of [['quiz','bothRight'],['quiz','bothWrong'],['text','bothWrong'],['math','sameDistance'],['rps','sameHand']]){
+test('equal answers use RPS instead of response order and reject stale submissions',()=>{
+  for(const [type,why] of [['quiz','bothRight'],['math','sameDistance']]){
     const g=two()
     g.act(2,{op:'choose',duel:collide(g),type})
     const {id:duel,answer}=g.duel
@@ -323,9 +323,11 @@ test('tie wins follow accepted packet order for higher IDs, invalid submissions 
     assert.equal(g.view(1).duel.first,undefined)
     assert.throws(()=>g.act(2,{op:'answer',duel,value:v}))
     g.act(1,{op:'answer',duel,value:v,submittedAt:1})
+    assert.equal(g.duel.type,'rps');assert.equal(g.outcome,null)
+    const next=g.duel.id
+    g.act(1,{op:'answer',duel:next,value:0});g.act(2,{op:'answer',duel:next,value:1})
     assert.equal(g.duel,null)
-    assert.equal(g.outcome.winner,2);assert.equal(g.outcome.reason,why)
-    assert.match(g.outcome.text,/First/);assert.match(g.outcome.hu,/gyorsabb/)
+    assert.equal(g.outcome.winner,2);assert.equal(g.outcome.reason,'hands')
     assert.equal(g.p[0].at,g.map.bases[0])
     assert.doesNotMatch(JSON.stringify(g.view().outcome),/private draft/)
     assert.deepEqual(g.view(2).outcome,g.view().outcome)
@@ -333,12 +335,12 @@ test('tie wins follow accepted packet order for higher IDs, invalid submissions 
   }
 })
 test('accuracy, RPS dominance and timeouts outrank speed and explain the verdict',()=>{
-  for(const [type,first,last,why] of [['math',2,1,'closer'],['math',1,0,'exact'],['rps',2,0,'hands'],['text','typo',null,'correct']]){
+  for(const [type,first,last,why] of [['estimate',2,1,'closer'],['math',1,0,'exact'],['rps',2,0,'hands'],['text','typo',null,'correct']]){
     const g=two()
     g.act(2,{op:'choose',duel:collide(g),type})
     const {id:duel,answer}=g.duel
-    g.act(1,{op:'answer',duel,value:type==='math'?answer+first:first})
-    g.act(2,{op:'answer',duel,value:type==='math'?answer+last:last??answer})
+    g.act(1,{op:'answer',duel,value:['math','estimate'].includes(type)?answer+first:first})
+    g.act(2,{op:'answer',duel,value:['math','estimate'].includes(type)?answer+last:last??answer})
     assert.equal(g.outcome.winner,2);assert.equal(g.outcome.reason,why)
     if(type==='rps')assert.equal(g.outcome.text,'Rock beats scissors.')
   }
@@ -348,7 +350,7 @@ test('accuracy, RPS dominance and timeouts outrank speed and explain the verdict
   assert.equal(g.outcome.winner,null);assert.equal(g.outcome.reason,'time')
   assert.match(g.outcome.text,/Neither/)
 })
-test('each of the seven host switches gates defender choice and automatic fallback',()=>{
+test('each of the eight host switches gates defender choice and automatic fallback',()=>{
   for(const t of H.contests){
     const g=two();g.lobby()
     g.admin({op:'bank',bank:g.bank,enabled:[t]})
@@ -409,4 +411,89 @@ test('paired CSV banks accept the files in reverse order, reject key mismatch an
   assert.equal(g.bank[0][3].answer[0].length,67)
   assert.throws(()=>CSV.paired([english,{...hu,text:hu.text.replace('?,D','?,B')}]),/matching/)
   assert.throws(()=>CSV.paired([english]),/equal row counts/)
+})
+test('gems, dropped bows and other tile objects stay visible together, with and without a player',()=>{
+  const g=two(),tile='0,0'
+  g.map.sites=[tile];g.map.items[tile]='x2';g.drops[tile]=1;g.chest=tile
+  const objects=svg=>[...svg.matchAll(/data-object="([^"]+)" transform="([^"]+)"/g)]
+    .filter(m=>['gem','bow','x2','chest'].includes(m[1]))
+  for(const occupied of [false,true]){
+    g.p[0].at=occupied?tile:'-1,0';g.p[1].at='2,0'
+    const drawn=objects(Art.board(g.view()))
+    for(const kind of ['gem','bow','x2','chest'])assert(drawn.some(m=>m[1]===kind),kind)
+    const tileGroup=Art.board(g.view()).split('data-objects="0,0"')[1].split('data-party=')[0]
+    const slots=[...tileGroup.matchAll(/data-object="(?:gem|bow|x2|chest)" transform="([^"]+)"/g)].slice(0,4)
+    assert.equal(slots.length,4)
+    assert.equal(new Set(slots.map(m=>m[1])).size,4)
+  }
+  g.p[0].at='-1,0'
+  const personal=g.view(g.p[0].id)
+  const lane=Art.board(personal,{viewer:g.p[0].id,lane:true,possible:[{op:'move',to:tile,i:1,d:0}]})
+  for(const kind of ['gem','bow','x2','chest'])assert(lane.split('data-steps="1"')[1].includes('data-object="'+kind+'"'))
+  const p=g.p[0];g.arrive(p,tile)
+  assert(g.bags[p.team].includes(0));assert(p.bow);assert.equal(p.boost,'x2')
+  assert.equal(g.carrier,p.id)
+})
+test('matching RPS hands replay with fresh votes and timer, preserving positions, gear and the contested move',()=>{
+  const g=two();g.act(2,{op:'choose',duel:collide(g),type:'rps'})
+  g.p[0].bow=true;g.p[1].boost='x2'
+  const before=JSON.stringify({p:g.p,contested:g.contested,turn:g.turn,active:g.active,left:g.left})
+  for(const hand of [0,1,2]){
+    const id=g.duel.id,round=g.duel.round||1
+    g.act(2,{op:'answer',duel:id,value:hand})
+    assert.equal(g.view(1).duel.votes,undefined)
+    g.act(1,{op:'answer',duel:id,value:hand})
+    assert.notEqual(g.duel.id,id);assert.equal(g.duel.round,round+1)
+    assert.deepEqual(g.view(1).duel.locked,[]);assert.equal(g.view(1).duel.tie,hand)
+    assert.equal(g.duel.first,undefined);assert.equal(g.outcome,null)
+    assert(g.deadline>Date.now()+24000)
+    assert.equal(JSON.stringify({p:g.p,contested:g.contested,turn:g.turn,active:g.active,left:g.left}),before)
+    assert.throws(()=>g.act(1,{op:'answer',duel:id,value:0}),/closed/)
+  }
+  const id=g.duel.id
+  g.act(2,{op:'answer',duel:id,value:2})
+  g.act(1,{op:'answer',duel:id,value:0})
+  assert.equal(g.duel,null);assert.equal(g.outcome.winner,1);assert.equal(g.outcome.reason,'hands')
+})
+test('two wrong answers switch to RPS even when RPS is off, preserving the original move',()=>{
+  for(const type of ['quiz','text','math','history']){
+    const g=two();g.lobby()
+    const value=type==='quiz'?['yes','no','maybe','never']:type==='text'?'yes':42
+    g.admin({op:'bank',bank:[[type,'First?',value],[type,'Second?',value]],enabled:[type]})
+    g.start();g.order=[0,1];g.begin(0)
+    g.act(2,{op:'choose',duel:collide(g),type})
+    const state=JSON.stringify({p:g.p,turn:g.turn,contested:g.contested,left:g.left})
+    const {id,answer}=g.duel
+    const wrong=type==='quiz'?(answer+1)%4:type==='text'?'private mistake':43
+    g.act(2,{op:'answer',duel:id,value:wrong});g.act(1,{op:'answer',duel:id,value:wrong})
+    assert.notEqual(g.duel.id,id);assert.equal(g.duel.type,'rps');assert.equal(g.duel.tiebreak,'bothWrong')
+    assert.deepEqual(g.view(1).duel.locked,[]);assert.equal(g.outcome,null)
+    assert.equal(JSON.stringify({p:g.p,turn:g.turn,contested:g.contested,left:g.left}),state)
+    assert.throws(()=>g.act(1,{op:'answer',duel:id,value:wrong}),/closed/)
+    assert(g.deadline>Date.now()+24000)
+    const next=g.duel.id
+    g.act(1,{op:'answer',duel:next,value:0});g.act(2,{op:'answer',duel:next,value:2})
+    assert.equal(g.duel,null);assert.equal(g.outcome.winner,1)
+  }
+})
+test('a one-question category still resolves both-wrong answers through RPS',()=>{
+  const g=two();g.bank=[['text','Only question?','yes']]
+  g.act(2,{op:'choose',duel:collide(g),type:'text'})
+  const id=g.duel.id,positions=g.p.map(p=>p.at)
+  g.act(1,{op:'answer',duel:id,value:'no'})
+  g.act(2,{op:'answer',duel:id,value:'also no'})
+  assert.equal(g.duel.type,'rps');assert.equal(g.outcome,null)
+  assert.equal(g.duel.tiebreak,'bothWrong');assert.deepEqual(g.p.map(p=>p.at),positions)
+})
+test('host-judged physical ties use RPS and cannot be declared by a player',()=>{
+  const g=two();g.lobby();g.admin({op:'bank',bank:[['physical','Mime']],enabled:['physical']})
+  g.start();g.order=[0,1];g.begin(0);g.act(2,{op:'choose',duel:collide(g),type:'physical'})
+  const id=g.duel.id
+  assert.throws(()=>g.act(1,{op:'judge',duel:id,id:null}))
+  g.admin({op:'judge',duel:id,id:null})
+  assert.equal(g.duel.type,'rps');assert.equal(g.duel.tiebreak,'draw');assert.equal(g.outcome,null)
+  const next=g.duel.id
+  g.act(1,{op:'answer',duel:next,value:2});g.act(2,{op:'answer',duel:next,value:2})
+  assert.equal(g.duel.type,'rps');assert.equal(g.duel.round,2)
+  assert.equal(g.duel.tiebreak,'draw');assert.equal(g.outcome,null)
 })
