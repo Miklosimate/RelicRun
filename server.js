@@ -78,8 +78,10 @@ function service(port=4173,ips=ipv4()){
       }
       if(req.method!=='POST'||route!=='/api')return respond(404,{error:'Unknown route.'})
       if(!/^application\/json\b/i.test(req.headers['content-type']||''))return respond(415,{error:'JSON required.'})
+      // The laptop can send an entire bilingual bank in one save.
+      const maxBytes=local?2*1024*1024:512*1024
       const chunks=[];let bytes=0
-      for await(const buf of req){bytes+=buf.length;if(bytes>524288)return respond(413,{error:'Request too large.'});chunks.push(buf)}
+      for await(const buf of req){bytes+=buf.length;if(bytes>maxBytes)return respond(413,{error:'Request too large.'});chunks.push(buf)}
       const {key,m}=JSON.parse(Buffer.concat(chunks).toString())
       if(!m||typeof m.op!=='string')throw Error('Missing action.')
       const id=sessions.get(key)

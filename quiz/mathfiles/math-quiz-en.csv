@@ -1,0 +1,101 @@
+Type,Question,Correct answer,Option A,Option B,Option C,Option D
+quiz,"What are the roots of x² − 5x + 6 = 0?",C,1 and 6,-2 and -3,2 and 3,-1 and -6
+text,"What is the discriminant of 2x² − 3x − 5 = 0?",49,,,,
+quiz,"How many real solutions does x² + 4x + 5 = 0 have?",D,Two,Infinitely many,One,None
+text,"What is the sum of the roots of 2x² − 6x + 1 = 0?",3,,,,
+text,"What is the product of the roots of 3x² + 5x − 12 = 0?",-4,,,,
+text,"Solve: |2x − 3| = 7.",-2 and 5,,,,
+quiz,"What is the solution of x² − 9 < 0?",B,x < 3,-3 < x < 3,x > -3,x < -3 or x > 3
+text,"Solve over the reals: √(x + 7) = x + 1.",2,,,,
+text,"Solve the system: x + y = 7 and x − y = 1.","x = 4, y = 3",,,,
+quiz,"Which is the correct factorisation of a³ − b³?",A,(a − b)(a² + ab + b²),(a − b)³,(a + b)(a² − ab + b²),(a − b)(a² − ab + b²)
+text,"Simplify (x² − 4)/(x − 2), where x ≠ 2.",x + 2,,,,
+text,"Solve over the reals: x⁴ − 5x² + 4 = 0.","-2, -1, 1, 2",,,,
+quiz,"What is the solution of |x| > 2?",B,-2 < x < 2,x < -2 or x > 2,x > 2,x < -2
+text,"Solve: 2^x = 32.",5,,,,
+quiz,"What is log₂ 64?",C,5,4,6,8
+text,"What is log₁₀ 0.001?",-3,,,,
+text,"Solve: log₃(x − 1) = 2.",10,,,,
+quiz,"What is log a + log b equal to (a, b > 0)?",B,log(a)·log(b),log(ab),log(a/b),log(a + b)
+text,"Solve: 9^x = 27.",3/2,,,,
+quiz,"What is the domain of f(x) = √(x − 3)/(x − 5)?",D,x > 5,x ≥ 3,All real numbers,x ≥ 3 and x ≠ 5
+text,"What is the minimum value of f(x) = x² − 6x + 5?",-4,,,,
+quiz,"What is the inverse of f(x) = 2x + 3?",D,2x − 3,1/(2x + 3),(x + 3)/2,(x − 3)/2
+text,"If f(x) = x² − 1 and g(x) = 2x, what is f(g(3))?",35,,,,
+text,"Solve: log₂ x + log₂ (x − 2) = 3.",4,,,,
+text,"An arithmetic sequence has first term 3 and common difference 4. What is the 10th term?",39,,,,
+text,"What is the sum of the first 50 positive integers?",1275,,,,
+quiz,"A geometric sequence has first term 2 and ratio 3. What is its 5th term?",C,54,486,162,32
+text,"What is the sum of the infinite series 1 + 1/2 + 1/4 + 1/8 + …?",2,,,,
+quiz,"When does an infinite geometric series converge?",C,|q| > 1,q ≠ 0,|q| < 1,q > 1
+text,"In an arithmetic sequence the 3rd term is 7 and the 7th term is 19. What is the 10th term?",28,,,,
+text,"What is the sum of the first 8 terms of the sequence 1, 2, 4, 8, …?",255,,,,
+estimate,"You deposit 100,000 Ft at 5% annual interest, compounded yearly. How much will you have after 2 years (in Ft)?",110250,,,,
+quiz,"What is sin 45°?",C,1/2,1,√2/2,√3/2
+quiz,"How many radians is 135°?",A,3π/4,5π/6,2π/3,3π/2
+quiz,"Which identity is correct?",D,tan²x + 1 = sin²x,cos 2x = cos²x + sin²x,sin(x + y) = sin x + sin y,sin 2x = 2 sin x cos x
+quiz,"What is cos 2x equal to?",B,1 + 2sin²x,1 − 2sin²x,2 sin x cos x,sin²x − cos²x
+text,"Solve on [0°, 180°]: sin x = 1/2.",30° and 150°,,,,
+text,"Solve on [0°, 360°): cos x = −1/2.",120° and 240°,,,,
+text,"Solve on [0, 2π): 2sin²x − sin x − 1 = 0.","π/2, 7π/6, 11π/6",,,,
+text,"In a triangle a = 7, b = 8 and the included angle is γ = 60°. What is side c?",√57,,,,
+text,"In a triangle α = 30°, β = 90° and a = 5. What is side b?",10,,,,
+text,"What is the area of a triangle with two sides 6 and 8 and an included angle of 30°?",12,,,,
+quiz,"What is the period of the tangent function?",A,π,4π,π/2,2π
+text,"What is the smallest positive period of f(x) = 3sin(2x)?",π,,,,
+text,"If sin α = 3/5 and α is acute, what is tan α?",3/4,,,,
+text,"One side of a triangle is 10 and the angle opposite it is 30°. What is the circumradius?",10,,,,
+quiz,"What is the sum of the interior angles of a hexagon?",A,720°,360°,540°,900°
+text,"How many diagonals does a convex decagon have?",35,,,,
+text,"In a right triangle the altitude to the hypotenuse divides it into segments of length 4 and 9. How long is the altitude?",6,,,,
+text,"A central angle in a circle is 80°. What is the inscribed angle on the same arc?",40°,,,,
+text,"What is the area of an equilateral triangle with side 6?",9√3,,,,
+text,"What is the inradius of the right triangle with sides 3, 4, 5?",1,,,,
+text,"A circle has radius 5. A point P is 13 away from its centre. How long is the tangent segment from P to the circle?",12,,,,
+text,"What is the area of the triangle with sides 13, 14, 15?",84,,,,
+text,"How long is the arc belonging to a 60° central angle in a circle of radius 6?",2π,,,,
+quiz,"What is the circumcentre of a triangle?",A,The intersection of the perpendicular bisectors of the sides,The intersection of the angle bisectors,The intersection of the altitudes,The intersection of the medians
+quiz,"What is the distance between A(1, 2) and B(4, 6)?",A,5,25,√7,7
+quiz,"What is the midpoint of P(2, −3) and Q(8, 5)?",B,"(6, 2)","(5, 1)","(10, 2)","(3, 4)"
+text,"What is the equation of the circle with centre (2, −1) and radius 3?",(x − 2)² + (y + 1)² = 9,,,,
+text,"Find the centre and radius of x² + y² − 4x + 6y − 3 = 0.","centre (2, -3), radius 4",,,,
+text,"What is the dot product of a = (2, 3) and b = (4, −1)?",5,,,,
+text,"What is the length of the vector v = (3, −4)?",5,,,,
+quiz,"When are two non-zero vectors perpendicular?",D,When their lengths are equal,When their components are equal,When their sum is the zero vector,When their dot product is 0
+text,"What is the equation of the line through (0, 1) perpendicular to y = 2x + 3?",y = -x/2 + 1,,,,
+text,"What is the distance from the origin to the line 3x + 4y − 10 = 0?",2,,,,
+text,"Where do the lines y = x + 1 and y = −x + 5 intersect?","(2, 3)",,,,
+text,"What is the volume of a cone with radius 3 and height 4?",12π,,,,
+quiz,"What is the volume of a sphere with radius 3?",B,108π,36π,12π,27π
+text,"What is the volume of a square pyramid with base side 6 and height 5?",60,,,,
+text,"What is the space diagonal of a cube with edge 2?",2√3,,,,
+text,"What is the total surface area of a cylinder with radius 2 and height 5?",28π,,,,
+text,"In how many ways can 5 different books be arranged on a shelf?",120,,,,
+text,"What is C(8, 3), the number of ways to choose 3 from 8?",56,,,,
+text,"In how many ways can the letters of the word LEVEL be arranged?",30,,,,
+text,"How many three-digit numbers have all digits different?",648,,,,
+text,"10 people each shake hands with everyone else once. How many handshakes occur?",45,,,,
+text,"What is the coefficient of x³ in the expansion of (x + 2)⁵?",40,,,,
+quiz,"Two fair dice are rolled. What is the probability that the sum is 7?",D,1/12,1/9,7/36,1/6
+text,"A coin is tossed 3 times. What is the probability of at least one head?",7/8,,,,
+estimate,"How many different draws are possible in the Hungarian Ötöslottó (5 numbers drawn from 90)?",43949268,,,,
+text,"What is the mean of 2, 4, 4, 6, 9?",5,,,,
+text,"What is the median of 3, 7, 1, 9, 5, 8?",6,,,,
+text,"What is the standard deviation of 2, 4, 4, 4, 5, 5, 7, 9?",2,,,,
+text,"Two cards are drawn without replacement from a 52-card deck. What is the probability both are aces?",1/221,,,,
+quiz,"What is the expected value of one roll of a fair die?",A,3.5,21,4,3
+text,"A simple graph has 6 vertices and every vertex has degree 3. How many edges does it have?",9,,,,
+text,"How many edges does the complete graph on 8 vertices have?",28,,,,
+text,"A price is increased by 20%, then the new price is decreased by 20%. What percent of the original price is the final price?",96%,,,,
+text,"One pipe fills a pool in 6 hours, another pipe fills it in 3 hours. How many hours does it take to fill the pool using both pipes together?",2,,,,
+text,"The mean of 5 numbers is 8. A sixth number, 14, is added. What is the mean of the 6 numbers?",9,,,,
+quiz,"Which statement is the converse of 'If a number is divisible by 6, then it is divisible by 3'?",D,"If a number is not divisible by 6, then it is not divisible by 3","If a number is not divisible by 3, then it is not divisible by 6",A number is divisible by 6 if and only if it is divisible by 3,"If a number is divisible by 3, then it is divisible by 6"
+text,"In a class of 30 students, 18 play football, 15 play basketball and 5 play neither. How many students play both?",8,,,,
+quiz,"The graph of f(x) = x² is shifted 3 units to the right and 2 units down. What is the equation of the new graph?",C,g(x) = (x + 3)² + 2,g(x) = (x − 3)² + 2,g(x) = (x − 3)² − 2,g(x) = (x + 3)² − 2
+quiz,"What is gcd(48, 180)?",C,24,6,12,36
+text,"What is lcm(12, 18)?",36,,,,
+text,"How many positive divisors does 36 have?",9,,,,
+quiz,"Which of these numbers is prime?",A,59,91,57,51
+text,"If |A| = 12, |B| = 9 and |A ∩ B| = 4, what is |A ∪ B|?",17,,,,
+quiz,"What is the negation of 'P is true for every x'?",B,P is false for every x,There is an x for which P is false,P is true for exactly one x,There is an x for which P is true
+text,"What is the remainder when 2¹⁰ is divided by 7?",2,,,,

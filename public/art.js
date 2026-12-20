@@ -65,22 +65,11 @@ const Art=(H=>{
     return '<g data-shape="'+names[i]+'" stroke-linejoin="round"><path d="'+shape+'" fill="'+gems[i]+'" stroke="#071225" stroke-width="6"/><path d="'+shadow+'" fill="#320055" opacity=".35"/><path d="'+light+'" fill="white" opacity=".76"/><path d="'+shape+'" fill="none" stroke="#fffde8" stroke-width="2"/></g>'
   }
   const gateColors=['#21edff','#ff65bf','#ffe248','#87fc46','#be96ff','#ff803d']
-  const gateSymbols=[
-    '<path d="M-12 0Q-7-8 0-2T12-4M-11 7Q-6 1 0 6T11 3" fill="none" stroke="currentColor" stroke-width="4.5"/>',
-    '<path d="M1-14-10 2H-2L-5 14 11-4H3L8-14Z"/>',
-    '<circle r="6"/><path d="M0-13V-10M0 13V10M-13 0H-10M13 0H10M-9-9-7-7M9 9 7 7M-9 9-7 7M9-9 7-7" stroke="currentColor" stroke-width="3.6"/>',
-    '<path d="M-10 9C-15-9 0-8 11-13C14 3 5 15-6 10L5-5Z"/>',
-    '<path d="M1 12C-15 12-15-11-1-11C13-11 13 7 2 7C-7 7-6-4 0-4Q5-4 3 1" stroke="currentColor" stroke-width="4" fill="none"/>',
-    '<path d="M-2-14C7-10 10-2 10 3Q10 10 3 12Q7 7 0 2Q1 7-4 12C-13 9-13-1-6-7L-5 0Q1-6-2-14Z"/>'
-  ]
   const magyar=()=>typeof document!=='undefined'&&document.documentElement?.lang==='hu'
   function portal(n){
-    const c=gateColors[n-1],label=H.gates[n-1]
-    return '<g data-gate="'+label+'" stroke-linecap="round"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
-      '<circle r="25" fill="#09152b" stroke="#020916" stroke-width="2"/>'+
-      '<circle r="20" stroke="'+c+'" stroke-width="6" fill="'+c+'" fill-opacity=".12"/>'+
-      '<path d="M-19-2A19 19 0 0 1-3-19M19 2A19 19 0 0 1 3 19" fill="none" stroke="#fff" stroke-width="2.3"/>'+
-      '<g fill="'+c+'" color="'+c+'">'+gateSymbols[n-1]+'</g></g>'
+    const label=H.gates[n-1]
+    return '<g data-gate="'+label+'"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
+      '<circle r="20" stroke="'+gateColors[n-1]+'" stroke-width="8" fill="none"/></g>'
   }
   const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
   const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
@@ -159,14 +148,15 @@ const Art=(H=>{
         const to=H.next(from,d),edge=H.edge(from,to)
         if(H.dist(to)>s.cfg.radius||walls.has(edge))continue
         const via=s.map.portals.find(pair=>pair.includes(to))
-        const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active)
+        const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active&&
+          ready.some(a=>a.at===from&&H.canFight(s.available??H.contests,a,p)))
         const kind=found.has(edge)?'both':hostile?'duel':'walk'
         found.set(edge,{from,to,edge,d,kind})
       }
     }
     return [...found.values()]
   }
-  function board(s,{edit=null,possible=[],previous={},focus=null,selected=null,viewer=null,inspect=null,aim=false}={}){
+  function board(s,{edit=null,possible=[],previous={},focus=null,selected=null,viewer=null,inspect=null,aim=false,lane=false,closeUp=false}={}){
     const R=s.cfg.radius, scale=34, w=scale*(Math.sqrt(3)*R+1.6),h=scale*(1.5*R+1.65)
     const cells=H.cells(R),walls=new Set(edit||s.map.walls),rand=H.rng(1101)
     const point=id=>H.point(id).map(v=>+(v*scale).toFixed(2))
@@ -242,7 +232,25 @@ const Art=(H=>{
       if(gate&&(group.length||symbol!==null))tokens+='<g transform="translate('+(x+13)+' '+(y-12)+') scale(.60)">'+portal(gate)+'</g>'
       if(group.length&&gem>=0)tokens+='<g transform="translate('+(x+14)+' '+(y-10)+') scale(.42)">'+jewel(gem)+'</g>'
       if(parties.length>4)tokens+='<g transform="'+tr+'"><circle r="10" fill="'+ink+'"/><text y="5" fill="white" font-size="14" text-anchor="middle">+'+(parties.length-4)+'</text></g>'
-      if(pick.length&&!edit)touch+='<polygon data-tile="'+a+'" points="'+polygon+'" fill="transparent" style="cursor:pointer" transform="'+tr+'"/>'
+      if(pick.length&&!edit){
+        const move=pick[0],numbered=lane&&move.op==='move'
+        let label=''
+        if(numbered){
+          const accent=move.target?'#ff8b89':'#7affe1'
+          const rival=group.find(x=>x.id===move.target)
+          const badge=gate?portal(gate):rival?face(rival.avatar):symbol!==null?item(symbol):''
+          const offset=badge?-9:0
+          hints+='<g data-steps="'+move.i+'" transform="'+tr+'">'+
+            '<polygon points="'+polygon+'" transform="scale(.89)" fill="'+(move.target?'#6e2536':'#063b3b')+'" stroke="'+accent+'" stroke-width="4"/>'+
+            '<text x="'+offset+'" y="10" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="'+(move.i>9&&badge?21:30)+'" font-weight="900">'+move.i+'</text>'+
+            (badge?'<g transform="translate(13 -4) scale(.43)">'+badge+'</g>':'')+
+            (move.target?'<g transform="translate(13 12) scale(.89)">'+swords+'</g>':'')+'</g>'
+          label=(magyar()?H.namesHU:H.names)[move.d]+' · '+move.i+(magyar()?' lépés':move.i===1?' step':' steps')+
+            (gate?' · '+(magyar()?H.gatesHU:H.gates)[gate-1]:'')+(move.target?(magyar()?' · párbaj':' · duel'):'')
+        }
+        touch+='<polygon data-tile="'+a+'" points="'+polygon+'" fill="transparent" style="cursor:pointer" transform="'+tr+'"'+
+          (numbered?' role="button" tabindex="0" aria-label="'+label+'"':'')+'/>'
+      }
     }
     for(const e of H.edges(R)){
       const [a,b]=e.split('|'),[x,y]=point(a),[u,v]=point(b)
@@ -255,14 +263,23 @@ const Art=(H=>{
       }
       if(edit)touch+='<path d="'+path+'" class="edge" data-wall="'+e+'" stroke="transparent" stroke-width="20" />'
     }
-    if(showing&&!aim){
+    if(showing&&!aim&&!lane){
       for(const {from,to,edge,d,kind} of exits(s,focusId)){
         const [x,y]=point(from),[u,v]=point(to)
         const mark=kind==='duel'?swords:kind==='both'?both:arrow
         hints+='<g data-exit="'+edge+'" data-kind="'+kind+'" transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+(kind==='duel'?0:d*60)+')">'+mark+'</g>'
       }
     }
-    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'" viewBox="'+[-w,-h,2*w,2*h+9].join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
+    let box=[-w,-h,2*w,2*h+9],style=''
+    if(closeUp&&lane&&personal&&possible.length){
+      const points=[personal.at,...possible.map(a=>a.to)].map(point)
+      const bounds=i=>[Math.min(...points.map(p=>p[i])),Math.max(...points.map(p=>p[i]))]
+      const [x0,x1]=bounds(0),[y0,y1]=bounds(1)
+      const width=Math.max(280,x1-x0+102),height=Math.max(215,y1-y0+102)
+      box=[(x0+x1-width)/2,(y0+y1-height)/2,width,height]
+      style=' style="min-width:'+Math.ceil(width*.8)+'px;aspect-ratio:'+width+'/'+height+'"'
+    }
+    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'"'+style+' viewBox="'+box.join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
   }
   return {portal,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,tag,cue,exits}
 })(typeof require==='function'?require('./hex'):Hex)

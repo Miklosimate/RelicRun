@@ -19,6 +19,21 @@ function mock(r){
   }
   return run
 }
+test('a full bilingual bank can be saved on the Mac and stays off the LAN streams',async()=>{
+  const request=mock(service(4173,['192.168.10.1']))
+  const key=(await request('/host-key',null,true)).data.key
+  const tv=await request('/events')
+  const answers=['A','B','C','D'].map(letter=>letter.repeat(119))
+  const bank=Array.from({length:500},(_,i)=>['quiz','Question '+i+' '+ 'x'.repeat(85),answers,
+    {prompt:'Kérdés '+i+' '+ 'y'.repeat(85),answer:answers}])
+  const payload={key,m:{op:'bank',enabled:['quiz'],bank}}
+  assert.equal((await request('/api',payload)).status,413)
+  const saved=await request('/api',payload,true)
+  assert.equal(saved.status,200)
+  assert.equal(saved.data.snapshot.bank.length,500)
+  assert.deepEqual(tv.latest.available,['quiz'])
+  assert(!tv.latest.bank)
+})
 test('real request handler with 15 simulated phone streams, projector, host, reconnect and 60 actions',async t=>{
   const r=service(4173,['192.168.10.1']),request=mock(r)
   const hostKey=(await request('/host-key',null,true)).data.key

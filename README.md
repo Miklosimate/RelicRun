@@ -1,5 +1,5 @@
 # Relic Run
-### A local party game for 2–15 players · v0.3.0
+### A local party game for 2–15 players · v0.4.0
 
 ![Fifteen players in round seven of a simulated Relic Hunt](RelicRun-Board.png)
 
@@ -47,11 +47,12 @@ For a first room game, explain the six arrows and run a practice duel. Try Treas
 - **Treasure Run** starts with a shared chest. Equal teams race to the center. Smaller teams get shorter routes when assistance is on, so the chest can move away from center. Bring it to your own starting flag. A defeated carrier drops the chest.
 - During your side's turn, everyone on that side can act once. Walk, fire a bow or pass. Striped gold walls stop movement and arrows. **Edge** marks the board boundary. Teammates can travel together. All flags are safe. Follow the glowing ring to see who can act.
 - **Team letters** match the flags, roster and controller. A·3 means three players from A on that tile. Select a ready teammate on the scoreboard to isolate their exits. Select again to restore the team view.
-- Choose a direction marked with crossed swords to challenge a rival. **The defender chooses the contest** on their phone within 15 seconds. If time runs out the game selects rock, paper, scissors. The loser returns to base. A group on one tile defends one member at a time, starting with the chest carrier.
-- **Portals** work as soon as your move ends on one. Find the other gate with the same color and symbol. For example, both turquoise gates carry a wave. The jump costs no extra action. Walk off normally on your next turn. Passing over a gate during a boost skips it. A rival can defend either end, and two guarded ends can mean two duels on one move.
-- **Check your answer** after a quiz, short answer, history, math or estimation duel. Once both answers are in or time runs out, the projector shows the solution. Your phone also shows your response and any numerical difference. In closest-guess contests the nearer answer can win even if it is inexact. A tie leads to rock, paper, scissors. Close the card with **×** when ready. The game continues while the card is open.
+- **Defend your tile.** Confirm a move marked with crossed swords to challenge a rival. The defender has 15 seconds to choose from the games the host enabled. The countdown shows which game will start automatically. The loser returns to base. A group on one tile defends one member at a time, starting with the chest carrier.
+- **Portals** are hollow colored circles. End your move on one to jump to the matching circle for free. Walk off normally on your next turn. Passing over a portal during a boost skips it. Rivals can defend both ends, so you might face two duels on one move.
+- **Win a duel.** The correct answer, closer number or winning hand takes priority. Equal scores go to the first response the Mac accepts, including two wrong answers, two correct answers, equally close guesses and identical hands. A slow connection can affect close calls. Only one player responded in time? That player wins. If neither answers, both stay put.
+- **Check the result.** The projector replaces the board with the duel, then shows the winner, reason and correct answer before returning to the map. Every phone shows who won and why. Contestants can compare their own response with the solution and see the difference for number guesses. Use **×** to dismiss the card. The game continues while the card is open.
 - **Bow** fires up to five straight hexes. The first player blocks the arrow. A successful shot sends a rival home and leaves the bow on the target tile. A defeated archer drops their bow too.
-- **Boosts** power the next walk. Pick the direction and then the distance. Move up to two, three, or as far as the clear lane allows. Only the landing tile pays out.
+- **Boosts** power the next walk. Pick a direction. When several landing spots are available, tap the number of steps directly on the map. Drag the map to see a long dash or tap **Change direction**. Red destinations ask you to confirm a duel. Only the landing tile pays out.
 - Open **Map** on a phone to see the local board. Tap a legal tile or use the pad. The inventory shows the shared set.
 
 ## Customize
@@ -60,17 +61,25 @@ In **Game settings**, choose **Open · no walls** for a clear field in either mo
 
 **Maze editor** lets you drag over interior edges. Start on a wall to erase. **Undo** reverses a stroke. **Clear** creates an open draft. **Save & rebalance** rejects disconnected maps and updates the estimated routes. **New maze** immediately regenerates the board. Export a favorite layout before replacing it. The editor displays ideal turns for the saved map and current team sizes. Aim for a gap of zero or one when teams are equal.
 
-**Challenges** starts with 73 prompts. Add number guesses, historical dates, short answers, four-option quizzes or in-room tasks. A category cycles through its deck before repeating. Enter the correct quiz option first. The game shuffles the four choices. **Save bank** applies the changes. Only humans can use the optional in-room category after the host enables it in settings. Either participant may switch to rock, paper, scissors. Keep tasks voluntary and accessible. The host judges the winner.
+### Choose the duel games
+
+Open **Challenges → Duel games** in the host lobby. Switch individual games on or off, or start with **All**, **Knowledge only** or **Off**. Click **Save challenges** to apply your switches and questions together. The count excludes categories with no prompts. With no available contest, opponents can share a tile. Bows have their own switch under **Game settings**.
+
+The bank starts with 73 bilingual prompts. Add a task under **Add challenge** or import a file. Each category uses every prompt before repeating. Mental math generates sums until you supply your own math questions. Rock, paper, scissors is built in and needs no questions.
+
+**In the room** is off by default. It requires two human participants. Keep tasks voluntary and accessible. The host judges the winner. Either player may switch to an enabled digital game or skip the contest if none is available.
 
 ### Import a quiz
 
-In the lobby open **Challenges → CSV / JSON**. Import runs in the host browser. Keep the projector on its separate board window so the answer bank stays on the Mac.
+In the lobby open **Challenges → Import CSV / JSON**. Import runs in the host browser. Keep the projector on its separate board window so the answer bank stays on the Mac.
 
-- **Google Forms responses** — Download the responses as CSV and unzip the download if necessary. Submit a complete correct response yourself if you need a key. Choose its response number, counting from 1 below the header. Check only the quiz columns. Review the correct answers. Numbers become closest guesses and words become short answers. The game never assumes that the highest score is correct. Try `examples/forms-responses.csv`, response **2**, selecting both questions.
+- **Google Forms responses** — Download the responses as CSV and unzip the download if needed. Submit a complete correct response yourself if you need a key. Choose its response number, counting from 1 below the header. Check only the quiz columns. Choose short answer, mental math, history or closest guess per column. Auto treats numbers as estimates and words as short answers. Try `examples/forms-responses.csv`, response **2**, selecting both questions.
 - **Multiple choice** — Use **Get CSV template** or `examples/quiz-template.csv`. Supply the correct option letter A–D or the exact correct text. Provide all four options for a quiz. The review puts the correct answer first. The game shuffles the options in play.
-- **Apply** — Choose **Append** to skip existing prompts or **Replace** for a fresh draft. Click **Save bank** to activate up to 200 challenges. Export the bank as JSON before stopping the Mac server. Reimport it next time. The standalone practice file can also keep its last saved bank in browser storage.
+- **Other subjects** — Use `text` for short answers and `math`, `history` or `estimate` for number questions. For a host-judged activity, set the type to `physical` and leave the answer blank.
+- **Separate language files** — Select a matching pair such as `quiz-en.csv` and `quiz-hu.csv` together. You can select multiple pairs in the same import. Keep each pair in the same row order, with the same types, correct option letters and numeric keys. Review both translations before saving.
+- **Apply** — Choose **Append** to skip existing prompts or **Replace** for a fresh draft. Check that the desired categories are on. Click **Save challenges** to activate up to 500 prompts. Export the bank as JSON before stopping the Mac server. Reimport it next time. The standalone practice file can also keep its last saved bank and switches in browser storage.
 
-For two languages use `English || Magyar` in the prompt and each word answer. Numeric keys and names common to both languages need only one value. For example, enter `What is the capital of Portugal? || Mi Portugália fővárosa?` and `Lisbon || Lisszabon` for a short answer. Either spelling scores on either phone. For a four-choice question put both languages together in each option cell and mark the correct option with A, B, C or D. Both players get the same shuffled positions. The included CSV template shows six examples. Existing single-language files still work.
+For a single bilingual file use `English || Magyar` in the prompt and each word answer. Numeric keys and names common to both languages need only one value. For example, enter `What is the capital of Portugal? || Mi Portugália fővárosa?` and `Lisbon || Lisszabon` for a short answer. Either spelling scores on either phone. For a four-choice question put both languages together in each option cell and mark the correct option with A, B, C or D. Both players get the same shuffled positions. The CSV template shows seven examples. Single-language files still work.
 
 A maze JSON export includes settings and walls. Returning to the lobby keeps players seated. Map and challenge exports exclude photos, the roster and scores.
 

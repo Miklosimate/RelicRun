@@ -286,6 +286,107 @@ html[lang=hu] .phone h2{font-size:22px}
   .phone .language{min-width:82px;padding-inline:5px}
 }
 @media(max-width:360px){.phone .brand{font-size:18px}.phone .brand svg{width:29px}.phone .panel{padding:12px}}
+
+/* Step counts belong to the hexes. Long dashes can pan without shrinking the targets. */
+.laneChoice{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0}
+.laneChoice b{color:var(--aqua)}
+.laneChoice small{font-size:14px;color:#e3f3ff}
+.laneChoice .text{padding:5px}
+.laneMap{width:100%;max-height:46dvh;overflow:auto;overscroll-behavior:contain;background:#081c30;border:1px solid #47728a;border-radius:16px}
+.phone .laneMap .board{height:auto;max-height:none;overflow:hidden;filter:none}
+.board [data-tile]:focus-visible{outline:none;stroke:#fff;stroke-width:4}
+.verdict{display:flex;align-items:center;gap:12px}
+.verdict>svg{flex-shrink:0}
+.verdict b,.verdict span{display:block}
+.verdict b{color:var(--champ);font-size:18px}
+.verdict span{font-size:15px;margin-block:3px}
+.review .asked{border-top:1px solid #ffffff27;padding-top:8px}
+.past summary{cursor:pointer;color:var(--muted);font-size:14px;padding-block:4px}
+.duel button.answer{justify-content:flex-start;text-align:left;gap:12px}
+.duel button.answer b,.showOptions span b{color:var(--aqua);flex-shrink:0;font-weight:850}
+/* A dedicated projector scene. The host keeps the board and controls. */
+.theatre{height:100vh;height:100dvh;overflow:hidden}
+.showdown{min-height:0;flex:1;display:flex;flex-direction:column;position:relative;overflow:auto;text-align:center;padding:4vh 3vw;background:linear-gradient(90deg,#0513248c,#051324de 35%,#051324de 65%,#0513248c)}
+.showdown:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 10% 47%,var(--left),transparent 40%),radial-gradient(ellipse at 90% 47%,var(--right),transparent 40%);opacity:.19}
+.showHeading{color:var(--sun);display:flex;align-items:center;justify-content:center;gap:1vw;position:relative;font-size:clamp(23px,min(3vw,5vh),62px);font-weight:850;line-height:1.16}
+.showHeading .clock,.showHeading>b{color:white;border:2px solid #ffffff35;background:#08172dcf;border-radius:999px;padding:.2em .75em;font-size:.88em}
+.showHeading .clock svg{width:.9em;height:.9em}
+.showStage{position:relative;flex:1;display:grid;align-items:center;grid-template-columns:20% minmax(0,1fr) 20%;gap:2vw;overflow-wrap:anywhere;margin:auto 0;padding:2vh 0}
+.fighter{display:flex;flex-direction:column;align-items:center;gap:1.1vh;min-width:0}
+.fighterFace{border-radius:50%;padding:.55vw;background:#091929;box-shadow:0 0 0 .24vw var(--team),0 1.3vh 3vh #0006;line-height:0}
+.fighterFace svg{width:clamp(76px,min(14vw,23vh),295px);height:auto}
+.fighter h2{margin-top:1vh;font-size:clamp(22px,min(3.2vw,6vh),72px);line-height:1.03;max-width:100%}
+.fighter .teamName,.fighter .hand{font-size:clamp(15px,min(2vw,3.8vh),44px)}
+.fighter .status{display:inline-flex;align-items:center;justify-content:center;gap:.45em;font-size:clamp(14px,min(1.7vw,3vh),32px);border-radius:2em;padding:.35em .9em;background:#0d1b32b8;color:#e9f2ff;border:1px solid #ffffff3d}
+.fighter .locked{color:#081c25;background:var(--aqua)}
+.champion .fighterFace{box-shadow:0 0 0 .4vw var(--sun),0 0 6vw #ffbf4577}
+.champion .status{background:var(--sun);color:#152332}
+.showContent{display:flex;flex-direction:column;gap:clamp(14px,3.2vh,50px);align-items:stretch}
+.showQuestion{font-size:clamp(25px,min(4vw,7.3vh),80px);font-weight:850;letter-spacing:-.025em;line-height:1.11;text-wrap:balance}
+.showQuestion.long{font-size:clamp(21px,min(2.6vw,4.6vh),55px)}
+.showOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1vw;text-align:left;font-size:clamp(18px,min(2vw,4vh),44px);line-height:1.2}
+.showOptions.long{font-size:clamp(16px,min(1.55vw,3.3vh),34px)}
+.showOptions span{display:flex;align-items:center;gap:.6em;min-height:3em;border:1px solid #bedfff52;border-radius:.55em;background:#153449ed;padding:.6em .8em;min-width:0}
+.showHint{color:#bed3e5;font-size:clamp(15px,min(1.7vw,3vh),36px);font-weight:600}
+.showReason{font-size:clamp(20px,min(2.65vw,5vh),60px);color:var(--sun);line-height:1.17}
+.showSolution{border:2px solid #6de6cf88;border-radius:1em;background:#123937d9;padding:2vh}
+.showSolution small{color:#dcfff8;font-size:clamp(17px,1.8vw,40px)}
+.showSolution strong{display:block;color:#86ffde;font-size:clamp(25px,min(3.5vw,6vh),76px);line-height:1.1}
+.showdown.tight{padding-block:1.6vh}
+.tight .showStage{grid-template-columns:17% minmax(0,1fr) 17%;gap:1.5vw;padding-block:1vh}
+.tight .showContent{gap:1.6vh}
+.tight .showQuestion,.tight .showSolution strong{font-size:clamp(20px,min(2.4vw,4vh),52px)}
+.tight .showOptions{gap:1.1vh;font-size:clamp(15px,min(1.46vw,2.7vh),32px)}
+.tight .showOptions span{padding:.44em .55em}
+.tight .fighter h2{font-size:clamp(19px,2.4vw,46px)}
+.tight .fighterFace svg{width:clamp(54px,min(11vw,18vh),195px)}
+.returnProgress{position:absolute;height:5px;bottom:0;left:0;width:100%;background:var(--sun);transform-origin:left;animation:backToMap 3.8s linear forwards}
+@keyframes backToMap{to{transform:scaleX(0)}}
+@media(max-width:740px) and (orientation:portrait){
+  .showStage{grid-template-columns:1fr 1fr;gap:2vh 5vw;align-content:center}
+  .showContent{grid-column:1/-1;grid-row:2}
+  .showdown{padding:2vh 4vw}
+  .fighterFace svg{width:clamp(54px,11vh,98px)}
+  .showOptions span{padding:8px}
+  .showHeading>svg{display:none}
+}
+
+
+/* Challenge configuration is one draft, committed together with the bank. */
+.dialog.bankDialog{width:min(980px,100%);gap:14px}
+.bankLayout{display:grid;grid-template-columns: minmax(238px,.76fr) minmax(0,1.35fr);gap:26px}
+.bankEditor,#gameSwitches{display:flex;flex-direction:column;gap:10px;min-width:0}
+#gameSwitches{border-right:1px solid var(--line);padding-right:22px}
+.gameCount{color:var(--aqua);font-variant-numeric:tabular-nums}
+.bankDialog .gameSwitch{justify-content:space-between;cursor:pointer;background:#0a1e2d99;border:1px solid var(--line);padding:7px 12px;border-radius:12px;line-height:1.15}
+.gameSwitch small{font-size:12px;padding-top:3px}
+.bankDialog .gameSwitch input{flex-shrink:0;cursor:pointer;border:0;appearance:none;width:39px;height:23px;border-radius:22px;background:#4d6273;position:relative}
+.bankDialog .gameSwitch input:checked{background:var(--aqua)}
+.bankDialog .gameSwitch input:before{content:"";position:absolute;top:3px;left:3px;border-radius:50%;height:17px;width:17px;background:#fff}
+.bankDialog .gameSwitch input:checked:before{left:19px;background:#092637}
+.bankDialog .presets button{padding:5px 8px;min-height:34px;font-size:13px;flex:auto}
+.bankDialog .presets button:nth-child(2){flex:3}
+.compose summary{cursor:pointer;color:var(--aqua);padding:7px 0}
+.compose form{gap:9px}
+.compose #options:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bankEditor .questions{padding-right:8px;min-height:130px;max-height:min(34vh,330px)}
+.bankEditor .questions>div{padding-block:10px}
+.bankSave{position:sticky;bottom:-1px;z-index:1;background:#0e2234;border-top:1px solid var(--line);padding:12px 0 0}
+.formColumn{display:grid;grid-template-columns:1fr 38%;gap:8px;align-items:center}
+.formColumn select{font-size:14px;padding:8px}
+@media(min-width:751px) and (max-height:780px){
+  .dialog.bankDialog{padding:16px 21px;gap:10px}
+  #gameSwitches{gap:7px}
+  .bankDialog .gameSwitch{padding-block:5px}
+  .bankDialog .gameSwitch small{padding-top:2px}
+  .bankSave{padding-top:8px}
+}
+@media(max-width:750px){
+  .bankLayout{grid-template-columns:1fr}
+  #gameSwitches{border:0;padding:0}
+  .bankEditor .questions{max-height:32dvh;flex-basis:220px}
+  .bankDialog .spread{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
@@ -1121,10 +1222,13 @@ const Hex = (() => {
   const dirs = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
   const names = ['E','SE','SW','W','NW','NE']
   const species=['Fox','Frog','Owl','Bear','Rabbit','Cat','Panda','Wolf','Penguin','Bat','Koala','Tiger','Mouse','Otter','Lynx','Hen']
-  const gates=['cyan wave','pink lightning','gold sun','lime leaf','violet spiral','orange flame']
+  const gates=['cyan','pink','yellow','green','purple','orange']
+  const contests=['rps','math','history','estimate','quiz','text','physical']
+  const human=p=>p&&p.kind!=='bot'&&!p.auto
+  const canFight=(available,a,b)=>available.some(t=>t!=='physical'||human(a)&&human(b))
   const teams=['Ember','Tide','Dusk','Sun','Frost','Bloom']
   const teamsHU=['Parázs','Dagály','Alkony','Nap','Dér','Virág']
-  const gatesHU=['türkiz hullám','rózsaszín villám','arany nap','zöld levél','lila örvény','narancssárga láng']
+  const gatesHU=['türkiz','rózsaszín','sárga','zöld','lila','narancssárga']
   const namesHU=['K','DK','DNy','Ny','ÉNy','ÉK']
   const xy = id => id.split(',').map(Number)
   const key = (q,r) => q+','+r
@@ -1149,7 +1253,7 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex
 
@@ -1349,7 +1453,7 @@ const Game = ((H,M)=>{
   const pick=a=>a[Math.floor(Math.random()*a.length)]
   const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
   function cleanBank(bank){
-    check(Array.isArray(bank)&&bank.length<=200,'Use up to 200 challenges.')
+    check(Array.isArray(bank)&&bank.length<=500,'Use up to 500 challenges.')
     return bank.map(raw=>{
       check(Array.isArray(raw),'Check the challenge category and prompt.')
       // English || Hungarian works in both CSV and the manual editor.
@@ -1370,10 +1474,10 @@ const Game = ((H,M)=>{
     })
   }
   function cleanQuestion(q){
-      check(Array.isArray(q)&&['history','estimate','quiz','text','physical'].includes(q[0])&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=180,'Check the challenge category and prompt.')
+      check(Array.isArray(q)&&H.contests.includes(q[0])&&q[0]!=='rps'&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=180,'Check the challenge category and prompt.')
       if(q[0]==='quiz'){
         const answers=q[2]
-        check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=65)&&
+        check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=120)&&
           new Set(answers.map(v=>v.trim().toLowerCase())).size===4,'A quiz needs four different options.')
         return [q[0],q[1].trim(),answers.map(v=>v.trim())]
       }
@@ -1389,14 +1493,15 @@ const Game = ((H,M)=>{
   const exact=(d,v)=>v!==undefined&&(d.type==='text'?[d.answer,d.answerHU].some(a=>a!=null&&normalize(a)===normalize(v)):v===d.answer)
   class Room {
     constructor(){
-      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,bows:true,boosts:true,physical:false,open:false,assist:true,portals:0}
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,bows:true,boosts:true,open:false,assist:true,portals:0,
+        ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
       this.p=[];this.bank=cleanBank(defaultBank);this.seq=0;this.ticket=0;this.serial=0
       this.lobby()
     }
     lobby(){
       this.phase='lobby';this.paused=false;this.duel=null;this.contested=null;this.winner=null;this.active=null
       this.round=0;this.log=[];this.draws={};this.freeze=0;this.deadline=0;this.order=[];this.turn=0
-      this.lastResult=null;this.reviews=new Map()
+      this.lastResult=null;this.reviews=new Map();this.outcome=null
       this.layout()
     }
     layout(cfg=this.cfg,custom=this.custom){
@@ -1492,30 +1597,29 @@ const Game = ((H,M)=>{
       if(!this.ended()&&this.p.every(x=>x.team!==this.active||x.done))this.advance()
     }
     allowed(p){return this.phase==='play'&&!this.duel&&!this.paused&&p&&!p.done&&p.team===this.active}
-    defender(p,tile){
+    defender(p,tile,available=this.available()){
       if(this.map.bases.includes(tile))return
-      const rivals=this.p.filter(x=>x.at===tile&&x.team!==p.team)
+      const rivals=this.p.filter(x=>x.at===tile&&x.team!==p.team&&H.canFight(available,p,x))
       return rivals.find(x=>x.id===this.carrier)||rivals[0]
     }
     actions(p){
       if(!this.allowed(p))return []
-      const out=[]
+      const out=[],available=this.available()
       for(let d=0;d<6;d++){
         let a=p.at, canShoot=p.bow
         const reach=({x2:2,x3:3,dash:30})[p.boost]||1
         for(let i=1;i<=Math.max(reach,p.bow?5:1);i++){
           const to=H.next(a,d)
           if(!this.graph.adj.get(a).includes(to))break
-          const rival=this.defender(p,to)
+          const rival=this.defender(p,to,available)
           if(i<=reach){
             const exit=this.graph.land(to)
-            const guard=rival||(exit!==to?this.defender(p,exit):undefined)
+            const guard=rival||(exit!==to?this.defender(p,exit,available):undefined)
             out.push({d,to,i,op:'move',target:guard?.id,exit:exit===to?undefined:exit})
           }
-          if(rival){
-            if(canShoot&&i<=5)out.push({d,to,i,op:'shoot',target:rival.id})
-            break
-          }
+          const target=canShoot&&i<=5&&this.defender(p,to,['bow'])
+          if(target)out.push({d,to,i,op:'shoot',target:target.id})
+          if(rival)break
           // Allies can travel together. Any occupied hex stops an arrow.
           if(this.p.some(x=>x.at===to))canShoot=false
           a=to
@@ -1552,11 +1656,20 @@ const Game = ((H,M)=>{
       if(this.carrier===p.id){this.chest=p.at;this.carrier=null}
       p.at=this.map.bases[p.team];p.warp=null;p.boost='';p.bow=false
     }
+    available(){
+      return H.contests.filter(t=>this.cfg[t]&&(t==='rps'||t==='math'||this.bank.some(q=>q[0]===t)))
+    }
     actsFor(a,b){
-      const types=['rps','math']
-      for(const type of ['history','estimate','quiz','text','physical'])
-        if(this.bank.some(q=>q[0]===type)&&(type!=='physical'||(this.cfg.physical&&!a.auto&&a.kind!=='bot'&&b&&!b.auto&&b.kind!=='bot')))types.push(type)
-      return types
+      return this.available().filter(t=>H.canFight([t],a,b))
+    }
+    fallback(d){
+      const options=this.actsFor(this.who(d.a),this.who(d.b))
+      return options.find(t=>t!=='physical')||(d.type==='choose'?options[0]:undefined)
+    }
+    switchGame(d){
+      const type=this.fallback(d)
+      if(type)this.challenge(this.who(d.a),this.who(d.b),type)
+      else this.finish(null,'skipped')
     }
     perform(p,m){
       check(this.allowed(p)&&m.turn===this.turn,'This turn is no longer available.')
@@ -1579,11 +1692,11 @@ const Game = ((H,M)=>{
       }
       this.done(p)
     }
-    // Preserve the intended entrance across defender choice, ties and retries.
-    contest(p,b,entry){
+    // Keep the intended entrance through both fights on a guarded portal.
+    contest(p,b,entry,followup=false){
       this.contested=entry
       this.left=this.deadline?Math.max(3000,this.deadline-Date.now()):0
-      this.duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',ties:0,votes:{},prompt:b.name+' chooses the contest.'}
+      this.duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',followup,votes:{},prompt:b.name+' chooses the contest.'}
       this.deadline=Date.now()+15000;this.nextBot=Date.now()+750
       this.record(p.name+' challenged '+b.name+'.','duel','Párbaj · '+p.name+' és '+b.name)
     }
@@ -1605,9 +1718,10 @@ const Game = ((H,M)=>{
       check(this.actsFor(a,p).includes(m.type),'That category is unavailable.')
       this.challenge(a,p,m.type)
     }
-    challenge(a,b,type,ties=0){
+    challenge(a,b,type){
+      check(this.actsFor(a,b).includes(type),'That category is unavailable.')
       let prompt='Choose a hand in secret.',answer,options,promptHU,optionsHU,answerHU
-      if(type==='math'){
+      if(type==='math'&&!this.bank.some(q=>q[0]==='math')){
         const x=6+Math.floor(Math.random()*17), y=3+Math.floor(Math.random()*10), z=Math.floor(Math.random()*27)
         prompt=x+' × '+y+' + '+z+' = ?';answer=x*y+z
       }else if(type!=='rps'){
@@ -1621,7 +1735,7 @@ const Game = ((H,M)=>{
           answer=indices.indexOf(0)
         }else if(type==='text')answerHU=row[3]?.answer
       }
-      this.duel={id:++this.ticket,a:a.id,b:b.id,type,prompt,promptHU,answer,answerHU,options,optionsHU,ties,votes:{}}
+      this.duel={id:++this.ticket,a:a.id,b:b.id,type,prompt,promptHU,answer,answerHU,options,optionsHU,votes:{}}
       this.deadline=Date.now()+(type==='physical'?60000:25000)
       this.nextBot=Date.now()+1200
       this.record(a.name+' vs '+b.name+' • Contest started.','duel',a.name+' és '+b.name+' párbaja elkezdődött.')
@@ -1657,42 +1771,67 @@ const Game = ((H,M)=>{
       check(d.type!=='choose','Waiting for the defender.')
       if(d.type==='physical'){
         check(m.op==='switch','The host decides this challenge.')
-        this.challenge(this.who(d.a),this.who(d.b),'rps');return
+        this.switchGame(d);return
       }
       check(!(p.id in d.votes),'Answer already locked.')
       check(m.op==='answer'&&(d.type==='rps'?valid(m.value,0,2):d.type==='quiz'?valid(m.value,0,3):d.type==='text'?typeof m.value==='string'&&m.value.trim()&&m.value.length<=120:Number.isFinite(m.value)&&Math.abs(m.value)<=1e12),'Enter a valid guess.')
+      // Accepted commands are processed serially, even in the same millisecond.
+      // Record the actual first seat, never infer arrival from numeric object keys.
+      d.first??=p.id
       d.votes[p.id]=m.value
       if(Object.keys(d.votes).length<2)return
       const x=d.votes[d.a],y=d.votes[d.b],rps=d.type==='rps'
-      const diff=rps?(x-y+3)%3:['quiz','text'].includes(d.type)?Number(exact(d,x))-Number(exact(d,y)):Math.abs(y-d.answer)-Math.abs(x-d.answer)
-      const winner=diff===0?null:(rps?diff===1:diff>0)?d.a:d.b
+      const binary=['quiz','text'].includes(d.type)
+      const dx=Math.abs(x-d.answer),dy=Math.abs(y-d.answer)
+      const delta=rps?(x-y+3)%3:binary?Number(exact(d,x))-Number(exact(d,y)):dy-dx
+      // Account for rounding in symmetric decimal guesses.
+      const equal=delta===0||(!rps&&!binary&&dx>0&&dy>0&&Math.abs(delta)<=4*Number.EPSILON*Math.max(dx,dy))
+      const winner=equal?d.first:(rps?delta===1:delta>0)?d.a:d.b
+      const why=equal?(rps?'sameHand':binary?(exact(d,x)?'bothRight':'bothWrong'):'sameDistance')
+        :rps?'hands':binary?'correct':exact(d,d.votes[winner])?'exact':'closer'
       this.review(d,winner)
-      if(diff===0){
-        if(d.ties>=2){this.finish(null,'Draw after three ties.');return}
-        this.challenge(this.who(d.a),this.who(d.b),'rps',d.ties+1)
-        this.record('Tie! Break it with rock, paper, scissors.','duel','Döntetlen! Kő, papír, olló dönt.')
-      }else this.finish(winner,rps?choices[x]+' vs '+choices[y]+'.':'')
+      this.finish(winner,why)
     }
     finish(winner,reason){
       const d=this.duel,a=this.who(d.a),b=this.who(d.b)
       const entry=this.contested??b.at
       this.contested=null;this.duel=null;this.deadline=this.left?Date.now()+this.left:0
+      const loser=winner?(winner===a.id?b.id:a.id):null
+      const huHands=['Kő','Papír','Olló']
+      const hands=d.type==='rps'&&Object.keys(d.votes).length===2?[d.votes[d.a],d.votes[d.b]]:undefined
+      const why={
+        bothRight:['Both correct. First answer wins.','Mindkét válasz helyes. A gyorsabb nyert.'],
+        bothWrong:['Both incorrect. First answer wins.','Mindkét válasz hibás. A gyorsabb nyert.'],
+        sameDistance:['Equally close. First answer wins.','Azonos eltérés. A gyorsabb nyert.'],
+        correct:['Only correct answer.','Egyedül válaszolt helyesen.'],
+        exact:['Exact answer.','Pontosan eltalálta.'],
+        closer:['Closer to the correct answer.','Közelebb járt a helyes válaszhoz.'],
+        judge:['The host chose the winner.','A játékvezető döntött.'],
+        void:['The host cancelled the duel.','A játékvezető törölte a párbajt.'],
+        skipped:['No alternative game available.','Nincs másik választható játék.'],
+        time:winner?['Only one answer arrived in time.','Csak egy válasz érkezett időben.']:['Neither player answered in time.','Egyik játékos sem válaszolt időben.']
+      }
+      if(reason==='hands'){
+        const win=d.votes[winner],lose=d.votes[loser]
+        why.hands=[choices[win]+' beats '+choices[lose].toLowerCase()+'.',['A kő legyőzi az ollót.','A papír legyőzi a követ.','Az olló legyőzi a papírt.'][win]]
+      }
+      if(reason==='sameHand')why.sameHand=[choices[hands[0]]+' vs '+choices[hands[0]]+'. First to lock in wins.',huHands[hands[0]]+' és '+huHands[hands[0]].toLowerCase()+'. A gyorsabb nyert.']
+      const [text,hu]=why[reason]
+      this.outcome={id:d.id,type:d.type,a:d.a,b:d.b,winner,loser,reason,text,hu,hands}
       if(winner){
-        const lost=winner===a.id?b:a, dest=b.at
+        const lost=this.who(loser),dest=b.at
         this.resetPlayer(lost)
-        const hands=['Kő','Papír','Olló']
-        const why=d.type==='rps'&&Object.keys(d.votes).length===2?hands[d.votes[d.a]]+' és '+hands[d.votes[d.b]]+'.':reason==='Time expired.'?'Lejárt az idő.':reason==='Host decision.'?'A játékvezető döntött.':''
-        this.record(this.who(winner).name+' wins! '+lost.name+' goes home. '+reason,'duel',this.who(winner).name+' nyert! '+lost.name+' visszakerült a rajthoz. '+why)
+        this.record(this.who(winner).name+' wins! '+text+' '+lost.name+' goes home.','duel',this.who(winner).name+' nyert! '+hu+' '+lost.name+' visszakerült a rajthoz.')
         if(winner===a.id){
           if(this.defender(a,dest))this.record('Other defenders still hold the hex.','duel','A mezőn még vannak védők.')
           else{
             // If both ends were defended, clear the entrance before the exit.
             const next=this.defender(a,this.graph.land(entry))
-            if(next)return this.contest(a,next,entry)
+            if(next)return this.contest(a,next,entry,true)
             this.step(a,entry)
           }
         }
-      }else this.record(reason+' Both stay put.','duel',(reason==='Time expired.'?'Lejárt az idő.':reason==='Host cancelled the duel.'?'A játékvezető törölte a párbajt.':'Három döntetlen.')+' Mindketten a helyükön maradnak.')
+      }else this.record(text+' Both stay put.','duel',hu+' Mindketten a helyükön maradnak.')
       this.done(a)
     }
     setConfig(m){
@@ -1700,7 +1839,7 @@ const Game = ((H,M)=>{
       for(const k of Object.keys(c))if(Object.hasOwn(m.cfg||{},k))c[k]=m.cfg[k]
       check(valid(c.radius,4,7)&&valid(c.count,1,6)&&valid(c.seed,0,999999)&&
         [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
-        [0,15,30,45,60,90].includes(c.seconds)&&valid(c.portals,0,6)&&['bows','boosts','physical','open','assist'].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
+        [0,15,30,45,60,90].includes(c.seconds)&&valid(c.portals,0,6)&&['bows','boosts','open','assist',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
       let custom=m.walls===undefined?(this.cfg.radius===c.radius&&c.seed===this.cfg.seed?this.custom:null):m.walls
       if(Array.isArray(m.walls)){
         c.open=!m.walls.length
@@ -1725,13 +1864,13 @@ const Game = ((H,M)=>{
       }
       if(m.op==='skip'){
         check(this.phase==='play'&&!this.paused,'Resume the game first.')
-        if(this.duel)this.finish(null,'Host cancelled the duel.')
+        if(this.duel)this.finish(null,'void')
         else{this.record(this.label(this.active)+' ended the turn.','move','Vége a körnek · '+this.label(this.active,true));this.advance()}
         return
       }
       if(m.op==='judge'){
         check(this.duel?.type==='physical'&&m.duel===this.duel.id&&!this.paused&&[this.duel.a,this.duel.b].includes(m.id),'No such contest.')
-        this.finish(m.id,'Host decision.');return
+        this.finish(m.id,'judge');return
       }
       if(m.op==='takeover'){
         const p=this.who(m.id)
@@ -1757,7 +1896,14 @@ const Game = ((H,M)=>{
           p.team=m.team;this.layout();break
         }
         case 'balance':this.balance();break
-        case 'bank':this.bank=cleanBank(m.bank);this.draws={};break
+        case 'bank':{
+          const bank=cleanBank(m.bank)
+          if(m.enabled!==undefined){
+            check(Array.isArray(m.enabled)&&m.enabled.every(t=>H.contests.includes(t)),'Check the game settings.')
+            for(const type of H.contests)this.cfg[type]=m.enabled.includes(type)
+          }
+          this.bank=bank;this.draws={};break
+        }
         case 'demo':
           check(!this.p.length,'Clear seats before starting the demo.')
           this.add('You',0,'local')
@@ -1805,11 +1951,11 @@ const Game = ((H,M)=>{
       const d=this.duel
       if(this.deadline&&now>=this.deadline){
         if(d){
-          if(d.type==='physical'||d.type==='choose')this.challenge(this.who(d.a),this.who(d.b),'rps')
+          if(d.type==='physical'||d.type==='choose')this.switchGame(d)
           else{
             const winner=+Object.keys(d.votes)[0]||null
             this.review(d,winner,true)
-            this.finish(winner,'Time expired.')
+            this.finish(winner,'time')
           }
         }else{this.record(this.label(this.active)+' ran out of time.','move','Lejárt az idő · '+this.label(this.active,true));this.advance()}
         return true
@@ -1821,10 +1967,13 @@ const Game = ((H,M)=>{
         if(d.type==='choose'){
           const defender=this.who(d.b)
           if(!auto(defender))return false
-          this.choose(defender,{duel:d.id,type:pick(this.actsFor(this.who(d.a),defender))})
+          const options=this.actsFor(this.who(d.a),defender)
+          if(!options.length)this.finish(null,'skipped')
+          else this.choose(defender,{duel:d.id,type:pick(options)})
           return true
         }
-        const p=this.p.find(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
+        const ready=this.p.filter(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
+        const p=ready.length>1?pick(ready):ready[0]
         if(!p)return false
         if(d.type==='physical')this.vote(p,{duel:d.id,op:'switch'})
         else{
@@ -1847,8 +1996,9 @@ const Game = ((H,M)=>{
         bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,paused:this.paused,
         winner:this.winner,active:this.active,order:this.order,log:this.log,
         ms:this.deadline?Math.max(0,this.deadline-(this.paused?this.freeze:Date.now())):null,
-        result:this.resultView(forId,host),
-        duel:d?{categories,id:d.id,a:d.a,b:d.b,type:d.type,prompt:d.prompt,promptHU:d.promptHU,options:d.options,optionsHU:d.optionsHU,locked:Object.keys(d.votes).map(Number),ties:d.ties}:null,
+        available:this.available(),outcome:this.outcome,result:this.resultView(forId,host),
+        duel:d?{categories,id:d.id,a:d.a,b:d.b,type:d.type,prompt:d.prompt,promptHU:d.promptHU,options:d.options,optionsHU:d.optionsHU,locked:Object.keys(d.votes).map(Number),
+          followup:d.followup,fallback:['choose','physical'].includes(d.type)?this.fallback(d):undefined}:null,
         me:forId,host,bank:host&&this.phase==='lobby'?this.bank:undefined}
     }
   }
@@ -1925,22 +2075,11 @@ const Art=(H=>{
     return '<g data-shape="'+names[i]+'" stroke-linejoin="round"><path d="'+shape+'" fill="'+gems[i]+'" stroke="#071225" stroke-width="6"/><path d="'+shadow+'" fill="#320055" opacity=".35"/><path d="'+light+'" fill="white" opacity=".76"/><path d="'+shape+'" fill="none" stroke="#fffde8" stroke-width="2"/></g>'
   }
   const gateColors=['#21edff','#ff65bf','#ffe248','#87fc46','#be96ff','#ff803d']
-  const gateSymbols=[
-    '<path d="M-12 0Q-7-8 0-2T12-4M-11 7Q-6 1 0 6T11 3" fill="none" stroke="currentColor" stroke-width="4.5"/>',
-    '<path d="M1-14-10 2H-2L-5 14 11-4H3L8-14Z"/>',
-    '<circle r="6"/><path d="M0-13V-10M0 13V10M-13 0H-10M13 0H10M-9-9-7-7M9 9 7 7M-9 9-7 7M9-9 7-7" stroke="currentColor" stroke-width="3.6"/>',
-    '<path d="M-10 9C-15-9 0-8 11-13C14 3 5 15-6 10L5-5Z"/>',
-    '<path d="M1 12C-15 12-15-11-1-11C13-11 13 7 2 7C-7 7-6-4 0-4Q5-4 3 1" stroke="currentColor" stroke-width="4" fill="none"/>',
-    '<path d="M-2-14C7-10 10-2 10 3Q10 10 3 12Q7 7 0 2Q1 7-4 12C-13 9-13-1-6-7L-5 0Q1-6-2-14Z"/>'
-  ]
   const magyar=()=>typeof document!=='undefined'&&document.documentElement?.lang==='hu'
   function portal(n){
-    const c=gateColors[n-1],label=H.gates[n-1]
-    return '<g data-gate="'+label+'" stroke-linecap="round"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
-      '<circle r="25" fill="#09152b" stroke="#020916" stroke-width="2"/>'+
-      '<circle r="20" stroke="'+c+'" stroke-width="6" fill="'+c+'" fill-opacity=".12"/>'+
-      '<path d="M-19-2A19 19 0 0 1-3-19M19 2A19 19 0 0 1 3 19" fill="none" stroke="#fff" stroke-width="2.3"/>'+
-      '<g fill="'+c+'" color="'+c+'">'+gateSymbols[n-1]+'</g></g>'
+    const label=H.gates[n-1]
+    return '<g data-gate="'+label+'"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
+      '<circle r="20" stroke="'+gateColors[n-1]+'" stroke-width="8" fill="none"/></g>'
   }
   const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
   const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
@@ -2019,14 +2158,15 @@ const Art=(H=>{
         const to=H.next(from,d),edge=H.edge(from,to)
         if(H.dist(to)>s.cfg.radius||walls.has(edge))continue
         const via=s.map.portals.find(pair=>pair.includes(to))
-        const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active)
+        const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active&&
+          ready.some(a=>a.at===from&&H.canFight(s.available??H.contests,a,p)))
         const kind=found.has(edge)?'both':hostile?'duel':'walk'
         found.set(edge,{from,to,edge,d,kind})
       }
     }
     return [...found.values()]
   }
-  function board(s,{edit=null,possible=[],previous={},focus=null,selected=null,viewer=null,inspect=null,aim=false}={}){
+  function board(s,{edit=null,possible=[],previous={},focus=null,selected=null,viewer=null,inspect=null,aim=false,lane=false,closeUp=false}={}){
     const R=s.cfg.radius, scale=34, w=scale*(Math.sqrt(3)*R+1.6),h=scale*(1.5*R+1.65)
     const cells=H.cells(R),walls=new Set(edit||s.map.walls),rand=H.rng(1101)
     const point=id=>H.point(id).map(v=>+(v*scale).toFixed(2))
@@ -2102,7 +2242,25 @@ const Art=(H=>{
       if(gate&&(group.length||symbol!==null))tokens+='<g transform="translate('+(x+13)+' '+(y-12)+') scale(.60)">'+portal(gate)+'</g>'
       if(group.length&&gem>=0)tokens+='<g transform="translate('+(x+14)+' '+(y-10)+') scale(.42)">'+jewel(gem)+'</g>'
       if(parties.length>4)tokens+='<g transform="'+tr+'"><circle r="10" fill="'+ink+'"/><text y="5" fill="white" font-size="14" text-anchor="middle">+'+(parties.length-4)+'</text></g>'
-      if(pick.length&&!edit)touch+='<polygon data-tile="'+a+'" points="'+polygon+'" fill="transparent" style="cursor:pointer" transform="'+tr+'"/>'
+      if(pick.length&&!edit){
+        const move=pick[0],numbered=lane&&move.op==='move'
+        let label=''
+        if(numbered){
+          const accent=move.target?'#ff8b89':'#7affe1'
+          const rival=group.find(x=>x.id===move.target)
+          const badge=gate?portal(gate):rival?face(rival.avatar):symbol!==null?item(symbol):''
+          const offset=badge?-9:0
+          hints+='<g data-steps="'+move.i+'" transform="'+tr+'">'+
+            '<polygon points="'+polygon+'" transform="scale(.89)" fill="'+(move.target?'#6e2536':'#063b3b')+'" stroke="'+accent+'" stroke-width="4"/>'+
+            '<text x="'+offset+'" y="10" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="'+(move.i>9&&badge?21:30)+'" font-weight="900">'+move.i+'</text>'+
+            (badge?'<g transform="translate(13 -4) scale(.43)">'+badge+'</g>':'')+
+            (move.target?'<g transform="translate(13 12) scale(.89)">'+swords+'</g>':'')+'</g>'
+          label=(magyar()?H.namesHU:H.names)[move.d]+' · '+move.i+(magyar()?' lépés':move.i===1?' step':' steps')+
+            (gate?' · '+(magyar()?H.gatesHU:H.gates)[gate-1]:'')+(move.target?(magyar()?' · párbaj':' · duel'):'')
+        }
+        touch+='<polygon data-tile="'+a+'" points="'+polygon+'" fill="transparent" style="cursor:pointer" transform="'+tr+'"'+
+          (numbered?' role="button" tabindex="0" aria-label="'+label+'"':'')+'/>'
+      }
     }
     for(const e of H.edges(R)){
       const [a,b]=e.split('|'),[x,y]=point(a),[u,v]=point(b)
@@ -2115,14 +2273,23 @@ const Art=(H=>{
       }
       if(edit)touch+='<path d="'+path+'" class="edge" data-wall="'+e+'" stroke="transparent" stroke-width="20" />'
     }
-    if(showing&&!aim){
+    if(showing&&!aim&&!lane){
       for(const {from,to,edge,d,kind} of exits(s,focusId)){
         const [x,y]=point(from),[u,v]=point(to)
         const mark=kind==='duel'?swords:kind==='both'?both:arrow
         hints+='<g data-exit="'+edge+'" data-kind="'+kind+'" transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+(kind==='duel'?0:d*60)+')">'+mark+'</g>'
       }
     }
-    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'" viewBox="'+[-w,-h,2*w,2*h+9].join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
+    let box=[-w,-h,2*w,2*h+9],style=''
+    if(closeUp&&lane&&personal&&possible.length){
+      const points=[personal.at,...possible.map(a=>a.to)].map(point)
+      const bounds=i=>[Math.min(...points.map(p=>p[i])),Math.max(...points.map(p=>p[i]))]
+      const [x0,x1]=bounds(0),[y0,y1]=bounds(1)
+      const width=Math.max(280,x1-x0+102),height=Math.max(215,y1-y0+102)
+      box=[(x0+x1-width)/2,(y0+y1-height)/2,width,height]
+      style=' style="min-width:'+Math.ceil(width*.8)+'px;aspect-ratio:'+width+'/'+height+'"'
+    }
+    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'"'+style+' viewBox="'+box.join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
   }
   return {portal,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,tag,cue,exits}
 })(typeof require==='function'?require('./hex'):Hex)
@@ -2175,11 +2342,13 @@ const QuizCSV=(()=>{
     const choices=['a','b','c','d'].map((l,i)=>col(l,'option'+l,'choice'+l,'answer'+l,'option'+(i+1),'choice'+(i+1),'valasz'+(i+1)))
     const wrong=[1,2,3].map(i=>col('wrong'+i,'wronganswer'+i,'distractor'+i,'alternative'+i,'rosszvalasz'+i))
     if(question>=0&&answer>=0){
+      const keyColumns=[]
       const bank=data.map((row,i)=>{
         const error=message=>{throw Error('Row '+(i+2)+' — '+message)}
         const q=row[question],a=row[answer],t=clean(row[type]||'')
         if(!q)error('Missing question.')
-        if(['physical','task','feladat'].includes(t))return ['physical',q]
+        if(['rps','rockpaperscissors','kopapirollo'].includes(t))error('Rock, paper, scissors has no question bank.')
+        if(['physical','task','feladat','helysziniproba'].includes(t))return ['physical',q]
         if(!a)error('Missing answer key.')
         const opts=choices.map(j=>row[j]||'')
         const fake=wrong.map(j=>row[j]||'')
@@ -2188,34 +2357,65 @@ const QuizCSV=(()=>{
           let index=opts.findIndex(v=>v.toLowerCase()===a.toLowerCase())
           if(index<0&&/^[a-d]$/i.test(a))index='abcd'.indexOf(a.toLowerCase())
           if(index<0)error('Key must match an option or A–D.')
+          keyColumns[i]=index
           return ['quiz',q,[opts[index],...opts.filter((_,k)=>k!==index)]]
         }
-        if(fake.some(Boolean)||['quiz','mcq'].includes(t)){
+        if(fake.some(Boolean)||['quiz','mcq','kviz','knowledgequiz','muveltsegikviz'].includes(t)){
           if(!fake.every(Boolean))error('Provide three alternative answers.')
           return ['quiz',q,[a,...fake]]
         }
         const history=['history','year','tortenelem','evszam'].includes(t)
-        if(history||['estimate','number','numeric','becsles'].includes(t)||(!t&&numeric(a))){
+        const math=['math','maths','mentalmath','arithmetic','matematika','matek','fejszamolas'].includes(t)
+        if(math||history||['estimate','number','numeric','becsles','closestguess','tippverseny'].includes(t)||(!t&&numeric(a))){
           if(!numeric(a))error('Expected a number.')
-          return [history?'history':'estimate',q,number(a)]
+          return [math?'math':history?'history':'estimate',q,number(a)]
         }
         return ['text',q,a]
       })
-      return {bank}
+      return {bank,keyColumns}
     }
     const meta=/^(timestamp|time|date|score|points|email|emailaddress|respondentemail|username|name|firstname|lastname|fullname|studentname|id|phone|phonenumber|idosbelyeg|idobelyeg|pontszam|osszesen|emailcim|nev|teljesnev|telefonszam|vezeteknev|keresztnev|felhasznalonev)$/
     const columns=heads.flatMap((name,i)=>name&&!meta.test(header[i])?[{i,name}]:[])
     if(!columns.length)throw Error('The file contains no usable question columns.')
-    return {columns,count:data.length,read(index,selected){
+    return {columns,count:data.length,read(index,selected,kinds={}){
       if(!Number.isInteger(index)||!data[index])throw Error('Select a known correct response row.')
       return columns.filter(c=>selected.includes(c.i)).map(c=>{
         const a=data[index][c.i]
         if(!a)throw Error('Answer missing for '+c.name+'. Uncheck it or choose another row.')
-        return numeric(a)?['estimate',c.name,number(a)]:['text',c.name,a]
+        const type=kinds[c.i]||'auto'
+        if(type==='text'||(type==='auto'&&!numeric(a)))return ['text',c.name,a]
+        if(!numeric(a))throw Error('Expected a number.')
+        return [type==='auto'?'estimate':type,c.name,number(a)]
       })
     }}
   }
-  return {parse,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\n"}
+  // Pair language exports by matching file stem, then by original row number.
+  // Check the answer column before moving the key into the first position.
+  function paired(files){
+    const groups=new Map()
+    for(const {name,text} of files){
+      const parts=/^(.*?)[._ -](en|hu)\.(csv|tsv)$/i.exec(name)
+      if(!parts)throw Error('Choose a single bank or matching -en.csv and -hu.csv files.')
+      const [,base,lang]=parts.map(x=>x.toLowerCase())
+      const pair=groups.get(base)||{}
+      if(pair[lang])throw Error('Choose a single bank or matching -en.csv and -hu.csv files.')
+      pair[lang]=parse(text);groups.set(base,pair)
+    }
+    const bank=[]
+    for(const {en,hu} of groups.values()){
+      if(!en?.bank||!hu?.bank||en.bank.length!==hu.bank.length)throw Error('Pair both languages with equal row counts.')
+      en.bank.forEach(([type,prompt,value],i)=>{
+        const [other,translation,answer]=hu.bank[i]
+        if(type!==other||en.keyColumns[i]!==hu.keyColumns[i]||(typeof value==='number'&&value!==answer))
+          throw Error('Row '+(i+2)+' — Check matching types and answer keys.')
+        const local={prompt:translation}
+        if(type==='text'||type==='quiz')local.answer=answer
+        bank.push([type,prompt,value,local])
+      })
+    }
+    return bank
+  }
+  return {parse,paired,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nmath,\"What is 15% of 240? || Mennyi 240-nek a 15 százaléka?\",36,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\n"}
 })()
 if(typeof module!=='undefined')module.exports=QuizCSV
 
@@ -2287,11 +2487,8 @@ const Hungarian={
   "Attacker": "Támadó",
   "Your defense · pick a game": "Te védekezel. Válassz játékot!",
   "is choosing the game": "játékot választ",
-  "When time expires, play rock, paper, scissors.": "Ha lejár az idő, kő, papír, olló következik.",
-  "Tiebreak": "Döntő kör",
   "Choose a hand in secret.": "Válassz titokban egy jelet!",
   "Choose the winner": "Válaszd ki a győztest!",
-  "Switch to rock, paper, scissors": "Váltás kő, papír, ollóra",
   "Answering as": "Válaszadó",
   "Rock": "Kő",
   "Paper": "Papír",
@@ -2391,7 +2588,6 @@ const Hungarian={
   "Bows · shoot up to five tiles": "Íjak · lövés legfeljebb öt mezőre",
   "Speed tiles · ×2, ×3 and dash": "Gyorsítók · ×2, ×3 és roham",
   "Host-judged contests between humans": "A játékvezető által eldöntött próbák emberek között",
-  "Changing team count reassigns seats. Resizing replaces drawn walls. Landing on a portal sends you to the matching color and symbol immediately.": "A csapatszám módosítása újraosztja a játékosokat. Az átméretezés törli a rajzolt falakat. A kapu rögtön átvisz az azonos színű és jelű párjához.",
   "Save settings": "Beállítások mentése",
   "Add your first player.": "Add hozzá az első játékost!",
   "Local player": "Helyi játékos",
@@ -2405,16 +2601,13 @@ const Hungarian={
   "Use a response you know is correct. Row 1 means the first response below the header. Check only question columns. Leave out personal information.": "Válassz egy biztosan helyes kitöltést! Az 1. sor a fejléc alatti első válasz. Csak a kérdéseket jelöld ki, személyes adatokat ne!",
   "Correct response number": "Helyes kitöltés sorszáma",
   "available": "kitöltés",
-  "Numbers become closest guesses. Other values become short answers. To keep all four quiz options, use the bank template.": "A számokból tippverseny, a többi értékből rövid válasz lesz. A négy válaszlehetőség megtartásához használd a kérdéssablont!",
   "Review questions": "Kérdések ellenőrzése",
   "Review": "Ellenőrzés",
   "challenges": "kihívás",
   "Check answers before saving. For quizzes the correct option appears first here. Players see a shuffled order.": "Mentés előtt ellenőrizd a válaszokat! A kvízben itt az első válasz helyes. A játékosok kevert sorrendet látnak.",
-  "Append skips existing questions. Replace changes the draft only. Press Save bank to publish to the game.": "A hozzáadás kihagyja a meglévő kérdéseket. A csere csak a piszkozatot érinti. A változtatások a kérdéstár mentése után lépnek életbe.",
   "Replace": "Csere",
   "Append": "Hozzáadás",
   "Challenge bank": "Kérdéstár",
-  "Rock, paper, scissors and generated math are always available. Import Forms responses or a question bank via CSV / JSON. Quiz choices are shuffled.": "A kő, papír, olló és a fejszámolás mindig elérhető. Űrlapválaszokat vagy kérdéstárat CSV- vagy JSON-fájlból tölthetsz be. A válaszok sorrendje véletlenszerű.",
   "Get CSV template": "CSV-sablon letöltése",
   "In the room · host judges": "Helyszíni próba · a játékvezető dönt",
   "Write a question or task": "Írj kérdést vagy feladatot!",
@@ -2446,10 +2639,7 @@ const Hungarian={
   "Visit every different crystal. Each team can claim each one once. Your team keeps the set even if you lose a duel.": "Gyűjtsétek össze az összes különböző alakú kristályt! Minden csapat mindegyiket egyszer szerezheti meg. Az összegyűjtött kristályokat vereség után is megtartjátok.",
   "Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.": "Vidd vissza a ládát a saját zászlódhoz! A kisebb csapatok rövidebb utat kaphatnak. Ha veszítesz, a láda ott marad a mezőn.",
   "Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Letters match your team. A·3 means three teammates from A. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.": "A csapat minden tagja egyszer léphet, tetszőleges sorrendben. Lépj egy mezőt, passzolj vagy lőj! A sárga csíkos falak lezárják az utat. A zöld nyíl szabad utat, a piros kard párbajt jelez. A betű a csapatot jelöli. Az A·3 az A csapat három tagját jelenti. A csapattársak állhatnak egy mezőn. Több védő esetén először a kincset vivő játékos védekezik, és párbajonként csak egy védő eshet ki. A rajtzászlók biztonságosak, ott bárki megállhat.",
-  "Enter a rival’s tile. The defender chooses the contest within 15 seconds. Other moves wait until it ends. Closest number wins. Ties go to rock, paper, scissors. The loser teleports home.": "Ha ellenfél mezőjére lépsz, a védőnek 15 másodperce van játékot választani. Addig más nem léphet. Számoknál a legközelebbi tipp nyer. Döntetlennél kő, papír, olló dönt. A vesztes visszakerül a rajthoz.",
-  "Land on a portal to jump straight to its matching color and symbol. No extra turn. Boosting past it skips the jump. Rivals can defend either end.": "A kapu azonnal átvisz az azonos színű és jelű párjához. Ez nem kerül külön lépésbe. Ha gyorsítóval áthaladsz rajta, a kapu nem aktiválódik. Az ellenfelek mindkét végét védhetik.",
   "Shoot once in a straight line, up to five clear tiles. The first player blocks the shot. Recover the bow where it lands.": "Lőj egyenes vonalban legfeljebb öt mezőre! Az első játékos megállítja a nyilat. Az íj a találat helyén vehető fel.",
-  "Next walk, pick a direction and move up to two, three or as many spaces as the path allows. Only the landing tile pays out.": "A következő lépésnél válassz irányt! Legfeljebb kettőt, hármat vagy az út végéig léphetsz. Csak az érkezési mezőről gyűjthetsz.",
   "Join on your phone": "Csatlakozz telefonról!",
   "End this game?": "Befejezed a játékot?",
   "Scores and positions will reset. Players stay in the room.": "A pontok és a pozíciók törlődnek. A játékosok a szobában maradnak.",
@@ -2490,16 +2680,15 @@ const Hungarian={
   "Choose a photo under 25 MB.": "Válassz 25 MB-nál kisebb fotót!",
   "Finish your duel first.": "Előbb fejezd be a párbajt!",
   "Profile updated": "Profil frissítve",
-  "Select 1–200 valid questions.": "Válassz ki 1–200 érvényes kérdést!",
+  "Select 1–500 valid questions.": "Válassz ki 1–500 érvényes kérdést!",
   "Practice display. Use the back arrow to return to controls.": "Gyakorló mód. A vissza nyíllal térhetsz vissza a vezérlőkhöz.",
   "Join address copied": "Csatlakozási cím kimásolva",
   "Maze saved. Routes recalculated.": "Pálya mentve. Útvonalak újraszámolva.",
   "Challenge bank saved": "Kérdéstár mentve",
-  "Use up to 200 questions. Try Replace.": "Legfeljebb 200 kérdés lehet. Próbáld a Cserét!",
-  "Draft ready. Save bank to apply.": "A vázlat kész. Mentsd a kérdéstárat az alkalmazáshoz!",
+  "Use up to 500 questions. Try Replace.": "Legfeljebb 500 kérdés lehet. Próbáld a Cserét!",
   "Use a file below 2 MB.": "Válassz 2 MB-nál kisebb fájlt!",
   "Pick a maze export.": "Válassz egy exportált pályát!",
-  "Use up to 200 challenges.": "Legfeljebb 200 feladatot adhatsz meg.",
+  "Use up to 500 challenges.": "Legfeljebb 500 feladatot adhatsz meg.",
   "Check the challenge category and prompt.": "Ellenőrizd a feladat típusát és szövegét!",
   "A quiz needs four different options.": "A kvízhez négy különböző válaszlehetőség kell.",
   "Supply a short text answer.": "Adj meg egy rövid szöveges választ!",
@@ -2559,7 +2748,17 @@ const Hungarian={
   "Invalid wall edge.": "Érvénytelen falszakasz.",
   "Those walls cut off part of the maze. Open a path to every hex.": "A falak elzárják a labirintus egy részét. Minden mezőhöz vezessen út!",
   "Failed to fetch": "Megszakadt a kapcsolat. Próbáld újra!",
-  "Load failed": "Megszakadt a kapcsolat. Próbáld újra!"
+  "Load failed": "Megszakadt a kapcsolat. Próbáld újra!",
+  "Changing team count reassigns seats. Resizing replaces drawn walls. Use Challenges to choose duel games.": "A csapatszám módosítása újraosztja a játékosokat. Az átméretezés törli a rajzolt falakat. A párbajokat a Kihívások menüben állíthatod be.",
+  "The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. If scores or hands match, the first answer received wins. The loser returns to base. With no available game, players may share the tile.": "A védőnek 15 másodperce van játékot választani. A helyes válasz vagy a közelebbi tipp nyer. Azonos eredménynél vagy jelnél az elsőként beérkező válasz nyer. A vesztes visszakerül a rajthoz. Ha nincs elérhető játék, többen is állhatnak egy mezőn.",
+  "Land on a colored ring to jump immediately to the other ring of the same color. Passing over a ring skips the jump. Rivals can defend either end.": "Lépj egy színes karikára, és azonnal átjutsz az azonos színű párjához. Ha csak áthaladsz rajta, a kapu nem működik. Mindkét végét védhetik az ellenfelek.",
+  "Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.": "Válassz irányt, majd koppints egy számozott mezőre a térképen! A szám mutatja, hányat lépsz. Csak az érkezési mezőn lévő tárgyat veszed fel.",
+  "Append skips existing questions. Replace changes the draft only. Press Save challenges to apply.": "A Hozzáadás kihagyja a meglévő kérdéseket. A Csere csak a vázlatot módosítja. A véglegesítéshez válaszd a Kihívások mentése gombot!",
+  "Draft ready. Press Save challenges to apply.": "A vázlat elkészült. Kattints a Kihívások mentése gombra!",
+  "Choose a single bank or matching -en.csv and -hu.csv files.": "Egy kérdéstárat vagy összetartozó -en.csv és -hu.csv fájlokat válassz!",
+  "Pair both languages with equal row counts.": "Mindkét nyelv fájlját jelöld ki azonos számú sorral!",
+  "Check matching types and answer keys.": "Ellenőrizd a típusok és a megoldások egyezését!",
+  "Rock, paper, scissors has no question bank.": "A kő, papír, ollóhoz nem tartoznak kérdések."
 }
 
 </script>
@@ -2608,6 +2807,7 @@ function changeLanguage(value){
   if(teamChoice!=null)$('#join [name=team]').value=teamChoice
 }
 let s,practice,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx
+let laneDir=null,enabledDraft,spotlightUntil=0,spotlightTimer,dismissedDuel=null
 let inspect=null,portraitDraft=null,importDraft=null,pendingBank=null,profileId=null
 const person=(p,size)=>avatar(p.avatar,p.team,size,p.photo)
 let connection='Connecting…',walls,historyStack=[],paint,formAvatar=0,bankDraft,urlIndex=0,phoneMap=false,helpTimer,answerDraft='',lastTurn,lastDuel
@@ -2672,14 +2872,23 @@ function receive(packet){
   if(s?.rev>packet.rev&&s.session===packet.session)return
   const before=s,oldActor=s&&who()?.id
   for(const p of packet.p)if(p.photo===true)p.photo=before?.p.find(x=>x.id===p.id&&x.photoRev===p.photoRev)?.photo||null
-  if(before?.session!==packet.session||packet.phase==='lobby')dismissed=null
+  if(before?.session!==packet.session||packet.phase==='lobby'){
+    dismissed=dismissedDuel=null;spotlightUntil=0;clearTimeout(spotlightTimer)
+  }
   s=packet
-  if(oldActor!==who()?.id)answerDraft=''
+  if(projectorOnly&&s.duel&&sheet)closePanel()
+  if(projectorOnly&&before&&before.session===s.session&&s.outcome&&s.outcome.id!==before.outcome?.id&&!s.duel){
+    spotlightUntil=Date.now()+3800
+    clearTimeout(spotlightTimer)
+    spotlightTimer=setTimeout(()=>{spotlightUntil=0;if(projectorOnly)render()},3800)
+  }
+  if(oldActor!==who()?.id){answerDraft='';laneDir=null;selected=null}
   if(inspect&&(!player(inspect)||player(inspect).done||player(inspect).team!==s.active||s.phase!=='play'||s.duel||s.paused))inspect=null
   if(s.turn!==lastTurn||s.duel?.id!==lastDuel){
-    selected=null;inspect=null;mode='move';answerDraft=''
+    selected=null;inspect=null;laneDir=null;mode='move';answerDraft=''
     lastTurn=s.turn;lastDuel=s.duel?.id
   }
+  if(laneDir!=null&&!(s.actions[who()?.id]||[]).some(a=>a.op==='move'&&a.d===laneDir))laneDir=null
   if(before?.phase!==s.phase){closePanel();phoneMap=false}
   if(profileId&&(!player(profileId)||s.duel&&[s.duel.a,s.duel.b].includes(profileId)))closePanel()
   if(s.log[0]&&before&&before.log[0]?.n!==s.log[0].n)sound(s.log[0].kind)
@@ -2698,7 +2907,7 @@ function receive(packet){
     return
   }
   render()
-  if(phone&&s.result?.own&&!s.duel&&s.result.id!==before?.result?.id){
+  if(phone&&s.outcome&&!s.duel&&[s.outcome.a,s.outcome.b].includes(s.me)&&s.outcome.id!==before?.outcome?.id){
     $('.review')?.scrollIntoView?.({block:'nearest'})
   }
   previous=Object.fromEntries(s.p.map(p=>[p.id,p.at]))
@@ -2775,6 +2984,7 @@ function resultCard(){
   const title=!r.winner?tr(r.expired?'Time expired':'Tie'):r.own?tr(r.own.id===r.winner?'You won':'You lost'):tr('Question result')
   return `<section class="review" role="status">
     <div class="spread"><b>${r.own?localize('Last question','Legutóbbi kérdés')+' · ':''}${title}${r.expired&&r.winner?' · '+tr('Time expired'):''}</b>${ib('dismiss','close',tr('Dismiss result'),'quiet')}</div>
+    ${s.outcome?.id===r.id?outcomeSummary(s.outcome):''}
     <div class="asked">${esc(localize(r.prompt,r.promptHU))}</div>
     <div class="solution"><small>${tr('Correct answer')}</small><strong>${fmt(localize(r.correct,r.correctHU))}</strong></div>
     ${answers.map(a=>{
@@ -2785,6 +2995,68 @@ function resultCard(){
     }).join('')}
   </section>`
 }
+function outcomeSummary(o){
+  const victor=player(o.winner),defeated=player(o.loser)
+  return `<div class="verdict" style="--champ:${victor?colors[victor.team]:'#ffce64'}">
+    ${victor?person(victor,46):icon('swords',32)}
+    <div><b>${victor?esc(victor.name)+' '+tr('wins!'):localize('No winner','Nincs győztes')}</b>
+      <span>${esc(eventText(o))}</span>
+      <small>${defeated?esc(defeated.name)+localize(' returns to base.',' visszakerül a rajthoz.'):localize('Both stay put.','Mindketten a helyükön maradnak.')}</small></div>
+  </div>`
+}
+function recentDuel(){
+  const o=s.outcome,r=s.result
+  if(!o)return resultCard()
+  if(r?.id===o.id)return resultCard()
+  const notice=dismissedDuel===o.id?'':`<section class="review lastDuel" role="status">
+    <div class="spread"><small>${localize('Last duel','Legutóbbi párbaj')} · ${tr(types[o.type])}</small>${ib('dismissDuel','close',tr('Dismiss result'),'quiet')}</div>
+    ${outcomeSummary(o)}</section>`
+  const prior=r?.own&&r.id!==dismissed?`<details class="past"><summary>${localize('My previous answer','Az előző válaszom')}</summary>${resultCard()}</details>`:''
+  return notice+prior
+}
+function fallbackMessage(d){
+  if(!d.fallback)return localize('When time expires, both players stay put.','Ha lejár az idő, mindketten a helyükön maradnak.')
+  return localize('After the countdown','Az idő lejártakor')+' · '+tr(types[d.fallback])
+}
+function projectedDuel(){
+  const live=s.duel,d=live||s.outcome
+  const side=(id,attacking)=>{
+    const p=player(id),locked=live?.locked.includes(id)
+    let state=locked?tr('Locked in'):tr(attacking?'Attacker':'Defender')
+    if(!live)state=d.winner==null?localize('No move','Helyben marad'):d.winner===id?localize('Winner','Győztes'):localize('Back to base','Vissza a rajthoz')
+    const hand=d.hands?tr(['Rock','Paper','Scissors'][d.hands[attacking?0:1]]):''
+    return `<section class="fighter ${!live&&d.winner===id?'champion':''}" style="--team:${colors[p.team]}">
+      <div class="fighterFace">${person(p,196)}</div>
+      <h2>${esc(p.name)}</h2>${s.cfg.teams?teamText(p.team):''}
+      <strong class="status ${locked?'locked':''}">${locked?icon('tick',22):''}${state}</strong>${hand?`<b class="hand">${hand}</b>`:''}
+    </section>`
+  }
+  let center=''
+  if(live){
+    const choosing=d.type==='choose',rps=d.type==='rps'
+    const question=choosing?player(d.b).name+' '+tr('is choosing the game'):rps?tr(d.prompt):localize(d.prompt,d.promptHU)
+    const choices=localize(d.options,d.optionsHU)
+    const previous=d.followup&&s.outcome
+    const answer=previous&&s.result?.id===previous.id?localize(s.result.correct,s.result.correctHU):null
+    center=`${previous?`<div class="showSolution"><b>${esc(player(previous.winner).name)} ${tr('wins!')}</b> ${esc(eventText(previous))}
+      ${answer!=null?`<small>${tr('Correct answer')} · ${esc(answer)}</small>`:''}</div>`:''}
+      <div class="showQuestion ${question.length>96?'long':''}">${esc(question)}</div>
+      ${choices?`<div class="showOptions ${choices.some(t=>t.length>36)?'long':''}">${choices.map((t,i)=>`<span><b>${'ABCD'[i]}</b>${esc(t)}</span>`).join('')}</div>`:''}
+      <div class="showHint">${choosing?fallbackMessage(d):d.type==='physical'?localize('The host will judge.','A játékvezető dönt.'):localize('Equal scores • First answer wins','Azonos eredménynél a gyorsabb nyer')}</div>`
+  }else{
+    const r=s.result?.id===d.id?s.result:null
+    center=`<div class="showQuestion">${d.winner?esc(player(d.winner).name)+' '+tr('wins!'):localize('No winner','Nincs győztes')}</div>
+      <div class="showReason">${esc(eventText(d))}</div>
+      ${r?`<div class="showSolution"><small>${tr('Correct answer')}</small><strong>${esc(localize(r.correct,r.correctHU))}</strong></div>`:''}
+      <div class="showHint">${d.loser?esc(player(d.loser).name)+localize(' returns to base.',' visszakerül a rajthoz.'):localize('Both stay put.','Mindketten a helyükön maradnak.')}</div>`
+  }
+  return `<main class="showdown" style="--left:${colors[player(d.a).team]};--right:${colors[player(d.b).team]}">
+    <div class="showHeading">${icon('swords',38)}${tr(types[d.type])}${live?(s.paused?`<b>${tr('Paused')}</b>`:clock()):''}</div>
+    <div class="showStage">${side(d.a,true)}<section class="showContent" role="status">${center}</section>${side(d.b,false)}</div>
+    ${live?'':`<div class="returnProgress" aria-hidden="true"></div>`}
+  </main>`
+}
+
 function duelBox(p){
   const d=s.duel,a=player(d.a),b=player(d.b),mine=p&&!p.auto&&[d.a,d.b].includes(p.id)
   const head=`<div class="spread"><h3>${icon('swords')} ${tr(types[d.type])}</h3>${clock()}</div>
@@ -2793,14 +3065,14 @@ function duelBox(p){
     const canPick=mine&&p.id===b.id&&d.categories
     return `<div class="duel">${head}<h3>${canPick?tr('Your defense · pick a game'):esc(b.name)+' '+tr('is choosing the game')}</h3>
       ${canPick?`<div class="categories">${d.categories.map(t=>btn('choose:'+t,tr(types[t]),'soft')).join('')}</div>`:''}
-      <small>${tr('When time expires, play rock, paper, scissors.')}</small></div>`
+      <small>${fallbackMessage(d)}</small></div>`
   }
   const physical=d.type==='physical',rps=d.type==='rps',word=d.type==='text'
   return `<div class="duel">${head}
-    ${d.ties?`<small>${tr('Tiebreak')}</small>`:''}<h3>${esc(rps?tr(d.prompt):localize(d.prompt,d.promptHU))}</h3>
-    ${physical?`${admin&&!projectorOnly?`<p>${tr('Choose the winner')}</p>${[a,b].map(x=>btn('judge:'+x.id,esc(x.name),'wide soft')).join('')}`:''}${mine?btn('switch',tr('Switch to rock, paper, scissors'),'wide'):''}`:
+    <h3>${esc(rps?tr(d.prompt):localize(d.prompt,d.promptHU))}</h3>
+    ${physical?`${admin&&!projectorOnly?`<p>${tr('Choose the winner')}</p>${[a,b].map(x=>btn('judge:'+x.id,esc(x.name),'wide soft')).join('')}`:''}${mine?btn('switch',d.fallback?localize('Switch to ','Váltás · ')+tr(types[d.fallback]):localize('Skip this contest','Próba kihagyása'),'wide'):''}`:
       mine&&!d.locked.includes(p.id)?`<small>${tr('Answering as')} ${esc(p.name)}</small>${rps?`<div class="rps">${[tr('Rock'),tr('Paper'),tr('Scissors')].map((t,i)=>btn('hand:'+i,t)).join('')}</div>`:
-        d.type==='quiz'?localize(d.options,d.optionsHU).map((v,i)=>btn('hand:'+i,esc(v),'wide soft answer')).join(''):
+        d.type==='quiz'?localize(d.options,d.optionsHU).map((v,i)=>btn('hand:'+i,'<b>'+('ABCD'[i])+'</b>'+esc(v),'wide soft answer')).join(''):
         `<form id="guess"><label>${word?tr('Type a short answer'):tr('Closest number wins')}<input required autocomplete="off" ${word?'type="text" maxlength="120"':'type="number" step="any" min="-1000000000000" max="1000000000000"'} name="value" value="${esc(answerDraft)}" placeholder="${tr('Your guess')}"></label><button class="primary wide">${tr('Lock answer')}</button></form>`}`:
         `<small>${mine?tr('Your answer is locked.'):tr('Waiting for both players…')}</small>`}
     </div>`
@@ -2827,12 +3099,20 @@ function directionButton(p,moves,n,d){
 }
 
 
+function stepMap(p,moves){
+  const route=moves.filter(m=>m.d===laneDir),direction=localize(Hex.names,Hex.namesHU)[laneDir]
+  const max=route.at(-1)?.i
+  const prompt=localize('Tap a numbered tile to move','Koppints a kívánt számozott mezőre!')
+  const map=phone?`<div class="laneMap">${Art.board(s,{possible:route,viewer:p.id,focus:p.team,lane:true,closeUp:true})}</div>`:''
+  return `<section class="laneChoice"><div class="spread"><b>${direction} · 1–${max} ${localize('steps','lépés')}</b>${btn('cancel',localize('Change direction','Másik irány'),'text')}</div>
+    <small>${prompt}</small>${map}</section>`
+}
 function controller(p){
   const legal=s.actions[p.id]||[],canFire=legal.some(a=>a.op==='shoot')
   if(!canFire&&mode==='shoot'){mode='move';selected=null}
   const moves=legal.filter(a=>a.op===mode)
   const local=s.p.filter(x=>x.kind==='local'&&x.team===s.active&&!x.done)
-  const act=moves.find(a=>a.to===selected),arr=['→','↘','↙','←','↖','↗']
+  const act=moves.find(a=>a.to===selected)
   const active=p.team===s.active&&!p.done&&!p.auto
   const needed=s.map.sites.flatMap((_,i)=>s.bags[p.team].includes(i)?[]:[tr(names[i])])
   const row=s.cfg.goal==='hunt'?`<small>${tr('Relics')} ${s.bags[p.team].length}/${s.cfg.count}</small>`:''
@@ -2846,19 +3126,19 @@ function controller(p){
     ${act&&act.target?`<div class="choice"><h3>${person(player(act.target),38)}${mode==='shoot'?tr('Shoot'):tr('Challenge')} ${esc(player(act.target).name)}</h3>
        ${mode!=='shoot'?`<small>${act.exit?landingIcon(act.to)+' '+tr('Portal')+' '+(player(act.target).at===act.to?tr('entrance'):tr('exit'))+localize(' guarded. ',' őrzés alatt. '):''}${tr('The defender picks the game.')}</small>${btn('attack',icon('swords')+' '+tr('Start duel'),'primary wide')}`:btn('fire',tr('Fire arrow'),'primary wide')}
        ${btn('cancel',tr('Cancel'),'text')}</div>`:
+    laneDir!=null?stepMap(p,moves):
     `<div class="pad">${localize(Hex.names,Hex.namesHU).map((n,d)=>directionButton(p,moves,n,d)).join('')}<div>${person(p,58)}</div></div>
-    ${act?`<div class="seg steps">${moves.filter(x=>x.d===act.d).map(x=>btn('step:'+x.to,arr[x.d]+' '+x.i+(x.target?' ⚔'+(x.exit?landingIcon(x.to):''):landingIcon(x.to)),'soft')).join('')}</div>`:''}
     ${btn('pass',icon('skip',16)+' '+tr('Pass turn'),'text')}`}`}
     </div>`
 }
 
 function gamePanel(p){
   const host=admin&&!projectorOnly
-  if(s.phase==='won')return `<div class="victory">${art('chest',108)}<small>${tr('Victory')} · ${tr('Round')} ${s.round}</small><h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${esc(eventText(s.log[1]))}</p>${host?btn('return',tr('Back to lobby'),'primary wide'):''}</div>${resultCard()}${scoreboard()}`
+  if(s.phase==='won')return `<div class="victory">${art('chest',108)}<small>${tr('Victory')} · ${tr('Round')} ${s.round}</small><h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${esc(eventText(s.log[1]))}</p>${host?btn('return',tr('Back to lobby'),'primary wide'):''}</div>${recentDuel()}${scoreboard()}`
   return `<div class="spread"><div><small>${tr('Round')} ${s.round} · ${goal()}</small><h2>${s.paused?tr('Paused'):activeLabel()+' '+tr('to move')}</h2></div>${!s.duel&&(!p||p.team!==s.active||p.done)?clock():''}</div>
     ${!s.paused&&(s.duel?duelBox(p):p?controller(p):'')||''}
-    ${s.log[0]?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}
-    ${resultCard()}<div class="list">${scoreboard()}</div>
+    ${s.log[0]&&s.log[0].kind!=='duel'?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}
+    ${s.duel?'':recentDuel()}<div class="list">${scoreboard()}</div>
     ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('skip')+(s.duel?' '+tr('Void'):' '+tr('Skip')),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
 }
 
@@ -2964,34 +3244,51 @@ function phoneLobby(p){
 function phoneView(p){
   const locked=s.phase!=='lobby'
   return `<main class="phone"><div class="spread">${brand()}${languageMenu()}${ib('help','help',tr('How to play'),'quiet')}</div><small id="network">${esc(tr(connection))}</small><div class="panel">
-  ${p&&!s.duel?resultCard():''}
+  ${p&&!s.duel?recentDuel():''}
   ${!p?locked?`<h2>${tr('Game in progress')}</h2><p>${tr('The lobby will open again after the match.')}</p>`:
     `<div class="spread"><h2>${tr('Join the maze')}</h2><small id="joinedCount">${s.p.length} / 15 ${tr('joined')}</small></div>${joinForm()}`:
     !locked?phoneLobby(p):
     s.phase==='won'?`<div class="victory">${art('chest',90)}<h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${tr('Round')} ${s.round}</p></div>`:
     s.paused?`<h2>${tr('Game paused')}</h2>`:
-    `<div class="spread"><small>${tr('Round')} ${s.round} · ${goal()}</small>${btn('phoneMap',icon('maze',16)+(phoneMap?' '+tr('Hide'):' '+tr('Map')),'text')}</div>
-    ${phoneMap?Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]}):''}
-    ${s.duel?duelBox(p)+resultCard():controller(p)}
-    <div class="event">${esc(eventText(s.log[0]))}</div>`}
+    `<div class="spread"><small>${tr('Round')} ${s.round} · ${goal()}</small>${laneDir!=null||s.duel?'':btn('phoneMap',icon('maze',16)+(phoneMap?' '+tr('Hide'):' '+tr('Map')),'text')}</div>
+    ${phoneMap&&laneDir==null&&!s.duel?Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,lane:!!p.boost&&mode==='move',possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]}):''}
+    ${s.duel?duelBox(p)+(s.duel.type==='choose'?recentDuel():''):controller(p)}
+    ${s.log[0]?.kind!=='duel'?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}` }
     ${locked?teammates(p):''}
     ${locked&&p&&(!s.duel||![s.duel.a,s.duel.b].includes(p.id))?btn('profile:'+p.id,icon('edit',16)+' '+tr('Edit profile'),'text'):''}</div></main>`
 }
+// Keep imported prompts and choices on screen, even on a short projector.
+function fitProjector(){
+  const scene=$('.showdown')
+  if(!scene)return
+  scene.classList.remove('tight')
+  if(scene.clientWidth>740&&scene.scrollHeight>scene.clientHeight+1)scene.classList.add('tight')
+}
+window.addEventListener?.('resize',fitProjector)
 function render(){
   if(document.documentElement)document.documentElement.lang=language
   document.title=localize('Relic Run · Maze arena','Relic Run · Labirintus')
   const p=who(),oldScroll=$('.list')?.scrollTop||0
   const editing=document.activeElement?.name==='value'
+  const oldLane=$('.laneMap'),offset=oldLane&&[oldLane.scrollLeft,oldLane.scrollTop]
   if(phone)stage.innerHTML=phoneView(p)
-  else{
-    const options=inspect?[]:(s.actions[p?.id]||[]).filter(a=>a.op===mode)
+  else if(projectorOnly&&(s.duel||s.outcome&&spotlightUntil>Date.now())){
+    stage.innerHTML=`<div class="shell project theatre">${header()}${projectedDuel()}</div>`
+    fitProjector()
+  }else{
+    const options=inspect?[]:(s.actions[p?.id]||[]).filter(a=>a.op===mode&&(laneDir==null||a.d===laneDir))
     stage.innerHTML=`<div class="shell ${projectorOnly?'project':''}">${header()}<main class="main">
       <section class="arena">
-      <div class="boardFrame">${Art.board(s,{possible:options,previous,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
+      <div class="boardFrame">${Art.board(s,{possible:options,previous,lane:!!p?.boost&&mode==='move'&&!inspect,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
       ${legend()}</section>
       <aside class="panel">${s.phase==='lobby'?lobbyPanel():gamePanel(p)}</aside></main></div>`
   }
   if($('.list'))$('.list').scrollTop=oldScroll
+  const map=$('.laneMap')
+  if(map){
+    map.scrollLeft=offset?offset[0]:[2,3,4].includes(laneDir)?map.scrollWidth:0
+    map.scrollTop=offset?offset[1]:[4,5].includes(laneDir)?map.scrollHeight:0
+  }
   if(editing)$('#guess input')?.focus()
   updateClock()
 }
@@ -3014,8 +3311,8 @@ function settings(){
     <label>${tr('Relics in Hunt')} ${picklist('count',[1,2,3,4,5,6].map(i=>[i,i]),c.count)}</label>
     <label>${tr('Maze size')} ${picklist('radius',[4,5,6,7].map(r=>[r,Hex.cells(r).length+localize(' tiles',' mező')]),c.radius)}</label>
     <label>${tr('Turn timer')} ${picklist('seconds',[0,15,30,45,60,90].map(t=>[t,t?t+localize(' seconds',' mp'):tr('Untimed')]),c.seconds)}</label></div>
-    ${[['assist',tr('Treasure Run · shorter routes for smaller teams')],['bows',tr('Bows · shoot up to five tiles')],['boosts',tr('Speed tiles · ×2, ×3 and dash')],['physical',tr('Host-judged contests between humans')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
-    <small>${tr('Changing team count reassigns seats. Resizing replaces drawn walls. Landing on a portal sends you to the matching color and symbol immediately.')}</small>
+    ${[['assist',tr('Treasure Run · shorter routes for smaller teams')],['bows',tr('Bows · shoot up to five tiles')],['boosts',tr('Speed tiles · ×2, ×3 and dash')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
+    <small>${tr('Changing team count reassigns seats. Resizing replaces drawn walls. Use Challenges to choose duel games.')}</small>
     <button class="primary wide">${tr('Save settings')}</button></form>`)
 }
 function seats(){
@@ -3039,8 +3336,8 @@ function importQuestions(raw,csv){
   importDraft=parsed;sheet='key'
   modal(tr('Google Forms answer key'),`<p>${tr('Use a response you know is correct. Row 1 means the first response below the header. Check only question columns. Leave out personal information.')}</p>
     <form id="keyForm"><label>${tr('Correct response number')} · ${parsed.count} ${tr('available')}<input required name="row" type="number" min="1" max="${parsed.count}" step="1"></label>
-    <div class="questions list">${parsed.columns.map(c=>`<label class="check"><input type="checkbox" name="col" value="${c.i}">${esc(c.name)}</label>`).join('')}</div>
-    <small>${tr('Numbers become closest guesses. Other values become short answers. To keep all four quiz options, use the bank template.')}</small>
+    <div class="questions list">${parsed.columns.map(c=>`<div class="formColumn"><label class="check"><input type="checkbox" name="col" value="${c.i}">${esc(c.name)}</label>${picklist('type'+c.i,[['auto',tr('Auto')],...['text','math','estimate','history'].map(t=>[t,tr(types[t])])],'auto')}</div>`).join('')}</div>
+    <small>${localize('Set the type for each selected column. Auto treats numbers as estimates and words as short answers. For four options use the CSV template.','Válaszd ki minden kijelölt oszlop típusát. Automatikus módban a számokból tippverseny, a szövegekből rövid válasz lesz. Négy lehetőséghez használd a CSV-sablont.')}</small>
     <button class="primary">${tr('Review questions')}</button></form>${btn('bankBack',tr('Cancel'),'text')}`)
 }
 function questionPreview([type,prompt,value,hu]){
@@ -3049,7 +3346,7 @@ function questionPreview([type,prompt,value,hu]){
 }
 const promptKey=q=>q[1].split('||')[0].trim().toLowerCase()
 function previewImport(bank){
-  if(!Array.isArray(bank)||!bank.length||bank.length>200||bank.some(q=>!Array.isArray(q)||!['text','quiz','history','physical','estimate'].includes(q[0])||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–200 valid questions.')
+  if(!Array.isArray(bank)||!bank.length||bank.length>500||bank.some(q=>!Array.isArray(q)||!Hex.contests.includes(q[0])||q[0]==='rps'||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–500 valid questions.')
   const seen=new Set()
   const fresh=bank.filter(q=>{
     const key=promptKey(q)
@@ -3058,21 +3355,47 @@ function previewImport(bank){
   })
   pendingBank=fresh;sheet='review'
   modal(tr('Review')+' '+fresh.length+' '+tr('challenges'),`<p>${tr('Check answers before saving. For quizzes the correct option appears first here. Players see a shuffled order.')}</p>
-    <div class="list questions">${fresh.map(questionPreview).join('')}</div>
-    <small>${tr('Append skips existing questions. Replace changes the draft only. Press Save bank to publish to the game.')}</small>
+    <div class="list questions">${fresh.map(row=>row[3]?.prompt?'<div class="bilingual">'+questionPreview(row.slice(0,3))+questionPreview([row[0],row[3].prompt,row[3].answer??row[2]])+'</div>':questionPreview(row)).join('')}</div>
+    <small>${tr('Append skips existing questions. Replace changes the draft only. Press Save challenges to apply.')}</small>
     <div class="seg">${btn('bankBack',tr('Cancel'))}${btn('replaceDraft',tr('Replace'))}${btn('appendDraft',tr('Append'),'primary')}</div>`)
 }
 
+function gameSwitches(){
+  const count=t=>bankDraft.filter(q=>q[0]===t).length
+  const offered=Hex.contests.filter(t=>enabledDraft.has(t)&&(t==='rps'||t==='math'||count(t)))
+  return `<div class="spread"><h3>${localize('Duel games','Párbajjátékok')}</h3><span class="gameCount">${offered.length} / ${Hex.contests.length}</span></div>
+    <div class="seg presets">${btn('preset:all',localize('All','Mind'))}${btn('preset:knowledge',localize('Knowledge only','Csak tudás'))}${btn('preset:none',localize('Off','Ki'))}</div>
+    ${Hex.contests.map(t=>{
+      const n=count(t),note=t==='rps'?localize('Built in','Beépített'):t==='math'&&!n?localize('Generated','Generált'):
+        !n?localize('Add a prompt to use','Nincs feladat'):t==='physical'?n+localize(' · Host judges',' · A játékvezető dönt'):n+localize(' questions',' kérdés')
+      return `<label class="check gameSwitch"><span>${tr(types[t])}<small>${note}</small></span><input type="checkbox" role="switch" aria-label="${tr(types[t])}" data-contest="${t}" ${enabledDraft.has(t)?'checked':''}></label>`
+    }).join('')}
+    <small class="${offered.length?'':'warn'}">${!offered.length?localize('No duels. Players can share a tile. Bows have their own setting.','Nincs párbaj. A játékosok egy mezőn állhatnak. Az íjak külön állíthatók.'):
+      localize('The defender chooses from enabled games. In-room contests need two human players.','A védő a bekapcsolt játékok közül választ. A helyszíni próbához két ember kell.')}</small>`
+}
+function refreshSwitches(){
+  if($('#gameSwitches'))$('#gameSwitches').innerHTML=gameSwitches()
+}
 function showBank(){
   sheet='bank'
-  modal(tr('Challenge bank'),`<p>${tr('Rock, paper, scissors and generated math are always available. Import Forms responses or a question bank via CSV / JSON. Quiz choices are shuffled.')} ${btn('template',tr('Get CSV template'),'text')}</p>
-    <small>${localize('For a bilingual question, write English || Magyar in the prompt and each word answer. Use one number for both languages.','A kérdést és a szöveges válaszokat az English || Magyar minta szerint írhatod be. Számot elég egyszer megadni.')}</small>
-    <form id="question">${picklist('kind',[['estimate',tr('Closest guess')],['history',tr('History')],['quiz',tr('Knowledge quiz')],['text',tr('Short answer')],['physical',tr('In the room · host judges')]],'estimate')}
-    <input required name="prompt" maxlength="364" placeholder="${tr('Write a question or task')}">
-    <div id="options" hidden>${[tr('Correct answer'),tr('Alternative 1'),tr('Alternative 2'),tr('Alternative 3')].map((txt,i)=>`<input name="option${i}" maxlength="134" placeholder="${txt}">`).join('')}</div>
-    <div class="seg"><input name="number"  type="number" step="any" placeholder="${tr('Numerical answer')}" required><button>${tr('Add challenge')}</button></div></form>
-    <div class="list questions">${bankDraft.map((row,i)=>`<div class="spread">${questionPreview(row)}${ib('delete:'+i,'close',tr('Remove question'),'quiet')}</div>`).join('')}</div>
-    <div class="seg">${btn('exportBank',tr('Export'))}${btn('importBank','CSV / JSON')}<input hidden type="file" id="readBank" accept=".json,.csv,.tsv,text/csv">${btn('saveBank',tr('Save bank')+' ('+bankDraft.length+')','primary')}</div>`)
+  enabledDraft??=new Set(Hex.contests.filter(t=>s.cfg[t]))
+  modal(tr('Challenges'),`<div class="bankLayout">
+    <section id="gameSwitches">${gameSwitches()}</section>
+    <section class="bankEditor">
+      <div class="spread"><h3>${tr('Challenge bank')} · ${bankDraft.length}</h3>${btn('template',tr('Get CSV template'),'text')}</div>
+      <div class="seg">${btn('importBank',icon('plus',16)+' '+localize('Import CSV / JSON','CSV / JSON importálása'),'soft')}${btn('exportBank',tr('Export'))}<input hidden type="file" id="readBank" multiple accept=".json,.csv,.tsv,text/csv"></div>
+      <small>${localize('Select a single file or both -en.csv and -hu.csv together. Match row order and answer columns.','Válassz egy fájlt vagy az -en.csv és -hu.csv fájlokat együtt! A sorok sorrendje és a megoldások oszlopa egyezzen meg.')}</small>
+      <small>${localize('Import any subject, including math. Your math questions replace generated sums while present. Only rock, paper, scissors has no question bank.','Bármilyen témát importálhatsz. Saját matekfeladatok esetén ezeket használjuk a generált példák helyett. Csak a kő, papír, olló nem igényel feladatokat.')}</small>
+      <details class="compose"><summary>${tr('Add challenge')}</summary>
+      <form id="question">${picklist('kind',Hex.contests.filter(t=>t!=='rps').map(t=>[t,tr(types[t])]),'estimate')}
+        <small>${localize('Bilingual fields use English || Magyar. Enter a number only once.','Kétnyelvű mezőkben az English || Magyar mintát kövesd. Számot elég egyszer megadni.')}</small>
+        <input required name="prompt" maxlength="364" placeholder="${tr('Write a question or task')}">
+        <div id="options" hidden>${[tr('Correct answer'),tr('Alternative 1'),tr('Alternative 2'),tr('Alternative 3')].map((txt,i)=>`<input name="option${i}" maxlength="244" placeholder="${txt}">`).join('')}</div>
+        <div class="seg"><input name="number" type="number" step="any" placeholder="${tr('Numerical answer')}" required><button>${tr('Add challenge')}</button></div>
+      </form></details>
+      <div class="list questions">${bankDraft.map((row,i)=>`<div class="spread">${questionPreview(row)}${ib('delete:'+i,'close',tr('Remove question'),'quiet')}</div>`).join('')}</div>
+    </section>
+  </div><div class="seg bankSave">${btn('close',tr('Cancel'))}${btn('saveBank',localize('Save challenges','Kihívások mentése'),'primary')}</div>`,'bankDialog')
 }
 function balanceText(){
   const cost=s.map.costs,diff=Math.max(...cost)-Math.min(...cost)
@@ -3099,10 +3422,10 @@ function help(){
   modal(tr('How to play'),`<div class="help"><h3>${art(0)} ${tr('Relic Hunt')}</h3><p>${tr('Visit every different crystal. Each team can claim each one once. Your team keeps the set even if you lose a duel.')}</p>
     <h3>${art('chest')} ${tr('Treasure Run')}</h3><p>${tr('Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.')}</p>
     <h3>${icon('users')} ${tr('Turns')}</h3><p>${tr('Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Letters match your team. A·3 means three teammates from A. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.')}</p>
-    <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('Enter a rival’s tile. The defender chooses the contest within 15 seconds. Other moves wait until it ends. Closest number wins. Ties go to rock, paper, scissors. The loser teleports home.')}</p>
-    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a portal to jump straight to its matching color and symbol. No extra turn. Boosting past it skips the jump. Rivals can defend either end.')}</p>
+    <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. If scores or hands match, the first answer received wins. The loser returns to base. With no available game, players may share the tile.')}</p>
+    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a colored ring to jump immediately to the other ring of the same color. Passing over a ring skips the jump. Rivals can defend either end.')}</p>
     <h3>${art('bow')} ${tr('Bow')}</h3><p>${tr('Shoot once in a straight line, up to five clear tiles. The first player blocks the shot. Recover the bow where it lands.')}</p>
-    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Next walk, pick a direction and move up to two, three or as many spaces as the path allows. Only the landing tile pays out.')}</p></div>`)
+    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p></div>`)
 }
 
 
@@ -3116,14 +3439,14 @@ function act(m){
   if(!who())return
   const body={turn:s.turn,duel:s.duel?.id,...m}
   if(admin)body.as=who().id
-  selected=null;mode='move'
+  selected=null;laneDir=null;mode='move'
   return send(body)
 }
 function destination(to){
-  const a=s.actions[who()?.id]?.find(a=>a.to===to&&a.op===mode)
+  const a=s.actions[who()?.id]?.find(a=>a.to===to&&a.op===mode&&(laneDir==null||a.d===laneDir))
   if(!a)return
   inspect=null
-  if(a.target){selected=to;render()}
+  if(a.target){laneDir=null;selected=to;render();$('.choice')?.scrollIntoView?.({block:'nearest'})}
   else act(a)
 }
 function rerenderModal(){
@@ -3138,6 +3461,7 @@ async function hostUpdate(m){
 }
 async function handleButton(name,v){
   switch(name){
+    case 'dismissDuel':dismissedDuel=s.outcome?.id;render();break
     case 'dismiss':dismissed=s.result?.id;render();break
     case 'room':case 'close':return closePanel()
     case 'audio':
@@ -3168,7 +3492,7 @@ async function handleButton(name,v){
     case 'camera':$('#cameraFile').click();break
     case 'upload':$('#photoFile').click();break
     case 'resetPhoto':if(avatarTaken(formAvatar))formAvatar=firstAvailable();chooseAsset(null);break
-    case 'pin':inspect=inspect===+v?null:+v;selected=null;mode='move';render();break
+    case 'pin':laneDir=null;inspect=inspect===+v?null:+v;selected=null;mode='move';render();break
     case 'unpin':inspect=null;render();break
     case 'remove':await hostUpdate({op:'remove',id:+v});break
     case 'bot':await hostUpdate({op:'add',bot:true});break
@@ -3185,30 +3509,38 @@ async function handleButton(name,v){
       if(await send({op:'config',walls:[...walls]})){rerenderModal();toast('Maze saved. Routes recalculated.')}break
     case 'exportMap':saveData('RelicRun-maze',{cfg:s.cfg,walls:[...walls]});break
     case 'importMap':$('#readMap').click();break
-    case 'bank':bankDraft=s.bank.slice();showBank();break
+    case 'bank':bankDraft=s.bank.slice();enabledDraft=null;showBank();break
+    case 'preset':
+      enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&!['physical','rps'].includes(t)))
+      refreshSwitches();break
     case 'delete':bankDraft.splice(+v,1);showBank();break
-    case 'saveBank':if(await send({op:'bank',bank:bankDraft})){storage.set('questions',JSON.stringify(bankDraft));closePanel();toast('Challenge bank saved')}break
+    case 'saveBank':
+      if(await send({op:'bank',bank:bankDraft,enabled:[...enabledDraft]})){
+        storage.set('questions',JSON.stringify(bankDraft))
+        storage.set('enabled',JSON.stringify([...enabledDraft]))
+        closePanel();toast(localize('Challenges saved','Kihívások mentve'))
+      }
+      break
     case 'bankBack':importDraft=null;pendingBank=null;showBank();break
     case 'replaceDraft':case 'appendDraft':{
       const names=new Set(bankDraft.map(promptKey))
       const next=name==='replaceDraft'?pendingBank:[...bankDraft,...pendingBank.filter(q=>!names.has(promptKey(q)))]
-      if(next.length>200)throw Error('Use up to 200 questions. Try Replace.')
-      bankDraft=next;pendingBank=null;importDraft=null;showBank();toast('Draft ready. Save bank to apply.');break
+      if(next.length>500)throw Error('Use up to 500 questions. Try Replace.')
+      bankDraft=next;pendingBank=null;importDraft=null;showBank();toast('Draft ready. Press Save challenges to apply.');break
     }
     case 'template':saveData('quiz-template',QuizCSV.template,true);break
     case 'importBank':$('#readBank').click();break
     case 'exportBank':saveData('RelicRun-challenges',bankDraft);break
     case 'phoneMap':phoneMap=!phoneMap;render();break
-    case 'seat':inspect=null;localSeat=+v;selected=null;mode='move';render();break
+    case 'seat':laneDir=null;inspect=null;localSeat=+v;selected=null;mode='move';render();break
     case 'pass':case 'switch':act({op:name});break
-    case 'aim':case 'walk':case 'cancel':selected=null;mode=name==='aim'?'shoot':'move';render();break
+    case 'aim':case 'walk':case 'cancel':laneDir=null;selected=null;mode=name==='aim'?'shoot':'move';render();break
     case 'dir':{
       const opts=s.actions[who().id].filter(a=>a.d===+v&&a.op===mode)
       if(opts.length===1)destination(opts[0].to)
-      else if(opts.length){selected=opts[0].to;render()}
+      else if(opts.length){laneDir=+v;selected=null;inspect=null;render();$('.laneChoice')?.scrollIntoView?.({block:'nearest'})}
       break
     }
-    case 'step':destination(v);break
     case 'choose':act({op:'choose',type:v});break
     case 'fire':case 'attack':{
       const a=s.actions[who().id].find(m=>m.to===selected&&m.op===mode)
@@ -3239,10 +3571,23 @@ document.addEventListener('pointerdown',e=>{
 })
 document.addEventListener('pointermove',e=>{if(paint)edgeStroke(document.elementFromPoint(e.clientX,e.clientY))})
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{if(paint){paint=null;if(sheet==='editor')drawEditor()}})
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()})
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if(sheet)closePanel()
+    else if(laneDir!=null){laneDir=null;render()}
+  }
+  if(e.target.dataset?.tile&&['Enter',' '].includes(e.key)){e.preventDefault();destination(e.target.dataset.tile)}
+})
 document.addEventListener('change',async e=>{
   const n=e.target
   if(n.name==='language')return changeLanguage(n.value)
+  if(n.dataset.contest){
+    if(n.checked)enabledDraft.add(n.dataset.contest)
+    else enabledDraft.delete(n.dataset.contest)
+    refreshSwitches()
+    $('#gameSwitches [data-contest="'+n.dataset.contest+'"]')?.focus()
+    return
+  }
   if(n.dataset.team)return hostUpdate({op:'team',id:+n.dataset.team,team:+n.value})
   if(n.name==='kind'){
     const a=$('[name=number]');a.hidden=['physical','quiz'].includes(n.value);a.required=!a.hidden
@@ -3252,7 +3597,7 @@ document.addEventListener('change',async e=>{
   }
   if(n.type!=='file'||!n.files[0])return
   try{
-    const file=n.files[0];n.value=''
+    const files=Array.from(n.files),file=files[0];n.value=''
     if(['cameraFile','photoFile'].includes(n.id)){
       const submit=n.form.querySelector('button:not([type])')
       submit.disabled=true
@@ -3262,7 +3607,11 @@ document.addEventListener('change',async e=>{
       }finally{submit.disabled=false}
       return
     }
-    if(file.size>2*1024*1024)throw Error('Use a file below 2 MB.')
+    if(files.reduce((sum,f)=>sum+f.size,0)>2*1024*1024)throw Error('Use a file below 2 MB.')
+    if(n.id==='readBank'&&files.length>1){
+      const group=await Promise.all(files.map(async f=>({name:f.name,text:await f.text()})))
+      return previewImport(QuizCSV.paired(group))
+    }
     const raw=await file.text()
     if(n.id==='readMap'){
       const data=JSON.parse(raw)
@@ -3284,13 +3633,13 @@ document.addEventListener('submit',async e=>{
     }
   }
   if(f.id==='keyForm'){
-    try{previewImport(importDraft.read(Number(data.row)-1,new FormData(f).getAll('col').map(Number)))}
+    try{previewImport(importDraft.read(Number(data.row)-1,new FormData(f).getAll('col').map(Number),Object.fromEntries(importDraft.columns.map(c=>[c.i,data['type'+c.i]]))))}
     catch(err){toast(err.message)}
   }
   if(f.id==='config'){
     const cfg={goal:data.goal,open:data.open==='1',portals:Number(data.portals)}
     for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
-    for(const k of ['boosts','bows','physical','assist'])cfg[k]=!!data[k]
+    for(const k of ['boosts','bows','assist'])cfg[k]=!!data[k]
     if(await send({op:'config',cfg}))closePanel()
   }
   if(f.id==='question'){
@@ -3312,7 +3661,7 @@ async function init(){
     practice.admin({op:'config',cfg:{teams:0}})
     practice.add(localize('You','Te'),0,'local')
     for(let i=1;i<6;i++)practice.add(null,null,'bot')
-    try{if(storage.get('questions'))practice.admin({op:'bank',bank:JSON.parse(storage.get('questions'))})}catch{}
+    try{if(storage.get('questions'))practice.admin({op:'bank',bank:JSON.parse(storage.get('questions')),enabled:storage.get('enabled')?JSON.parse(storage.get('enabled')):undefined})}catch{}
     connection='';receive(JSON.parse(JSON.stringify(practice.view(null,true))))
     setInterval(()=>{if(practice.tick())receive(JSON.parse(JSON.stringify(practice.view(null,true))))},160)
   }else{

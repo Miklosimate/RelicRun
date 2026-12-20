@@ -3,10 +3,13 @@ const Hex = (() => {
   const dirs = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
   const names = ['E','SE','SW','W','NW','NE']
   const species=['Fox','Frog','Owl','Bear','Rabbit','Cat','Panda','Wolf','Penguin','Bat','Koala','Tiger','Mouse','Otter','Lynx','Hen']
-  const gates=['cyan wave','pink lightning','gold sun','lime leaf','violet spiral','orange flame']
+  const gates=['cyan','pink','yellow','green','purple','orange']
+  const contests=['rps','math','history','estimate','quiz','text','physical']
+  const human=p=>p&&p.kind!=='bot'&&!p.auto
+  const canFight=(available,a,b)=>available.some(t=>t!=='physical'||human(a)&&human(b))
   const teams=['Ember','Tide','Dusk','Sun','Frost','Bloom']
   const teamsHU=['Parázs','Dagály','Alkony','Nap','Dér','Virág']
-  const gatesHU=['türkiz hullám','rózsaszín villám','arany nap','zöld levél','lila örvény','narancssárga láng']
+  const gatesHU=['türkiz','rózsaszín','sárga','zöld','lila','narancssárga']
   const namesHU=['K','DK','DNy','Ny','ÉNy','ÉK']
   const xy = id => id.split(',').map(Number)
   const key = (q,r) => q+','+r
@@ -31,6 +34,6 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex

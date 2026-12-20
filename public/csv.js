@@ -43,11 +43,13 @@ const QuizCSV=(()=>{
     const choices=['a','b','c','d'].map((l,i)=>col(l,'option'+l,'choice'+l,'answer'+l,'option'+(i+1),'choice'+(i+1),'valasz'+(i+1)))
     const wrong=[1,2,3].map(i=>col('wrong'+i,'wronganswer'+i,'distractor'+i,'alternative'+i,'rosszvalasz'+i))
     if(question>=0&&answer>=0){
+      const keyColumns=[]
       const bank=data.map((row,i)=>{
         const error=message=>{throw Error('Row '+(i+2)+' — '+message)}
         const q=row[question],a=row[answer],t=clean(row[type]||'')
         if(!q)error('Missing question.')
-        if(['physical','task','feladat'].includes(t))return ['physical',q]
+        if(['rps','rockpaperscissors','kopapirollo'].includes(t))error('Rock, paper, scissors has no question bank.')
+        if(['physical','task','feladat','helysziniproba'].includes(t))return ['physical',q]
         if(!a)error('Missing answer key.')
         const opts=choices.map(j=>row[j]||'')
         const fake=wrong.map(j=>row[j]||'')
@@ -56,33 +58,64 @@ const QuizCSV=(()=>{
           let index=opts.findIndex(v=>v.toLowerCase()===a.toLowerCase())
           if(index<0&&/^[a-d]$/i.test(a))index='abcd'.indexOf(a.toLowerCase())
           if(index<0)error('Key must match an option or A–D.')
+          keyColumns[i]=index
           return ['quiz',q,[opts[index],...opts.filter((_,k)=>k!==index)]]
         }
-        if(fake.some(Boolean)||['quiz','mcq'].includes(t)){
+        if(fake.some(Boolean)||['quiz','mcq','kviz','knowledgequiz','muveltsegikviz'].includes(t)){
           if(!fake.every(Boolean))error('Provide three alternative answers.')
           return ['quiz',q,[a,...fake]]
         }
         const history=['history','year','tortenelem','evszam'].includes(t)
-        if(history||['estimate','number','numeric','becsles'].includes(t)||(!t&&numeric(a))){
+        const math=['math','maths','mentalmath','arithmetic','matematika','matek','fejszamolas'].includes(t)
+        if(math||history||['estimate','number','numeric','becsles','closestguess','tippverseny'].includes(t)||(!t&&numeric(a))){
           if(!numeric(a))error('Expected a number.')
-          return [history?'history':'estimate',q,number(a)]
+          return [math?'math':history?'history':'estimate',q,number(a)]
         }
         return ['text',q,a]
       })
-      return {bank}
+      return {bank,keyColumns}
     }
     const meta=/^(timestamp|time|date|score|points|email|emailaddress|respondentemail|username|name|firstname|lastname|fullname|studentname|id|phone|phonenumber|idosbelyeg|idobelyeg|pontszam|osszesen|emailcim|nev|teljesnev|telefonszam|vezeteknev|keresztnev|felhasznalonev)$/
     const columns=heads.flatMap((name,i)=>name&&!meta.test(header[i])?[{i,name}]:[])
     if(!columns.length)throw Error('The file contains no usable question columns.')
-    return {columns,count:data.length,read(index,selected){
+    return {columns,count:data.length,read(index,selected,kinds={}){
       if(!Number.isInteger(index)||!data[index])throw Error('Select a known correct response row.')
       return columns.filter(c=>selected.includes(c.i)).map(c=>{
         const a=data[index][c.i]
         if(!a)throw Error('Answer missing for '+c.name+'. Uncheck it or choose another row.')
-        return numeric(a)?['estimate',c.name,number(a)]:['text',c.name,a]
+        const type=kinds[c.i]||'auto'
+        if(type==='text'||(type==='auto'&&!numeric(a)))return ['text',c.name,a]
+        if(!numeric(a))throw Error('Expected a number.')
+        return [type==='auto'?'estimate':type,c.name,number(a)]
       })
     }}
   }
-  return {parse,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\n"}
+  // Pair language exports by matching file stem, then by original row number.
+  // Check the answer column before moving the key into the first position.
+  function paired(files){
+    const groups=new Map()
+    for(const {name,text} of files){
+      const parts=/^(.*?)[._ -](en|hu)\.(csv|tsv)$/i.exec(name)
+      if(!parts)throw Error('Choose a single bank or matching -en.csv and -hu.csv files.')
+      const [,base,lang]=parts.map(x=>x.toLowerCase())
+      const pair=groups.get(base)||{}
+      if(pair[lang])throw Error('Choose a single bank or matching -en.csv and -hu.csv files.')
+      pair[lang]=parse(text);groups.set(base,pair)
+    }
+    const bank=[]
+    for(const {en,hu} of groups.values()){
+      if(!en?.bank||!hu?.bank||en.bank.length!==hu.bank.length)throw Error('Pair both languages with equal row counts.')
+      en.bank.forEach(([type,prompt,value],i)=>{
+        const [other,translation,answer]=hu.bank[i]
+        if(type!==other||en.keyColumns[i]!==hu.keyColumns[i]||(typeof value==='number'&&value!==answer))
+          throw Error('Row '+(i+2)+' — Check matching types and answer keys.')
+        const local={prompt:translation}
+        if(type==='text'||type==='quiz')local.answer=answer
+        bank.push([type,prompt,value,local])
+      })
+    }
+    return bank
+  }
+  return {parse,paired,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nmath,\"What is 15% of 240? || Mennyi 240-nek a 15 százaléka?\",36,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\n"}
 })()
 if(typeof module!=='undefined')module.exports=QuizCSV

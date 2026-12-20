@@ -132,6 +132,8 @@ test('a rival on each gate gets a defense, while the entire trip uses one turn',
   g.act(b.id,{op:'answer',duel:id,value:answer+1})
   assert.equal(g.view(a.id).result.correct,answer)
   assert.equal(g.view(b.id).result.own.error,1)
+  assert.equal(g.view().duel.followup,true)
+  assert.equal(g.view().outcome.winner,a.id)
   assert.equal(g.duel.b,c.id);assert.equal(g.turn,turn)
   winDuel(g);assert.equal(a.at,y);assert.equal(g.active,1)
 })
@@ -159,7 +161,7 @@ test('all portal pairs are traversable and visibly distinct without numeric labe
   for(const tile of routes.all)assert.equal(Object.keys(routes.bfs(tile)).length,routes.all.length)
   const icons=m.portals.map((_,i)=>Art.portal(i+1))
   assert.equal(new Set(icons.map(svg=>svg.match(/<circle r="20" stroke="(.*?)"/)[1])).size,6)
-  assert(icons.every((icon,i)=>icon.includes(H.gates[i])&&!icon.includes('<text')))
+  assert(icons.every((icon,i)=>icon.includes(H.gates[i])&&!/<text|<path|<image|<use/.test(icon)&&icon.match(/<circle/g).length===1&&icon.includes('fill="none"')))
 })
 test('profile changes preserve the current move and gear, allow a hen and reject duplicate animals',()=>{
   const g=two(),[a,b]=g.p
@@ -212,7 +214,7 @@ test('CSV template, quoted fields, decimal commas, clear errors and localized he
   const {bank}=CSV.parse(CSV.template)
   assert.equal(bank[0][2][0],'Budapest')
   assert.equal(bank[1][2][0],'Six || Hat')
-  assert.deepEqual(bank.map(q=>q[0]),['quiz','quiz','text','history','estimate','physical'])
+  assert.deepEqual(bank.map(q=>q[0]),['quiz','quiz','text','history','estimate','math','physical'])
   const g=new Game()
   g.admin({op:'bank',bank})
   assert(g.bank.every(q=>q[3]?.prompt))
@@ -292,10 +294,11 @@ test('zero, absolute error, tiebreak and timeout reviews respect the answer dead
   const duel=g.duel.id
   g.act(1,{op:'answer',duel,value:4})
   g.act(2,{op:'answer',duel,value:-4})
-  assert.equal(g.duel.type,'rps')
+  assert.equal(g.duel,null)
+  assert.equal(g.outcome.reason,'sameDistance')
   assert.equal(g.view(1).result.correct,0)
   assert.equal(g.view(1).result.own.error,4)
-  assert.equal(g.view(1).result.winner,null)
+  assert.equal(g.view(1).result.winner,1)
   g.tick(g.deadline)
   assert.equal(g.view(1).result.id,duel)
   g.challenge(...g.p,'estimate')
@@ -307,4 +310,103 @@ test('zero, absolute error, tiebreak and timeout reviews respect the answer dead
   assert.equal(g.view(2).result.expired,true)
   assert.equal(g.view(2).result.winner,1)
   assert.equal(g.view().result.correct,0)
+})
+test('tie wins follow accepted packet order for higher IDs, invalid submissions and both wrong answers',()=>{
+  for(const [type,why] of [['quiz','bothRight'],['quiz','bothWrong'],['text','bothWrong'],['math','sameDistance'],['rps','sameHand']]){
+    const g=two()
+    g.act(2,{op:'choose',duel:collide(g),type})
+    const {id:duel,answer}=g.duel
+    const v=type==='rps'?1:type==='text'?'my private draft':why==='bothWrong'?(answer+1)%4:answer
+    assert.throws(()=>g.act(1,{op:'answer',duel,value:null}))
+    g.act(2,{op:'answer',duel,value:v,submittedAt:1000})
+    assert.equal(g.view(1).outcome,null)
+    assert.equal(g.view(1).duel.first,undefined)
+    assert.throws(()=>g.act(2,{op:'answer',duel,value:v}))
+    g.act(1,{op:'answer',duel,value:v,submittedAt:1})
+    assert.equal(g.duel,null)
+    assert.equal(g.outcome.winner,2);assert.equal(g.outcome.reason,why)
+    assert.match(g.outcome.text,/First/);assert.match(g.outcome.hu,/gyorsabb/)
+    assert.equal(g.p[0].at,g.map.bases[0])
+    assert.doesNotMatch(JSON.stringify(g.view().outcome),/private draft/)
+    assert.deepEqual(g.view(2).outcome,g.view().outcome)
+    g.lobby();assert.equal(g.view().outcome,null)
+  }
+})
+test('accuracy, RPS dominance and timeouts outrank speed and explain the verdict',()=>{
+  for(const [type,first,last,why] of [['math',2,1,'closer'],['math',1,0,'exact'],['rps',2,0,'hands'],['text','typo',null,'correct']]){
+    const g=two()
+    g.act(2,{op:'choose',duel:collide(g),type})
+    const {id:duel,answer}=g.duel
+    g.act(1,{op:'answer',duel,value:type==='math'?answer+first:first})
+    g.act(2,{op:'answer',duel,value:type==='math'?answer+last:last??answer})
+    assert.equal(g.outcome.winner,2);assert.equal(g.outcome.reason,why)
+    if(type==='rps')assert.equal(g.outcome.text,'Rock beats scissors.')
+  }
+  const g=two()
+  g.act(2,{op:'choose',duel:collide(g),type:'text'})
+  g.tick(g.deadline)
+  assert.equal(g.outcome.winner,null);assert.equal(g.outcome.reason,'time')
+  assert.match(g.outcome.text,/Neither/)
+})
+test('each of the seven host switches gates defender choice and automatic fallback',()=>{
+  for(const t of H.contests){
+    const g=two();g.lobby()
+    g.admin({op:'bank',bank:g.bank,enabled:[t]})
+    g.start();g.order=[0,1];g.begin(0)
+    const duel=collide(g)
+    assert.deepEqual(g.view(2).duel.categories,[t])
+    assert.equal(g.view(1).duel.categories,undefined)
+    assert.throws(()=>g.act(2,{op:'choose',duel,type:t==='math'?'quiz':'math'}))
+    g.tick(g.deadline)
+    assert.equal(g.duel.type,t)
+    if(t==='physical'){
+      g.act(1,{op:'switch',duel:g.duel.id})
+      assert(!g.duel);assert.equal(g.outcome.reason,'skipped')
+    }
+  }
+})
+test('host can turn off all contests, retain independent bows and restore the bank without a reset',()=>{
+  const g=two(),[a,b]=g.p
+  g.lobby()
+  assert.throws(()=>g.admin({op:'bank',bank:[],enabled:['invalid']}))
+  assert.equal(g.bank.length,73)
+  g.admin({op:'bank',bank:g.bank,enabled:[]})
+  g.start();g.order=[0,1];g.begin(0)
+  a.at='0,0';b.at='0,1';a.bow=true
+  assert(g.actions(a).some(m=>m.op==='shoot'&&m.target===2))
+  const step=g.actions(a).find(m=>m.op==='move'&&m.to===b.at)
+  assert(!step.target)
+  assert.equal(Art.exits(g.view(),1).find(m=>m.to===b.at).kind,'walk')
+  g.act(1,{...step,turn:g.turn});assert.equal(a.at,b.at);assert(!g.duel)
+  g.lobby();g.admin({op:'bank',enabled:['physical'],bank:g.bank})
+  b.auto=true;assert.deepEqual(g.actsFor(a,b),[])
+  b.auto=false;assert.deepEqual(g.actsFor(a,b),['physical'])
+  g.admin({op:'bank',bank:[]});assert.deepEqual(g.available(),[])
+})
+test('imported math supports CSV, JSON, generated fallback, Forms column typing and bilingual text',()=>{
+  const g=two()
+  const bank=CSV.parse('Type,Question,Answer\nFejszámolás,Half? || Fele?,2').bank
+  assert.equal(bank[0][0],'math')
+  g.lobby()
+  g.admin({op:'bank',enabled:['math'],bank})
+  g.admin({op:'bank',bank:JSON.parse(JSON.stringify(g.bank))})
+  g.start();g.order=[0,1];g.begin(0)
+  g.act(2,{op:'choose',duel:collide(g),type:'math'})
+  assert.equal(g.duel.promptHU,'Fele?');assert.equal(g.duel.answer,2)
+  assert(!JSON.stringify(g.view(2).duel).includes('answer'))
+  const f=CSV.parse('Timestamp,What year?,Sum?,Pin?\nnow,1945,18,001')
+  assert.deepEqual(f.read(0,[1,2,3],{1:'history',2:'math',3:'text'}),[['history','What year?',1945],['math','Sum?',18],['text','Pin?','001']])
+  assert.throws(()=>CSV.parse('Type,Question,Answer\nrps,Game?,3'))
+  g.lobby();g.admin({op:'bank',bank:[]});g.challenge(...g.p,'math')
+  assert.match(g.duel.prompt,/×/)
+})
+test('paired CSV banks accept the files in reverse order, reject key mismatch and preserve options over 65 characters',()=>{
+  const english={name:'library-en.csv',text:'Question,Answer,A,B,C,D\nSeason?,D,Fall,Winter,Summer,Spring'}
+  const hu={name:'library-hu.csv',text:'Question,Answer,A,B,C,D\nÉvszak?,D,Ősz,Tél,Nyár,'+'x'.repeat(67)}
+  const g=new Game(),bank=CSV.paired([hu,english])
+  g.admin({op:'bank',bank})
+  assert.equal(g.bank[0][2][0],'Spring')
+  assert.equal(g.bank[0][3].answer[0].length,67)
+  assert.throws(()=>CSV.paired([english,{...hu,text:hu.text.replace('?,D','?,B')}]),/matching/)
+  assert.throws(()=>CSV.paired([english]),/equal row counts/)
 })

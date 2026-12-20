@@ -279,3 +279,104 @@ html[lang=hu] .phone h2{font-size:22px}
   .phone .language{min-width:82px;padding-inline:5px}
 }
 @media(max-width:360px){.phone .brand{font-size:18px}.phone .brand svg{width:29px}.phone .panel{padding:12px}}
+
+/* Step counts belong to the hexes. Long dashes can pan without shrinking the targets. */
+.laneChoice{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0}
+.laneChoice b{color:var(--aqua)}
+.laneChoice small{font-size:14px;color:#e3f3ff}
+.laneChoice .text{padding:5px}
+.laneMap{width:100%;max-height:46dvh;overflow:auto;overscroll-behavior:contain;background:#081c30;border:1px solid #47728a;border-radius:16px}
+.phone .laneMap .board{height:auto;max-height:none;overflow:hidden;filter:none}
+.board [data-tile]:focus-visible{outline:none;stroke:#fff;stroke-width:4}
+.verdict{display:flex;align-items:center;gap:12px}
+.verdict>svg{flex-shrink:0}
+.verdict b,.verdict span{display:block}
+.verdict b{color:var(--champ);font-size:18px}
+.verdict span{font-size:15px;margin-block:3px}
+.review .asked{border-top:1px solid #ffffff27;padding-top:8px}
+.past summary{cursor:pointer;color:var(--muted);font-size:14px;padding-block:4px}
+.duel button.answer{justify-content:flex-start;text-align:left;gap:12px}
+.duel button.answer b,.showOptions span b{color:var(--aqua);flex-shrink:0;font-weight:850}
+/* A dedicated projector scene. The host keeps the board and controls. */
+.theatre{height:100vh;height:100dvh;overflow:hidden}
+.showdown{min-height:0;flex:1;display:flex;flex-direction:column;position:relative;overflow:auto;text-align:center;padding:4vh 3vw;background:linear-gradient(90deg,#0513248c,#051324de 35%,#051324de 65%,#0513248c)}
+.showdown:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 10% 47%,var(--left),transparent 40%),radial-gradient(ellipse at 90% 47%,var(--right),transparent 40%);opacity:.19}
+.showHeading{color:var(--sun);display:flex;align-items:center;justify-content:center;gap:1vw;position:relative;font-size:clamp(23px,min(3vw,5vh),62px);font-weight:850;line-height:1.16}
+.showHeading .clock,.showHeading>b{color:white;border:2px solid #ffffff35;background:#08172dcf;border-radius:999px;padding:.2em .75em;font-size:.88em}
+.showHeading .clock svg{width:.9em;height:.9em}
+.showStage{position:relative;flex:1;display:grid;align-items:center;grid-template-columns:20% minmax(0,1fr) 20%;gap:2vw;overflow-wrap:anywhere;margin:auto 0;padding:2vh 0}
+.fighter{display:flex;flex-direction:column;align-items:center;gap:1.1vh;min-width:0}
+.fighterFace{border-radius:50%;padding:.55vw;background:#091929;box-shadow:0 0 0 .24vw var(--team),0 1.3vh 3vh #0006;line-height:0}
+.fighterFace svg{width:clamp(76px,min(14vw,23vh),295px);height:auto}
+.fighter h2{margin-top:1vh;font-size:clamp(22px,min(3.2vw,6vh),72px);line-height:1.03;max-width:100%}
+.fighter .teamName,.fighter .hand{font-size:clamp(15px,min(2vw,3.8vh),44px)}
+.fighter .status{display:inline-flex;align-items:center;justify-content:center;gap:.45em;font-size:clamp(14px,min(1.7vw,3vh),32px);border-radius:2em;padding:.35em .9em;background:#0d1b32b8;color:#e9f2ff;border:1px solid #ffffff3d}
+.fighter .locked{color:#081c25;background:var(--aqua)}
+.champion .fighterFace{box-shadow:0 0 0 .4vw var(--sun),0 0 6vw #ffbf4577}
+.champion .status{background:var(--sun);color:#152332}
+.showContent{display:flex;flex-direction:column;gap:clamp(14px,3.2vh,50px);align-items:stretch}
+.showQuestion{font-size:clamp(25px,min(4vw,7.3vh),80px);font-weight:850;letter-spacing:-.025em;line-height:1.11;text-wrap:balance}
+.showQuestion.long{font-size:clamp(21px,min(2.6vw,4.6vh),55px)}
+.showOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1vw;text-align:left;font-size:clamp(18px,min(2vw,4vh),44px);line-height:1.2}
+.showOptions.long{font-size:clamp(16px,min(1.55vw,3.3vh),34px)}
+.showOptions span{display:flex;align-items:center;gap:.6em;min-height:3em;border:1px solid #bedfff52;border-radius:.55em;background:#153449ed;padding:.6em .8em;min-width:0}
+.showHint{color:#bed3e5;font-size:clamp(15px,min(1.7vw,3vh),36px);font-weight:600}
+.showReason{font-size:clamp(20px,min(2.65vw,5vh),60px);color:var(--sun);line-height:1.17}
+.showSolution{border:2px solid #6de6cf88;border-radius:1em;background:#123937d9;padding:2vh}
+.showSolution small{color:#dcfff8;font-size:clamp(17px,1.8vw,40px)}
+.showSolution strong{display:block;color:#86ffde;font-size:clamp(25px,min(3.5vw,6vh),76px);line-height:1.1}
+.showdown.tight{padding-block:1.6vh}
+.tight .showStage{grid-template-columns:17% minmax(0,1fr) 17%;gap:1.5vw;padding-block:1vh}
+.tight .showContent{gap:1.6vh}
+.tight .showQuestion,.tight .showSolution strong{font-size:clamp(20px,min(2.4vw,4vh),52px)}
+.tight .showOptions{gap:1.1vh;font-size:clamp(15px,min(1.46vw,2.7vh),32px)}
+.tight .showOptions span{padding:.44em .55em}
+.tight .fighter h2{font-size:clamp(19px,2.4vw,46px)}
+.tight .fighterFace svg{width:clamp(54px,min(11vw,18vh),195px)}
+.returnProgress{position:absolute;height:5px;bottom:0;left:0;width:100%;background:var(--sun);transform-origin:left;animation:backToMap 3.8s linear forwards}
+@keyframes backToMap{to{transform:scaleX(0)}}
+@media(max-width:740px) and (orientation:portrait){
+  .showStage{grid-template-columns:1fr 1fr;gap:2vh 5vw;align-content:center}
+  .showContent{grid-column:1/-1;grid-row:2}
+  .showdown{padding:2vh 4vw}
+  .fighterFace svg{width:clamp(54px,11vh,98px)}
+  .showOptions span{padding:8px}
+  .showHeading>svg{display:none}
+}
+
+
+/* Challenge configuration is one draft, committed together with the bank. */
+.dialog.bankDialog{width:min(980px,100%);gap:14px}
+.bankLayout{display:grid;grid-template-columns: minmax(238px,.76fr) minmax(0,1.35fr);gap:26px}
+.bankEditor,#gameSwitches{display:flex;flex-direction:column;gap:10px;min-width:0}
+#gameSwitches{border-right:1px solid var(--line);padding-right:22px}
+.gameCount{color:var(--aqua);font-variant-numeric:tabular-nums}
+.bankDialog .gameSwitch{justify-content:space-between;cursor:pointer;background:#0a1e2d99;border:1px solid var(--line);padding:7px 12px;border-radius:12px;line-height:1.15}
+.gameSwitch small{font-size:12px;padding-top:3px}
+.bankDialog .gameSwitch input{flex-shrink:0;cursor:pointer;border:0;appearance:none;width:39px;height:23px;border-radius:22px;background:#4d6273;position:relative}
+.bankDialog .gameSwitch input:checked{background:var(--aqua)}
+.bankDialog .gameSwitch input:before{content:"";position:absolute;top:3px;left:3px;border-radius:50%;height:17px;width:17px;background:#fff}
+.bankDialog .gameSwitch input:checked:before{left:19px;background:#092637}
+.bankDialog .presets button{padding:5px 8px;min-height:34px;font-size:13px;flex:auto}
+.bankDialog .presets button:nth-child(2){flex:3}
+.compose summary{cursor:pointer;color:var(--aqua);padding:7px 0}
+.compose form{gap:9px}
+.compose #options:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bankEditor .questions{padding-right:8px;min-height:130px;max-height:min(34vh,330px)}
+.bankEditor .questions>div{padding-block:10px}
+.bankSave{position:sticky;bottom:-1px;z-index:1;background:#0e2234;border-top:1px solid var(--line);padding:12px 0 0}
+.formColumn{display:grid;grid-template-columns:1fr 38%;gap:8px;align-items:center}
+.formColumn select{font-size:14px;padding:8px}
+@media(min-width:751px) and (max-height:780px){
+  .dialog.bankDialog{padding:16px 21px;gap:10px}
+  #gameSwitches{gap:7px}
+  .bankDialog .gameSwitch{padding-block:5px}
+  .bankDialog .gameSwitch small{padding-top:2px}
+  .bankSave{padding-top:8px}
+}
+@media(max-width:750px){
+  .bankLayout{grid-template-columns:1fr}
+  #gameSwitches{border:0;padding:0}
+  .bankEditor .questions{max-height:32dvh;flex-basis:220px}
+  .bankDialog .spread{flex-wrap:wrap}
+}

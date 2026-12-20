@@ -1,6 +1,6 @@
 # Relic Run | Technical design and playtest report
 
-**Prototype 0.3.0 · 19 December 2026 · Single-room LAN game**
+**Prototype 0.4.0 · 19 December 2026 · Single-room LAN game**
 
 ![Simulated 15-player Relic Hunt with two portal pairs](RelicRun-Board.png)
 
@@ -67,9 +67,13 @@ The lobby accepts 2–15 unique names and avatars or photos, with either free-fo
 
 **Turn model.** Initial order is shuffled. With at least three sides the first side moves to the end of the sequence after every complete round. Two sides alternate in the initial order to avoid consecutive turns. Every teammate can send a command during the same window. Commands commit in arrival order. The server checks the current turn ID, remaining action, current path, target identity, item state and challenge category. An accepted move consumes one action. A stale or changed target requires a new selection. The first completed objective immediately wins.
 
-**Combat.** One duel at a time freezes ordinary actions and the side's remaining clock. Walking or taking a portal into a contested hex starts a choice phase. Only the defender receives selectable categories. They have 15 seconds to choose. A timeout starts rock, paper, scissors. Choosing starts a new duel ID, so a delayed choice cannot double as an answer. Each participant submits once. Digital contests allow 25 seconds. In-room contests allow 60 seconds and a host decision. A human participant may opt for rock, paper, scissors instead. A physical timeout also switches to that game. Digital timeouts favor the only respondent. If neither answered, both stay in place. A tied result opens a fresh hand contest. Three ties end the encounter with both players in place. An encounter spends one action, including when both portal ends need defending. A host void has the same cost. The side's remaining clock resumes with a three-second minimum when timed.
+**Combat.** One duel at a time freezes ordinary actions and the side’s remaining clock. The defender has 15 seconds to pick an eligible game. Choosing starts a new duel ID, so a delayed choice cannot double as an answer. Digital contests allow 25 seconds. In-room contests allow 60 seconds and a host decision. The only digital respondent wins on timeout. With no responses both players stay put. An encounter spends one action, including when both portal ends need defending. A host void has the same cost. The side’s remaining clock resumes with a three-second minimum when timed.
 
-**State recovery.** EventSource opens a fresh snapshot on connection. The app reconnects on visibility changes. A new revision supersedes an older one in the same process. Snapshot fields include `turn`, `round`, `active`, `order`, `p`, `map`, `bags`, `actions`, `duel`, `result`, `carrier`, `chest`, `drops`, `ms`, `log` and `winner`. Clients count down locally from `ms`. The server ticks approximately every 180 ms and checks deadlines before commands. A comment every 12 seconds keeps idle streams active. Disconnection does not release a seat mid-match. The host can temporarily turn on bot control. A restart loses the match.
+**Ties.** The server records the first valid submission in `duel.first` after checking the seat, duel ID and answer format. Correctness, numerical accuracy or cyclic hand dominance decides first. Equal scores go to this seat, including two incorrect submissions, identical hands and equal absolute errors. A small relative tolerance handles decimal roundoff. Commands run serially even within the same millisecond. The host ignores device clocks. Network delays and taking turns on one shared Mac can affect close calls. When both bots are ready, the engine chooses the first respondent randomly.
+
+**Host settings.** A lobby command such as `{"op":"bank","enabled":["math","quiz"],"bank":[["math","9 × 4",36]]}` saves the deck and switches together. Omit `enabled` to keep current switches. The seven Boolean settings live in `cfg`. A maze export includes them. A bank export contains questions only. `available` excludes disabled games and empty decks, with exceptions for generated math and built-in hands. Physical challenges require two human participants. On choice timeout the engine picks the first eligible game in this order — hands, math, history, estimate, quiz, text, physical. Either participant may opt out of an in-room task. Opt-out or physical timeout selects the first eligible digital game or ends the encounter with both players in place. If no game is available for a pair, the two players can share a tile. The bow setting is independent.
+
+**State recovery.** EventSource opens a fresh snapshot on connection. The app reconnects on visibility changes. A new revision supersedes an older one in the same process. Snapshot fields include `turn`, `round`, `active`, `order`, `p`, `map`, `bags`, `actions`, `available`, `duel`, `outcome`, `result`, `carrier`, `chest`, `drops`, `ms`, `log` and `winner`. Clients count down locally from `ms`. The server ticks approximately every 180 ms and checks deadlines before commands. A comment every 12 seconds keeps idle streams active. Disconnection does not release a seat mid-match. The host can temporarily turn on bot control. A restart loses the match.
 
 Examples of POST bodies follow. The turn, destination and defender must come from the current player's legal actions. The requests below illustrate one sequence. The defender uses their own token. Use the actual IDs issued in each snapshot.
 
@@ -95,7 +99,11 @@ A successful join returns a key and seat ID. Subsequent requests return an ackno
 
 The renderer draws terrain and pickups first, then occupants and finally the dark wall outlines and yellow striped bars. A crowd cannot cover a blocked edge. The public display derives adjacent exits for ready players from the same edge IDs as the engine. A green arrow shows one legal step. Opposing arrows allow travel in either direction between ready allies. Red swords indicate a defended destination. Selecting a ready name on the scoreboard isolates one player. The phone uses the engine’s action list, including any longer moves and shots, and reports blocked directions as Wall, Edge or No shot.
 
-Team A–F labels are repeated on flags, tokens, the scoreboard and controllers. A·3 represents a party of three. Up to four different sides are illustrated separately on a shared safe flag. A count indicates any others. The six gem silhouettes match the shared inventory, including a check for each claim. The phone spells out the remaining shapes. A board preview uses the same SVG artwork with a compact illustrative scoreboard.
+Team A–F labels repeat on flags, tokens, the scoreboard and controllers. A·3 represents a party of three. Up to four different sides are illustrated separately on a shared safe flag. A count indicates any others. The six gem silhouettes match the shared inventory, including a check for each claim. The phone spells out the remaining shapes. A board preview uses the same SVG artwork with a compact illustrative scoreboard.
+
+**Boosts.** The phone filters the current player’s legal moves by direction. If there are multiple choices, the board shows step counts on the legal hexes. The controller opens a cropped, scrollable map at the player’s end of the lane. Each target has a localized accessible name and accepts tap, Enter or Space. A guarded destination requires confirmation. The server validates the chosen destination and defender again when the action arrives.
+
+**Projector.** The duel takes over the map during choice and play. The view shows both portraits, team labels, countdown, lock status and current prompt. Multiple-choice letters agree with each phone. If the content exceeds the available height, the layout tightens to fit longer questions. A 3.8-second result scene names the winner, explains the decision and reveals the solution or hands. The live game clock resumes independently. If a second guard challenges at a portal exit, the entrance result appears during the next defender’s choice.
 
 ### Phone team list
 
@@ -105,16 +113,16 @@ The client derives the list from each incoming room snapshot, matching the curre
 
 ### Language choice and answer review
 
-Each browser uses one of four preference keys, `rr:language-phone`, `rr:language-host`, `rr:language-board` and `rr:language-practice`. The English default works without storage. Selecting Magyar changes the local document language, controls, directions, team names, event text and question rendering. It sends no game command. Shared local seats use the language of their screen. Player names stay unchanged. The selector keeps name, team and answer drafts. The gate and team symbols are independent of language.
+Each browser uses one of four preference keys, `rr:language-phone`, `rr:language-host`, `rr:language-board` and `rr:language-practice`. The English default works without storage. Selecting Magyar changes the local document language, controls, directions, team names, event text and question rendering. It sends no game command. Shared local seats use the language of their screen. Player names stay unchanged. The selector keeps name, team and answer drafts. The gate colors and team letters are independent of language.
 
 The server reads `examples/challenges.json`. The build script embeds the same data in offline practice. The LAN server excludes the JSON, the standalone bundle and the game engine from the static file list. Only the organizer can read the complete room bank in the lobby. During play a single server-side shuffle permutes both option arrays. The client chooses `prompt` or `promptHU` and `options` or `optionsHU`, then submits one option index. Generated arithmetic is identical. Both short-answer keys are accepted after normalization.
 
-After the second lock or a deadline, the engine records the question, solution, winning seat and expiry status. Unanswered questions show a missing submission. A numerical answer includes the absolute error. Equal scores show the solution alongside the tiebreaker. Voiding a live question reveals no new answer. A closer number can win even when it differs from the key. If just one player submits before timeout, that player wins.
+After the second lock or a deadline, the engine publishes `outcome` with the seats, winner, loser, contest, reason and English and Hungarian explanations. Both hand choices are public once both are locked. Knowledge games also produce `result`, the question, solution and any authorized response details. Unanswered questions show a missing submission. A numerical answer includes the absolute error. Voiding a live question reveals no new answer.
 
 | View | Contents of the result card |
 | --- | --- |
-| Phone | That seat’s last completed question, solution and own response |
-| Projector | Latest solved question and solution, with no individual responses |
+| Phone | Latest public winner and reason, plus that seat’s last completed question, solution and own response |
+| Projector | Winner, reason, return to base and correct answer or both hand choices |
 | Host | Same public solution, plus responses from seats sharing the Mac |
 | Practice | Same as the host, with all game data available locally |
 
@@ -153,7 +161,7 @@ The weights are playtest choices. The first two terms penalize unequal finishing
 
 The setup accepts `portals` from 0 to 6 pairs. Candidate pairs use distinct cells away from bases and the center. Placement prefers endpoints at least four walking steps apart. The builder samples 36 layouts and penalizes differences in nearest portal access, actual center distance with automatic travel, and gates too close to home. For the selected layout it recomputes the full distance table, including combinations of portals. The generator excludes endpoints from ordinary item and objective placement. A dropped item can still land on a gate.
 
-The six portal pairs use a cyan wave, pink bolt, gold sun, lime leaf, violet spiral and orange flame. A smaller copy remains visible when an occupant or drop covers the gate. The projected exit markers include defenders at the far end. The phone uses the same symbol on the direction button and names it for screen readers.
+The six portal pairs are hollow circles in cyan, pink, yellow, green, purple and orange. A smaller circle remains visible when an occupant or drop covers the gate. The projected exit markers include defenders at the far end. The phone names portal colors for screen readers. A player who has difficulty distinguishing the colors can use the labels on the controller.
 
 The server issues a normal `move` with `to` for the landing hex and `exit` for its partner. Entering a gate resolves both landings in the same action. Arrival at the partner never retriggers the jump. If both endpoints have opponents, the entrance defender chooses first. Clearing the entrance can start a second defender choice at the exit. A remaining defender blocks travel. The actor advances and can recover drops from both ends only after clearing the path. Boosts trigger a gate only at the end of the move. Arrows always follow physical neighbors.
 
@@ -167,14 +175,14 @@ This is a soft target. The shortest paths can tie on constrained boards. The eng
 
 | Contest | Decision | Trade-off |
 | --- | --- | --- |
-| Rock, paper, scissors | Both privately choose 0, 1 or 2. Cyclic dominance resolves the choices. | A uniform mixed strategy has zero expected advantage in the symmetric hand game. Predictable humans can still be exploited. |
-| Mental math | Both estimate a generated multiplication plus addition. | Absolute error controls the outcome. Network speed gives no bonus within the clock. |
+| Rock, paper, scissors | Both privately choose 0, 1 or 2. Cyclic dominance resolves different hands. | Identical hands favor the first accepted move, so response time affects the value of each strategy. |
+| Mental math | Both solve a numeric question from the imported deck or a generated expression. | Smaller absolute error wins. The server resolves equal errors by arrival order. |
 | History and closest guess | Both submit a numerical fact or year. | A player can make an educated guess without exact recall. |
-| Knowledge quiz | Four options in the same shuffled order on both devices. | One correct answer wins. Equal correctness goes to a tiebreaker. |
+| Knowledge quiz | Four options in the same shuffled order on both devices. | One correct answer wins. If both are right or both are wrong the faster player wins. |
 | Short answer | Both submit text. The comparison normalizes Unicode, case and whitespace. | Accents and punctuation still matter. Give clear language instructions. |
-| In the room | A human host judges a voluntary short task. | Requires a referee. Off by default. Both parties can choose a digital substitute. |
+| In the room | A human host judges a voluntary short task. | Requires a referee. Off by default. Either player may opt out. |
 
-Defender choice compensates for the attacker choosing when and where to engage. A specialist can still favor one subject. The shuffled prompt queue exhausts the chosen category before refilling. The default bank contains 25 four-choice questions, 18 historical dates, 19 estimates, five text answers and six in-room tasks. Generated arithmetic and hand contests are independent of this bank. Host edits and new matches reset the queues. Private choices stay hidden while the duel is open. Results can reveal the correct answer or both hand choices. Local seats share one screen, so phones are preferable for secrecy.
+Defender choice gives the defender a decision after the attacker chooses when and where to engage. A specialist can still favor one subject. The shuffled prompt queue exhausts the chosen category before refilling. The default bank contains 25 four-choice questions, 18 historical dates, 19 estimates, five text answers and six in-room tasks. A supplied math deck replaces generated arithmetic until its final question is removed from the bank. Host edits and new matches reset the queues. Private choices stay hidden while the duel is open. Local seats share one screen, so phones are preferable for secrecy.
 
 A bow consumes an action and stops at walls or the first occupant within five cells. Safe flags block attacks. A shot leaves the weapon at the target. A defeated player drops carried equipment and the chest, loses a speed charge and respawns at home. If the attacker enters the vacated tile they can immediately recover the dropped items. A normal attack against stacked defenders targets the carrier first, then the earliest remaining seat. The attacker advances only when the tile is clear. A boost is consumed by a walk, including a walking attack. A walk ending on a portal uses the boost. A shot or pass preserves it.
 
@@ -189,16 +197,18 @@ Single-language rows work unchanged. A fourth JSON field may hold the Hungarian 
 ]
 ```
 
-For CSV, Forms headings or the host editor, use `English || Magyar` in one field. An answer cell can be `Apple || Alma`. For an option-based key use the letter of the correct column. Both languages must have four distinct options in the same order. Numbers share a single key. A missing translation falls back to the original. Each language allows 180 characters for the prompt, 65 for each option or 120 for a short answer. Limits apply after splitting. The first option is correct in saved JSON. The deck shuffles at play time. No external translation service receives player data.
+For CSV, Forms headings or the host editor, use `English || Magyar` in one field. An answer cell can be `Apple || Alma`. For an option-based key use the letter of the correct column. Both languages must have four distinct options in the same order. Numbers share a single key. A missing translation falls back to the original. Each language allows 180 characters for the prompt, 120 for each option or 120 for a short answer. Limits apply after splitting. The first option is correct in saved JSON. The deck shuffles at play time. No external translation service receives player data.
 
 ### Google Forms and CSV
 
-Use the [Google Forms response download](https://support.google.com/docs/answer/139706) and extract the CSV if the download is zipped. The importer runs locally with a 2 MiB file limit, UTF-8 input, optional BOM, commas, semicolons or tabs and quoted fields. It treats values as data. The review screen removes duplicate prompt text within an import. Append skips prompts already present. Replace resets the draft. The authoritative bank changes only after Save bank passes validation.
+Use the [Google Forms response download](https://support.google.com/docs/answer/139706) and extract the CSV if the download is zipped. The importer runs locally with a 2 MiB limit across the selected files, UTF-8 input, optional BOM, commas, semicolons or tabs and quoted fields. It treats values as data. The review screen removes duplicate prompt text within an import. Append skips prompts already present. Replace resets the draft. The authoritative bank changes only after **Save challenges** passes validation. The server allows 2 MiB for loopback requests to accommodate large bilingual saves. LAN requests retain the 512 KiB limit.
+
+Select files ending in `-en.csv` and `-hu.csv` together to pair by filename stem and original row position. Each pair requires equal row counts, matching types, matching numeric keys and the same correct option column for multiple choice. The host should verify that translations and distractors align, since matching keys alone cannot verify meaning. The parser also accepts paired TSV files. Google Forms response tables use the single-file path.
 
 | Layout | How to provide correct answers | Conversion |
 | --- | --- | --- |
-| Responses, one column per question | Pick a known-correct response, starting at 1 below the header. Check each intended question. Nothing is selected initially. | Plain decimals become estimates. Other nonempty fields become short answers. Common English and Hungarian metadata fields are excluded. Review other possible identifying fields yourself. |
-| Question bank, one question per row | Use `Question` and `Correct answer`. The optional `Type` is quiz, text, history, estimate or physical. | Use four columns `Option A` to `Option D`, with a key matching the answer text or its letter. Alternatively supply three `Wrong 1` to `Wrong 3` values. Leave the key cell empty for physical tasks. |
+| Responses, one column per question | Pick a known-correct response, starting at 1 below the header. Check each intended question. Nothing is selected initially. | Select short answer, mental math, history or closest guess per column. Auto maps plain decimals to estimates and other nonempty fields to short answers. Common English and Hungarian metadata fields are excluded. Review other possible identifying fields yourself. |
+| Question bank, one question per row | Use `Question` and `Correct answer`. The optional `Type` is quiz, text, math, history, estimate or physical. | Use four columns `Option A` to `Option D`, with a key matching the answer text or its letter. Alternatively supply three `Wrong 1` to `Wrong 3` values. Leave the key cell empty for physical tasks. |
 | JSON | Export and reimport the game’s array format. | Preserves categories, distractors and correct values. |
 
 A response file may lack the answer key and unchosen alternatives. The game never infers these from a score or a vote. Use the question-bank layout for a four-option game. Only selected questions and answers enter the draft. Save and export only data suitable for a public party game.
@@ -218,9 +228,9 @@ node test/balance.js 100 --fixed
 node test/vault.js 100
 ```
 
-**Checks on Node.js 24.12.0.** All 50 automated tests passed. They cover connectivity, route costs, walls, movement, stale commands, team behavior, duels, bank imports, automatic portal travel, updated portraits, language selection, translated options, review timing, private submissions, recovery and host scope. One test compares every focused exit on a sample board with the actual move list. The 15-seat handler test exercises five simultaneous requests per side, checks every stream for synchronization and simulates a reconnect.
+**Checks on Node.js 24.12.0.** All 60 automated tests passed, including a 500-question bilingual save over the host request handler. They cover connectivity, route costs, walls, movement, stale commands, team behavior, duels, bank imports, automatic portal travel, updated portraits, language selection, translated options, review timing, private submissions, recovery and host scope. One test compares every focused exit on a sample board with the actual move list. The 15-seat handler test exercises five simultaneous requests per side, checks every stream for synchronization and simulates a reconnect.
 
-The loopback checks opened real HTTP streams from Node for 5, 10 and 15 simulated phones, plus the host and projector. With two portal pairs configured, each test ran 12 team turns, totaling 30, 60 and 60 passes respectively. All streams advanced. An in-browser test checked the running host board and a separate player join using a synthetic JPEG. A 375-pixel browser test retained the selected hen, team and nickname across a language change. A wrong Hungarian choice showed the correct answer and the player’s response after respawn. Switching to English and refreshing preserved both. A real Wi-Fi router, camera capture on a phone, projection from the back row and live human play remain field tests. Use the two-phone rehearsal in the README.
+The loopback checks opened real HTTP streams from Node for 5, 10 and 15 simulated phones, plus the host and projector. With two portal pairs configured, each test ran 12 team turns, totaling 30, 60 and 60 passes respectively. All streams advanced. An in-browser test checked the running host board and a separate player join using a synthetic JPEG. A 375-pixel browser test retained the selected hen, team and nickname across a language change. A wrong Hungarian choice showed the correct answer and the player’s response after respawn. Switching to English and refreshing preserved both. A separate browser rehearsal tested saving the knowledge-only preset, choosing the third numbered hex on a 375-pixel phone layout, confirming the duel, reading the projector question and resolving two correct responses in favor of the first accepted one. The board returned automatically and the phone retained the result. A real Wi-Fi router, camera capture on a phone, projection from the back row and live human play remain field tests. Use the two-phone rehearsal in the README.
 
 ### Simulation findings
 
@@ -228,14 +238,14 @@ Each row below represents 100 bot games. The complete raw output of both four-co
 
 | Mode and order | Players | Wins by original turn position | Median finishing round | Largest route gap | Unfinished |
 | --- | ---: | --- | ---: | ---: | ---: |
-| Hunt, rotating | 3 × 5 | 34 / 32 / 34 | 11 | 0 | 0 |
-| Hunt, fixed | 3 × 5 | 46 / 22 / 30 | 11 | 0 | 2 |
-| Treasure, rotating | 3 × 5 | 22 / 48 / 30 | 13 | 0 | 0 |
-| Treasure, fixed | 3 × 5 | 8 / 19 / 73 | 12 | 0 | 0 |
-| Hunt, alternating | 2 × 5 | 60 / 40 | 10 | 0 | 0 |
-| Hunt, rotating | 5 solo | 21 / 17 / 22 / 15 / 25 | 17 | 2 | 0 |
+| Hunt, rotating | 3 × 5 | 31 / 35 / 30 | 10 | 0 | 4 |
+| Hunt, fixed | 3 × 5 | 37 / 26 / 36 | 10 | 0 | 1 |
+| Treasure, rotating | 3 × 5 | 29 / 46 / 25 | 14 | 0 | 0 |
+| Treasure, fixed | 3 × 5 | 14 / 16 / 70 | 12 | 0 | 0 |
+| Hunt, alternating | 2 × 5 | 55 / 45 | 10 | 0 | 0 |
+| Hunt, rotating | 5 solo | 28 / 15 / 19 / 27 / 11 | 17 | 2 | 0 |
 
-With a fixed sequence the last of three teams won 73 treasure matches. With rotation the same initial position won 30. The second starting position still won 48 games under rotation. A zero route gap can coexist with large differences in winning frequency. Opening advantage also warrants attention in the two-side hunt. The host can end a stalled match. The simulation cutoff has no effect on a live game.
+With a fixed sequence the last of three teams won 70 treasure matches. With rotation the same initial position won 25. The second starting position still won 46 games under rotation. A zero route gap can coexist with large differences in winning frequency. Four rotating three-team hunts reached the simulation cap. The host can end a stalled match. The simulation cutoff has no effect on a live game.
 
 ### Unequal-team experiment
 
@@ -243,16 +253,16 @@ The separate vault experiment matches seeds 90–189 across settings, alternatin
 
 | Shorter-route option | Boards with a shorter route for two | Mean round trip saved by two | Wins for two | Wins for three |
 | --- | ---: | ---: | ---: | ---: |
-| Off | 3 / 100 | 0 turns | 29 | 71 |
-| On | 100 / 100 | 2 turns | 50 | 50 |
+| Off | 3 / 100 | 0 turns | 38 | 62 |
+| On | 100 / 100 | 2 turns | 47 | 53 |
 
-For the smaller team, approximate individual 95% Wilson intervals span 21–39% without assistance and 40–60% with it. These descriptive intervals summarize two simulated proportions. Equal observed wins in one run do not establish equal chances in a human game. Before tuning the default, repeat with more seeds, additional roster ratios and distinct skill and play styles.
+For the smaller team, approximate individual 95% Wilson intervals span 29–48% without assistance and 38–57% with it. These descriptive intervals summarize two simulated proportions. Human play may have different odds. Before tuning the default, repeat with more seeds, additional roster ratios and distinct skill and play styles.
 
 The bots favor short routes, spread some teammates over unclaimed sites, shoot visible opponents, and introduce occasional random moves after round 18. Numerical bots generate imperfect guesses around the true answer, so they are suitable for rehearsing flows, not a human skill benchmark. The fixed-order experiment changes the order rule in the test harness only. A shared random stream means different in-game decisions can consume different later draws. The comparisons are descriptive.
 
 ## 7. Extension points and playtest plan
 
-- **Question bank.** Up to 200 rows with a prompt of up to 180 characters. Short answers use `["text","Question","Answer"]` with a 120-character key. Number categories are `["estimate","Question",42]` and `["history","Question",1989]`. Four-option quizzes use `["quiz","Question",["Correct","Other A","Other B","Other C"]]`. Inputs are shuffled for play. Physical tasks use `["physical","Prompt"]`. For a new category, update validation, availability, generation, private view, scoring, bots, the controller and tests as one change.
+- **Question bank.** Up to 500 rows with a prompt of up to 180 characters. Short answers use `["text","Question","Answer"]` with a 120-character key. Number categories are `["math","6 × 7",42]`, `["estimate","Question",42]` and `["history","Question",1989]`. Four-option quizzes use `["quiz","Question",["Correct","Other A","Other B","Other C"]]`. Inputs are shuffled for play. Physical tasks use `["physical","Prompt"]`. For a new category, update validation, availability, generation, private view, scoring, bots, the controller and tests as one change.
 - **Map exchange.** A JSON object has `cfg` and `walls`. Geometry is validated on import. The seed and team sizes determine the regenerated item pattern. Export exact sites separately if a future tournament requires them to survive changes in roster size or algorithm version.
 - **Room telemetry.** For the first session, count time between turns, contested moves, skipped turns, forced returns and abandoned duels. Ask each player whether they could identify their token and tell which way to move. A reasonable initial acceptance target is that every phone can join, refresh and recover without losing a seat, and every TV update is readable at the back of the room.
 - **Next experiments.** Test an equal-turn final round in two-side hunts. Compare a bow range of three and five. Compare full defender choice against a rotating subset of categories. Measure the effect of stacking and the number of long games before adding any automatic tiebreak. Preserve the current immediate-win rules as a selectable baseline.

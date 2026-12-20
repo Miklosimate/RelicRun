@@ -92,12 +92,12 @@ test('every side can score the same sites but cannot double-count them',()=>{
   assert.deepEqual(g.bags,[[0],[0]])
   g.resetPlayer(a);g.arrive(c,last);assert.equal(g.winner,0)
 })
-test('sealed RPS, tie replay, locked choices, player reset, attacker advances',()=>{
+test('sealed RPS, speed on tied hands, locked choices, player reset, attacker advances',()=>{
   const g=battle(),[a,b]=g.p
   vote(g,0,0);assert.throws(()=>vote(g,0,1))
   assert(!('votes' in g.view(b.id).duel));vote(g,1,0)
-  assert.equal(g.duel.ties,1)
-  vote(g,0,1);vote(g,1,0);assert.equal(a.at,'0,2');assert.equal(b.at,'-5,0')
+  assert.equal(g.duel,null);assert.equal(g.outcome.winner,a.id);assert.equal(g.outcome.reason,'sameHand')
+  assert.equal(a.at,'0,2');assert.equal(b.at,'-5,0')
   assert.equal(g.active,1)
 })
 test('rival stack keeps the tile when one defender loses',()=>{
@@ -134,7 +134,7 @@ test('pause blocks input and clocks, lobby resets the match, question bank valid
   g.admin({op:'bank',bank:[['estimate','Distance?',13]]})
   assert.deepEqual(g.bank,[['estimate','Distance?',13]]);assert(!g.view(1).bank)
 })
-test('multiple choice shuffles options, validates guesses and breaks ties with RPS',()=>{
+test('multiple choice shuffles options, validates guesses and breaks ties by response order',()=>{
   const g=battle('quiz')
   assert.equal(g.view(1).duel.options.length,4)
   assert.equal(g.view(1).duel.answer,undefined)
@@ -143,7 +143,7 @@ test('multiple choice shuffles options, validates guesses and breaks ties with R
   vote(g,0,answer);vote(g,1,(answer+1)%4)
   assert.equal(g.p[0].at,'0,2')
   const h=battle('quiz')
-  vote(h,0,1);vote(h,1,1);assert.equal(h.duel.type,'rps')
+  vote(h,1,1);vote(h,0,1);assert.equal(h.duel,null);assert.equal(h.outcome.winner,2)
 })
 test('all seats get exactly one turn per round and the opener rotates with three teams',()=>{
   const g=new Game()

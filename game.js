@@ -7,7 +7,7 @@ const Game = ((H,M)=>{
   const pick=a=>a[Math.floor(Math.random()*a.length)]
   const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
   function cleanBank(bank){
-    check(Array.isArray(bank)&&bank.length<=200,'Use up to 200 challenges.')
+    check(Array.isArray(bank)&&bank.length<=500,'Use up to 500 challenges.')
     return bank.map(raw=>{
       check(Array.isArray(raw),'Check the challenge category and prompt.')
       // English || Hungarian works in both CSV and the manual editor.
@@ -28,10 +28,10 @@ const Game = ((H,M)=>{
     })
   }
   function cleanQuestion(q){
-      check(Array.isArray(q)&&['history','estimate','quiz','text','physical'].includes(q[0])&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=180,'Check the challenge category and prompt.')
+      check(Array.isArray(q)&&H.contests.includes(q[0])&&q[0]!=='rps'&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=180,'Check the challenge category and prompt.')
       if(q[0]==='quiz'){
         const answers=q[2]
-        check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=65)&&
+        check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=120)&&
           new Set(answers.map(v=>v.trim().toLowerCase())).size===4,'A quiz needs four different options.')
         return [q[0],q[1].trim(),answers.map(v=>v.trim())]
       }
@@ -47,14 +47,15 @@ const Game = ((H,M)=>{
   const exact=(d,v)=>v!==undefined&&(d.type==='text'?[d.answer,d.answerHU].some(a=>a!=null&&normalize(a)===normalize(v)):v===d.answer)
   class Room {
     constructor(){
-      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,bows:true,boosts:true,physical:false,open:false,assist:true,portals:0}
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,bows:true,boosts:true,open:false,assist:true,portals:0,
+        ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
       this.p=[];this.bank=cleanBank(defaultBank);this.seq=0;this.ticket=0;this.serial=0
       this.lobby()
     }
     lobby(){
       this.phase='lobby';this.paused=false;this.duel=null;this.contested=null;this.winner=null;this.active=null
       this.round=0;this.log=[];this.draws={};this.freeze=0;this.deadline=0;this.order=[];this.turn=0
-      this.lastResult=null;this.reviews=new Map()
+      this.lastResult=null;this.reviews=new Map();this.outcome=null
       this.layout()
     }
     layout(cfg=this.cfg,custom=this.custom){
@@ -150,30 +151,29 @@ const Game = ((H,M)=>{
       if(!this.ended()&&this.p.every(x=>x.team!==this.active||x.done))this.advance()
     }
     allowed(p){return this.phase==='play'&&!this.duel&&!this.paused&&p&&!p.done&&p.team===this.active}
-    defender(p,tile){
+    defender(p,tile,available=this.available()){
       if(this.map.bases.includes(tile))return
-      const rivals=this.p.filter(x=>x.at===tile&&x.team!==p.team)
+      const rivals=this.p.filter(x=>x.at===tile&&x.team!==p.team&&H.canFight(available,p,x))
       return rivals.find(x=>x.id===this.carrier)||rivals[0]
     }
     actions(p){
       if(!this.allowed(p))return []
-      const out=[]
+      const out=[],available=this.available()
       for(let d=0;d<6;d++){
         let a=p.at, canShoot=p.bow
         const reach=({x2:2,x3:3,dash:30})[p.boost]||1
         for(let i=1;i<=Math.max(reach,p.bow?5:1);i++){
           const to=H.next(a,d)
           if(!this.graph.adj.get(a).includes(to))break
-          const rival=this.defender(p,to)
+          const rival=this.defender(p,to,available)
           if(i<=reach){
             const exit=this.graph.land(to)
-            const guard=rival||(exit!==to?this.defender(p,exit):undefined)
+            const guard=rival||(exit!==to?this.defender(p,exit,available):undefined)
             out.push({d,to,i,op:'move',target:guard?.id,exit:exit===to?undefined:exit})
           }
-          if(rival){
-            if(canShoot&&i<=5)out.push({d,to,i,op:'shoot',target:rival.id})
-            break
-          }
+          const target=canShoot&&i<=5&&this.defender(p,to,['bow'])
+          if(target)out.push({d,to,i,op:'shoot',target:target.id})
+          if(rival)break
           // Allies can travel together. Any occupied hex stops an arrow.
           if(this.p.some(x=>x.at===to))canShoot=false
           a=to
@@ -210,11 +210,20 @@ const Game = ((H,M)=>{
       if(this.carrier===p.id){this.chest=p.at;this.carrier=null}
       p.at=this.map.bases[p.team];p.warp=null;p.boost='';p.bow=false
     }
+    available(){
+      return H.contests.filter(t=>this.cfg[t]&&(t==='rps'||t==='math'||this.bank.some(q=>q[0]===t)))
+    }
     actsFor(a,b){
-      const types=['rps','math']
-      for(const type of ['history','estimate','quiz','text','physical'])
-        if(this.bank.some(q=>q[0]===type)&&(type!=='physical'||(this.cfg.physical&&!a.auto&&a.kind!=='bot'&&b&&!b.auto&&b.kind!=='bot')))types.push(type)
-      return types
+      return this.available().filter(t=>H.canFight([t],a,b))
+    }
+    fallback(d){
+      const options=this.actsFor(this.who(d.a),this.who(d.b))
+      return options.find(t=>t!=='physical')||(d.type==='choose'?options[0]:undefined)
+    }
+    switchGame(d){
+      const type=this.fallback(d)
+      if(type)this.challenge(this.who(d.a),this.who(d.b),type)
+      else this.finish(null,'skipped')
     }
     perform(p,m){
       check(this.allowed(p)&&m.turn===this.turn,'This turn is no longer available.')
@@ -237,11 +246,11 @@ const Game = ((H,M)=>{
       }
       this.done(p)
     }
-    // Preserve the intended entrance across defender choice, ties and retries.
-    contest(p,b,entry){
+    // Keep the intended entrance through both fights on a guarded portal.
+    contest(p,b,entry,followup=false){
       this.contested=entry
       this.left=this.deadline?Math.max(3000,this.deadline-Date.now()):0
-      this.duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',ties:0,votes:{},prompt:b.name+' chooses the contest.'}
+      this.duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',followup,votes:{},prompt:b.name+' chooses the contest.'}
       this.deadline=Date.now()+15000;this.nextBot=Date.now()+750
       this.record(p.name+' challenged '+b.name+'.','duel','Párbaj · '+p.name+' és '+b.name)
     }
@@ -263,9 +272,10 @@ const Game = ((H,M)=>{
       check(this.actsFor(a,p).includes(m.type),'That category is unavailable.')
       this.challenge(a,p,m.type)
     }
-    challenge(a,b,type,ties=0){
+    challenge(a,b,type){
+      check(this.actsFor(a,b).includes(type),'That category is unavailable.')
       let prompt='Choose a hand in secret.',answer,options,promptHU,optionsHU,answerHU
-      if(type==='math'){
+      if(type==='math'&&!this.bank.some(q=>q[0]==='math')){
         const x=6+Math.floor(Math.random()*17), y=3+Math.floor(Math.random()*10), z=Math.floor(Math.random()*27)
         prompt=x+' × '+y+' + '+z+' = ?';answer=x*y+z
       }else if(type!=='rps'){
@@ -279,7 +289,7 @@ const Game = ((H,M)=>{
           answer=indices.indexOf(0)
         }else if(type==='text')answerHU=row[3]?.answer
       }
-      this.duel={id:++this.ticket,a:a.id,b:b.id,type,prompt,promptHU,answer,answerHU,options,optionsHU,ties,votes:{}}
+      this.duel={id:++this.ticket,a:a.id,b:b.id,type,prompt,promptHU,answer,answerHU,options,optionsHU,votes:{}}
       this.deadline=Date.now()+(type==='physical'?60000:25000)
       this.nextBot=Date.now()+1200
       this.record(a.name+' vs '+b.name+' • Contest started.','duel',a.name+' és '+b.name+' párbaja elkezdődött.')
@@ -315,42 +325,67 @@ const Game = ((H,M)=>{
       check(d.type!=='choose','Waiting for the defender.')
       if(d.type==='physical'){
         check(m.op==='switch','The host decides this challenge.')
-        this.challenge(this.who(d.a),this.who(d.b),'rps');return
+        this.switchGame(d);return
       }
       check(!(p.id in d.votes),'Answer already locked.')
       check(m.op==='answer'&&(d.type==='rps'?valid(m.value,0,2):d.type==='quiz'?valid(m.value,0,3):d.type==='text'?typeof m.value==='string'&&m.value.trim()&&m.value.length<=120:Number.isFinite(m.value)&&Math.abs(m.value)<=1e12),'Enter a valid guess.')
+      // Accepted commands are processed serially, even in the same millisecond.
+      // Record the actual first seat, never infer arrival from numeric object keys.
+      d.first??=p.id
       d.votes[p.id]=m.value
       if(Object.keys(d.votes).length<2)return
       const x=d.votes[d.a],y=d.votes[d.b],rps=d.type==='rps'
-      const diff=rps?(x-y+3)%3:['quiz','text'].includes(d.type)?Number(exact(d,x))-Number(exact(d,y)):Math.abs(y-d.answer)-Math.abs(x-d.answer)
-      const winner=diff===0?null:(rps?diff===1:diff>0)?d.a:d.b
+      const binary=['quiz','text'].includes(d.type)
+      const dx=Math.abs(x-d.answer),dy=Math.abs(y-d.answer)
+      const delta=rps?(x-y+3)%3:binary?Number(exact(d,x))-Number(exact(d,y)):dy-dx
+      // Account for rounding in symmetric decimal guesses.
+      const equal=delta===0||(!rps&&!binary&&dx>0&&dy>0&&Math.abs(delta)<=4*Number.EPSILON*Math.max(dx,dy))
+      const winner=equal?d.first:(rps?delta===1:delta>0)?d.a:d.b
+      const why=equal?(rps?'sameHand':binary?(exact(d,x)?'bothRight':'bothWrong'):'sameDistance')
+        :rps?'hands':binary?'correct':exact(d,d.votes[winner])?'exact':'closer'
       this.review(d,winner)
-      if(diff===0){
-        if(d.ties>=2){this.finish(null,'Draw after three ties.');return}
-        this.challenge(this.who(d.a),this.who(d.b),'rps',d.ties+1)
-        this.record('Tie! Break it with rock, paper, scissors.','duel','Döntetlen! Kő, papír, olló dönt.')
-      }else this.finish(winner,rps?choices[x]+' vs '+choices[y]+'.':'')
+      this.finish(winner,why)
     }
     finish(winner,reason){
       const d=this.duel,a=this.who(d.a),b=this.who(d.b)
       const entry=this.contested??b.at
       this.contested=null;this.duel=null;this.deadline=this.left?Date.now()+this.left:0
+      const loser=winner?(winner===a.id?b.id:a.id):null
+      const huHands=['Kő','Papír','Olló']
+      const hands=d.type==='rps'&&Object.keys(d.votes).length===2?[d.votes[d.a],d.votes[d.b]]:undefined
+      const why={
+        bothRight:['Both correct. First answer wins.','Mindkét válasz helyes. A gyorsabb nyert.'],
+        bothWrong:['Both incorrect. First answer wins.','Mindkét válasz hibás. A gyorsabb nyert.'],
+        sameDistance:['Equally close. First answer wins.','Azonos eltérés. A gyorsabb nyert.'],
+        correct:['Only correct answer.','Egyedül válaszolt helyesen.'],
+        exact:['Exact answer.','Pontosan eltalálta.'],
+        closer:['Closer to the correct answer.','Közelebb járt a helyes válaszhoz.'],
+        judge:['The host chose the winner.','A játékvezető döntött.'],
+        void:['The host cancelled the duel.','A játékvezető törölte a párbajt.'],
+        skipped:['No alternative game available.','Nincs másik választható játék.'],
+        time:winner?['Only one answer arrived in time.','Csak egy válasz érkezett időben.']:['Neither player answered in time.','Egyik játékos sem válaszolt időben.']
+      }
+      if(reason==='hands'){
+        const win=d.votes[winner],lose=d.votes[loser]
+        why.hands=[choices[win]+' beats '+choices[lose].toLowerCase()+'.',['A kő legyőzi az ollót.','A papír legyőzi a követ.','Az olló legyőzi a papírt.'][win]]
+      }
+      if(reason==='sameHand')why.sameHand=[choices[hands[0]]+' vs '+choices[hands[0]]+'. First to lock in wins.',huHands[hands[0]]+' és '+huHands[hands[0]].toLowerCase()+'. A gyorsabb nyert.']
+      const [text,hu]=why[reason]
+      this.outcome={id:d.id,type:d.type,a:d.a,b:d.b,winner,loser,reason,text,hu,hands}
       if(winner){
-        const lost=winner===a.id?b:a, dest=b.at
+        const lost=this.who(loser),dest=b.at
         this.resetPlayer(lost)
-        const hands=['Kő','Papír','Olló']
-        const why=d.type==='rps'&&Object.keys(d.votes).length===2?hands[d.votes[d.a]]+' és '+hands[d.votes[d.b]]+'.':reason==='Time expired.'?'Lejárt az idő.':reason==='Host decision.'?'A játékvezető döntött.':''
-        this.record(this.who(winner).name+' wins! '+lost.name+' goes home. '+reason,'duel',this.who(winner).name+' nyert! '+lost.name+' visszakerült a rajthoz. '+why)
+        this.record(this.who(winner).name+' wins! '+text+' '+lost.name+' goes home.','duel',this.who(winner).name+' nyert! '+hu+' '+lost.name+' visszakerült a rajthoz.')
         if(winner===a.id){
           if(this.defender(a,dest))this.record('Other defenders still hold the hex.','duel','A mezőn még vannak védők.')
           else{
             // If both ends were defended, clear the entrance before the exit.
             const next=this.defender(a,this.graph.land(entry))
-            if(next)return this.contest(a,next,entry)
+            if(next)return this.contest(a,next,entry,true)
             this.step(a,entry)
           }
         }
-      }else this.record(reason+' Both stay put.','duel',(reason==='Time expired.'?'Lejárt az idő.':reason==='Host cancelled the duel.'?'A játékvezető törölte a párbajt.':'Három döntetlen.')+' Mindketten a helyükön maradnak.')
+      }else this.record(text+' Both stay put.','duel',hu+' Mindketten a helyükön maradnak.')
       this.done(a)
     }
     setConfig(m){
@@ -358,7 +393,7 @@ const Game = ((H,M)=>{
       for(const k of Object.keys(c))if(Object.hasOwn(m.cfg||{},k))c[k]=m.cfg[k]
       check(valid(c.radius,4,7)&&valid(c.count,1,6)&&valid(c.seed,0,999999)&&
         [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
-        [0,15,30,45,60,90].includes(c.seconds)&&valid(c.portals,0,6)&&['bows','boosts','physical','open','assist'].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
+        [0,15,30,45,60,90].includes(c.seconds)&&valid(c.portals,0,6)&&['bows','boosts','open','assist',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
       let custom=m.walls===undefined?(this.cfg.radius===c.radius&&c.seed===this.cfg.seed?this.custom:null):m.walls
       if(Array.isArray(m.walls)){
         c.open=!m.walls.length
@@ -383,13 +418,13 @@ const Game = ((H,M)=>{
       }
       if(m.op==='skip'){
         check(this.phase==='play'&&!this.paused,'Resume the game first.')
-        if(this.duel)this.finish(null,'Host cancelled the duel.')
+        if(this.duel)this.finish(null,'void')
         else{this.record(this.label(this.active)+' ended the turn.','move','Vége a körnek · '+this.label(this.active,true));this.advance()}
         return
       }
       if(m.op==='judge'){
         check(this.duel?.type==='physical'&&m.duel===this.duel.id&&!this.paused&&[this.duel.a,this.duel.b].includes(m.id),'No such contest.')
-        this.finish(m.id,'Host decision.');return
+        this.finish(m.id,'judge');return
       }
       if(m.op==='takeover'){
         const p=this.who(m.id)
@@ -415,7 +450,14 @@ const Game = ((H,M)=>{
           p.team=m.team;this.layout();break
         }
         case 'balance':this.balance();break
-        case 'bank':this.bank=cleanBank(m.bank);this.draws={};break
+        case 'bank':{
+          const bank=cleanBank(m.bank)
+          if(m.enabled!==undefined){
+            check(Array.isArray(m.enabled)&&m.enabled.every(t=>H.contests.includes(t)),'Check the game settings.')
+            for(const type of H.contests)this.cfg[type]=m.enabled.includes(type)
+          }
+          this.bank=bank;this.draws={};break
+        }
         case 'demo':
           check(!this.p.length,'Clear seats before starting the demo.')
           this.add('You',0,'local')
@@ -463,11 +505,11 @@ const Game = ((H,M)=>{
       const d=this.duel
       if(this.deadline&&now>=this.deadline){
         if(d){
-          if(d.type==='physical'||d.type==='choose')this.challenge(this.who(d.a),this.who(d.b),'rps')
+          if(d.type==='physical'||d.type==='choose')this.switchGame(d)
           else{
             const winner=+Object.keys(d.votes)[0]||null
             this.review(d,winner,true)
-            this.finish(winner,'Time expired.')
+            this.finish(winner,'time')
           }
         }else{this.record(this.label(this.active)+' ran out of time.','move','Lejárt az idő · '+this.label(this.active,true));this.advance()}
         return true
@@ -479,10 +521,13 @@ const Game = ((H,M)=>{
         if(d.type==='choose'){
           const defender=this.who(d.b)
           if(!auto(defender))return false
-          this.choose(defender,{duel:d.id,type:pick(this.actsFor(this.who(d.a),defender))})
+          const options=this.actsFor(this.who(d.a),defender)
+          if(!options.length)this.finish(null,'skipped')
+          else this.choose(defender,{duel:d.id,type:pick(options)})
           return true
         }
-        const p=this.p.find(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
+        const ready=this.p.filter(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
+        const p=ready.length>1?pick(ready):ready[0]
         if(!p)return false
         if(d.type==='physical')this.vote(p,{duel:d.id,op:'switch'})
         else{
@@ -505,8 +550,9 @@ const Game = ((H,M)=>{
         bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,paused:this.paused,
         winner:this.winner,active:this.active,order:this.order,log:this.log,
         ms:this.deadline?Math.max(0,this.deadline-(this.paused?this.freeze:Date.now())):null,
-        result:this.resultView(forId,host),
-        duel:d?{categories,id:d.id,a:d.a,b:d.b,type:d.type,prompt:d.prompt,promptHU:d.promptHU,options:d.options,optionsHU:d.optionsHU,locked:Object.keys(d.votes).map(Number),ties:d.ties}:null,
+        available:this.available(),outcome:this.outcome,result:this.resultView(forId,host),
+        duel:d?{categories,id:d.id,a:d.a,b:d.b,type:d.type,prompt:d.prompt,promptHU:d.promptHU,options:d.options,optionsHU:d.optionsHU,locked:Object.keys(d.votes).map(Number),
+          followup:d.followup,fallback:['choose','physical'].includes(d.type)?this.fallback(d):undefined}:null,
         me:forId,host,bank:host&&this.phase==='lobby'?this.bank:undefined}
     }
   }

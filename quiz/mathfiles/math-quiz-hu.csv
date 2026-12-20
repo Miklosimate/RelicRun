@@ -1,0 +1,101 @@
+Type,Question,Correct answer,Option A,Option B,Option C,Option D
+quiz,"Mik a gyökei az x² − 5x + 6 = 0 egyenletnek?",C,1 és 6,-2 és -3,2 és 3,-1 és -6
+text,"Mennyi a 2x² − 3x − 5 = 0 másodfokú egyenlet diszkriminánsa?",49,,,,
+quiz,"Hány valós megoldása van az x² + 4x + 5 = 0 egyenletnek?",D,Kettő,Végtelen sok,Egy,Nincs
+text,"Mennyi a 2x² − 6x + 1 = 0 egyenlet gyökeinek összege?",3,,,,
+text,"Mennyi a 3x² + 5x − 12 = 0 egyenlet gyökeinek szorzata?",-4,,,,
+text,"Oldd meg az egyenletet: |2x − 3| = 7.",-2 és 5,,,,
+quiz,"Mi az x² − 9 < 0 egyenlőtlenség megoldása?",B,x < 3,-3 < x < 3,x > -3,x < -3 vagy x > 3
+text,"Oldd meg a valós számok halmazán: √(x + 7) = x + 1.",2,,,,
+text,"Oldd meg az egyenletrendszert: x + y = 7 és x − y = 1.","x = 4, y = 3",,,,
+quiz,"Melyik az a³ − b³ helyes szorzattá alakítása?",A,(a − b)(a² + ab + b²),(a − b)³,(a + b)(a² − ab + b²),(a − b)(a² − ab + b²)
+text,"Egyszerűsítsd: (x² − 4)/(x − 2), ahol x ≠ 2.",x + 2,,,,
+text,"Oldd meg a valós számok halmazán: x⁴ − 5x² + 4 = 0.","-2, -1, 1, 2",,,,
+quiz,"Mi a |x| > 2 egyenlőtlenség megoldása?",B,-2 < x < 2,x < -2 vagy x > 2,x > 2,x < -2
+text,"Oldd meg: 2^x = 32.",5,,,,
+quiz,"Mennyi log₂ 64?",C,5,4,6,8
+text,"Mennyi log₁₀ 0,001?",-3,,,,
+text,"Oldd meg: log₃(x − 1) = 2.",10,,,,
+quiz,"Mivel egyenlő log a + log b (a, b > 0)?",B,log(a)·log(b),log(ab),log(a/b),log(a + b)
+text,"Oldd meg: 9^x = 27.",3/2,,,,
+quiz,"Mi az f(x) = √(x − 3)/(x − 5) függvény értelmezési tartománya?",D,x > 5,x ≥ 3,Minden valós szám,x ≥ 3 és x ≠ 5
+text,"Mennyi az f(x) = x² − 6x + 5 függvény minimumértéke?",-4,,,,
+quiz,"Melyik az f(x) = 2x + 3 függvény inverze?",D,2x − 3,1/(2x + 3),(x + 3)/2,(x − 3)/2
+text,"Ha f(x) = x² − 1 és g(x) = 2x, mennyi f(g(3))?",35,,,,
+text,"Oldd meg: log₂ x + log₂ (x − 2) = 3.",4,,,,
+text,"Egy számtani sorozat első tagja 3, differenciája 4. Mennyi a 10. tagja?",39,,,,
+text,"Mennyi az első 50 pozitív egész szám összege?",1275,,,,
+quiz,"Egy mértani sorozat első tagja 2, hányadosa 3. Mennyi az 5. tagja?",C,54,486,162,32
+text,"Mennyi az 1 + 1/2 + 1/4 + 1/8 + … végtelen mértani sor összege?",2,,,,
+quiz,"Mikor konvergens a végtelen mértani sor?",C,|q| > 1,q ≠ 0,|q| < 1,q > 1
+text,"Egy számtani sorozat harmadik tagja 7, hetedik tagja 19. Mennyi a 10. tagja?",28,,,,
+text,"Mennyi az 1, 2, 4, 8, … mértani sorozat első 8 tagjának összege?",255,,,,
+estimate,"100 000 Ft-ot teszünk be 5%-os éves kamatra, a kamatot évente tőkésítik. Hány forintunk lesz 2 év múlva?",110250,,,,
+quiz,"Mennyi sin 45°?",C,1/2,1,√2/2,√3/2
+quiz,"Hány radián a 135°?",A,3π/4,5π/6,2π/3,3π/2
+quiz,"Melyik azonosság helyes?",D,tan²x + 1 = sin²x,cos 2x = cos²x + sin²x,sin(x + y) = sin x + sin y,sin 2x = 2 sin x cos x
+quiz,"Mivel egyenlő cos 2x?",B,1 + 2sin²x,1 − 2sin²x,2 sin x cos x,sin²x − cos²x
+text,"Oldd meg a [0°; 180°] intervallumon: sin x = 1/2.",30° és 150°,,,,
+text,"Oldd meg a [0°; 360°) intervallumon: cos x = −1/2.",120° és 240°,,,,
+text,"Oldd meg a [0; 2π) intervallumon: 2sin²x − sin x − 1 = 0.","π/2, 7π/6, 11π/6",,,,
+text,"Egy háromszögben a = 7, b = 8 és a közbezárt szög γ = 60°. Mekkora a c oldal?",√57,,,,
+text,"Egy háromszögben α = 30°, β = 90° és a = 5. Mekkora a b oldal?",10,,,,
+text,"Mekkora a területe annak a háromszögnek, amelynek két oldala 6 és 8, a közbezárt szög pedig 30°?",12,,,,
+quiz,"Mennyi a tangens függvény periódusa?",A,π,4π,π/2,2π
+text,"Mennyi az f(x) = 3sin(2x) függvény legkisebb pozitív periódusa?",π,,,,
+text,"Ha sin α = 3/5 és α hegyesszög, mennyi tg α?",3/4,,,,
+text,"Egy háromszög egyik oldala 10, a szemközti szöge 30°. Mekkora a háromszög köré írt kör sugara?",10,,,,
+quiz,"Mennyi a hatszög belső szögeinek összege?",A,720°,360°,540°,900°
+text,"Hány átlója van egy konvex tízszögnek?",35,,,,
+text,"Egy derékszögű háromszög átfogóját a hozzá tartozó magasság talppontja 4 és 9 hosszú szakaszokra osztja. Milyen hosszú ez a magasság?",6,,,,
+text,"Egy körben egy ív középponti szöge 80°. Mekkora az ugyanazon az íven nyugvó kerületi szög?",40°,,,,
+text,"Mekkora a területe a 6 egység oldalú szabályos háromszögnek?",9√3,,,,
+text,"Mekkora a 3, 4, 5 oldalú derékszögű háromszög beírt körének sugara?",1,,,,
+text,"Egy kör sugara 5, a P pont 13 egységre van a középponttól. Milyen hosszú a P-ből a körhöz húzott érintőszakasz?",12,,,,
+text,"Mekkora a területe a 13, 14, 15 oldalú háromszögnek?",84,,,,
+text,"Milyen hosszú egy 6 sugarú kör 60°-os középponti szögéhez tartozó íve?",2π,,,,
+quiz,"Mi a háromszög köré írt körének középpontja?",A,Az oldalfelező merőlegesek metszéspontja,A szögfelezők metszéspontja,A magasságvonalak metszéspontja,A súlyvonalak metszéspontja
+quiz,"Mekkora az A(1; 2) és B(4; 6) pontok távolsága?",A,5,25,√7,7
+quiz,"Melyik a P(2; −3) és Q(8; 5) pontok felezőpontja?",B,(6; 2),(5; 1),(10; 2),(3; 4)
+text,"Mi az egyenlete annak a körnek, amelynek középpontja (2; −1), sugara 3?",(x − 2)² + (y + 1)² = 9,,,,
+text,"Add meg az x² + y² − 4x + 6y − 3 = 0 kör középpontját és sugarát.","középpont (2; -3), sugár 4",,,,
+text,"Mennyi az a = (2; 3) és b = (4; −1) vektorok skaláris szorzata?",5,,,,
+text,"Mekkora a v = (3; −4) vektor hossza?",5,,,,
+quiz,"Mikor merőleges egymásra két nullvektortól különböző vektor?",D,Ha a hosszuk egyenlő,Ha a koordinátáik egyenlők,Ha az összegük a nullvektor,Ha skaláris szorzatuk 0
+text,"Mi az egyenlete annak az egyenesnek, amely átmegy a (0; 1) ponton és merőleges az y = 2x + 3 egyenesre?",y = -x/2 + 1,,,,
+text,"Milyen messze van az origó a 3x + 4y − 10 = 0 egyenestől?",2,,,,
+text,"Hol metszi egymást az y = x + 1 és az y = −x + 5 egyenes?",(2; 3),,,,
+text,"Mekkora az r = 3, m = 4 méretű forgáskúp térfogata?",12π,,,,
+quiz,"Mekkora a 3 sugarú gömb térfogata?",B,108π,36π,12π,27π
+text,"Mekkora a 6 egység alapélű, 5 egység magasságú négyzet alapú gúla térfogata?",60,,,,
+text,"Milyen hosszú a 2 egység élű kocka testátlója?",2√3,,,,
+text,"Mekkora a felszíne az r = 2, m = 5 méretű forgáshengernek?",28π,,,,
+text,"Hányféleképpen rakhatunk sorba 5 különböző könyvet egy polcon?",120,,,,
+text,"Mennyi C(8; 3), azaz 8 elemből hányféleképpen választhatunk ki 3-at?",56,,,,
+text,"Hányféleképpen rendezhetjük sorba a LEVEL szó betűit?",30,,,,
+text,"Hány olyan háromjegyű szám van, amelyben a számjegyek mind különbözők?",648,,,,
+text,"10 ember mindegyike pontosan egyszer kezet fog mindenkivel. Hány kézfogás történik?",45,,,,
+text,"Mi az x³ együtthatója az (x + 2)⁵ kifejtésében?",40,,,,
+quiz,"Két szabályos dobókockával dobunk. Mennyi a valószínűsége, hogy az összeg 7?",D,1/12,1/9,7/36,1/6
+text,"Háromszor feldobunk egy érmét. Mennyi a valószínűsége, hogy legalább egyszer fej lesz?",7/8,,,,
+estimate,"Hány különböző húzás lehetséges az ötöslottón (90 számból 5-öt húznak ki)?",43949268,,,,
+text,"Mennyi a 2, 4, 4, 6, 9 számok átlaga?",5,,,,
+text,"Mennyi a 3, 7, 1, 9, 5, 8 számok mediánja?",6,,,,
+text,"Mennyi a 2, 4, 4, 4, 5, 5, 7, 9 adatsor szórása?",2,,,,
+text,"Egy 52 lapos francia kártyacsomagból visszatevés nélkül két lapot húzunk. Mennyi a valószínűsége, hogy mindkettő ász?",1/221,,,,
+quiz,"Mennyi egy szabályos dobókocka dobásának várható értéke?",A,"3,5",21,4,3
+text,"Egy egyszerű gráfnak 6 csúcsa van, és minden csúcsának a foka 3. Hány éle van a gráfnak?",9,,,,
+text,"Hány éle van a 8 csúcsú teljes gráfnak?",28,,,,
+text,"Egy termék árát először 20%-kal megemelték, majd az új árat 20%-kal csökkentették. Az eredeti ár hány százaléka a végső ár?",96%,,,,
+text,"Az egyik cső 6 óra alatt, a másik 3 óra alatt tölti meg a medencét. Hány óra alatt töltik meg együtt?",2,,,,
+text,"5 szám átlaga 8. Hozzávesszük a hatodik számot, a 14-et. Mennyi lesz a 6 szám átlaga?",9,,,,
+quiz,"Melyik állítás a „Ha egy szám osztható 6-tal, akkor osztható 3-mal” állítás megfordítása?",D,"Ha egy szám nem osztható 6-tal, akkor nem osztható 3-mal","Ha egy szám nem osztható 3-mal, akkor nem osztható 6-tal","Egy szám akkor és csak akkor osztható 6-tal, ha osztható 3-mal","Ha egy szám osztható 3-mal, akkor osztható 6-tal"
+text,"Egy 30 fős osztályban 18-an focizanak, 15-en kosaraznak, 5-en egyiket sem sportolják. Hányan sportolják mindkettőt?",8,,,,
+quiz,"Az f(x) = x² függvény grafikonját 3 egységgel jobbra és 2 egységgel lefelé toljuk. Mi az új függvény hozzárendelési szabálya?",C,g(x) = (x + 3)² + 2,g(x) = (x − 3)² + 2,g(x) = (x − 3)² − 2,g(x) = (x + 3)² − 2
+quiz,"Mennyi lnko(48; 180)?",C,24,6,12,36
+text,"Mennyi lkkt(12; 18)?",36,,,,
+text,"Hány pozitív osztója van a 36-nak?",9,,,,
+quiz,"Az alábbi számok közül melyik prím?",A,59,91,57,51
+text,"Ha |A| = 12, |B| = 9 és |A ∩ B| = 4, mennyi |A ∪ B|?",17,,,,
+quiz,"Mi a tagadása a „minden x-re igaz P” állításnak?",B,Minden x-re hamis P,"Van olyan x, amelyre P hamis",Pontosan egy x-re igaz P,"Van olyan x, amelyre P igaz"
+text,"Mennyi maradékot ad 2¹⁰ 7-tel osztva?",2,,,,
