@@ -131,9 +131,13 @@ nav button.on{border-bottom-color:var(--sun);color:var(--sun)}
 .versus em{color:var(--sun);font-size:22px;font-weight:900}
 .shade{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:#030f20b8;backdrop-filter:blur(8px);padding:14px}
 .dialog{width:min(490px,100%);max-height:93vh;max-height:93dvh;padding:25px;gap:18px;background:linear-gradient(145deg,#172e42,#0b1e31)}
-.dialog.editor{width:min(1120px,100%)}
-.editLayout{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:24px}
-#canvas{height:min(68vh,660px);touch-action:none;user-select:none}
+.dialog.editor{width:min(1450px,100%)}
+.setupLayout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(350px,.92fr);align-items:start;gap:24px;min-height:0}
+.setupMap,.setupConfig{min-width:0}
+.setupConfig{padding:0}
+.setupConfig>.panel{flex-shrink:0}
+#canvas{height:min(50vh,520px);touch-action:none;user-select:none}
+.editingDisabled{opacity:.82}
 .edge{cursor:crosshair}
 .edge:hover{stroke:#99fff1}
 .editorTools{align-self:center;gap:18px}
@@ -170,7 +174,7 @@ input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:var(--aqua)}
 @media(max-width:1110px){.tools .practice{display:none}header{padding-inline:2vw}nav{gap:10px}nav button{font-size:13px}nav button svg{display:none}.main{grid-template-columns:minmax(0,1fr) 326px}.legend{gap:14px}.legend span{font-size:13px}.brand{font-size:24px}}
 @media(max-width:840px){header{height:auto;flex-wrap:wrap;padding:9px 14px 0;gap:4px}.tools{gap:2px}.tools button{padding-inline:8px;font-size:12px}.tools .square{width:32px}.brand{font-size:21px;gap:3px}.brand svg{width:34px;height:42px}
 nav{order:3;justify-content:space-between;width:100%;height:44px}.shell{overflow:visible;height:auto}.main{display:flex;flex-direction:column;padding:14px;gap:20px}.arena{height:min(88vw,65vh)}.legend{padding:4px 12px;margin-top:5px;gap:10px}.legend span{font-size:12px;gap:3px}.legend svg{width:23px}
-.panel .list{flex:auto;max-height:48vh}.editLayout{display:block}#canvas{height:min(75vw,51vh)}.dialog{padding:18px;gap:14px}.editorTools{gap:12px}.empty{padding:15px}.main>.panel{width:min(100%,520px);margin:auto}.seg button{font-size:13px;padding:6px}.dialog.editor{width:min(100%,600px)}.tools .outline svg{display:none}}
+.panel .list{flex:auto;max-height:48vh}.setupLayout{grid-template-columns:1fr;gap:14px}.setupConfig{max-height:none;overflow:visible;padding:0}#canvas{height:min(75vw,51vh)}.dialog{padding:18px;gap:14px}.editorTools{gap:12px}.empty{padding:15px}.main>.panel{width:min(100%,520px);margin:auto}.seg button{font-size:13px;padding:6px}.dialog.editor{width:min(100%,700px)}.tools .outline svg{display:none}}
 @media(max-width:400px){.picker{gap:4px}.picker svg{width:39px}.phone .panel{padding:15px}.tools .quiet:nth-last-child(3){display:none}.inventory svg{width:23px}.phone{padding:10px}.row{gap:6px}.dialog{padding:14px}.phone .pad button{width:68px}.seg button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .compact section{display:flex;align-items:center;justify-content:space-between;padding:3px 4px;gap:4px}

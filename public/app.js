@@ -144,14 +144,15 @@ function receive(packet){
   if(before?.phase!==s.phase){closePanel();phoneMap=false}
   if(profileId&&(!player(profileId)||(s.duels||[]).some(d=>[d.a,d.b].includes(profileId))))closePanel()
   if(s.log[0]&&before&&before.log[0]?.n!==s.log[0].n)sound(s.log[0].kind)
-  if(sheet==='settings'&&$('#playerPlan')){
+  if(sheet==='setup'&&$('#playerPlan')){
     $('#playerPlan').textContent=playerPlanSummary()
     const generate=$('[data-do="generate"]');if(generate)generate.disabled=s.p.length<2
   }
   if(sheet==='seats')seats()
-  if(sheet==='editor'&&$('#metrics')){
+  if(sheet==='setup'&&$('#metrics')){
     $('#metrics').innerHTML=balanceText()
-    if(!historyStack.length&&!paint&&before?.map!==s.map){walls=new Set(s.map.walls);drawEditor()}
+  if(!wallDraftDirty()&&!paint&&before?.map!==s.map){walls=new Set(s.map.walls);historyStack=[]}
+  drawEditor()
   }
   deadline=Date.now()+s.ms
   if((phone&&!s.me)||sheet==='local'||sheet==='profile'){
@@ -174,11 +175,11 @@ function brand(){
 }
 function header(){
   const lobby=s.phase==='lobby'
-  return `<header>${brand()}${admin&&!projectorOnly?`<nav>${btn('room',icon('home')+tr('Game room'),'on')}${btn('editor',icon('maze')+tr('Maze editor'),'',lobby?'':'disabled')}${btn('bank',icon('swords')+tr('Challenges'),'',lobby?'':'disabled')}</nav>`:''}
+  return `<header>${brand()}${admin&&!projectorOnly?`<nav>${btn('room',icon('home')+tr('Game room'),'on')}${btn('setup',icon('gear')+tr('Setup'))}${btn('bank',icon('swords')+tr('Challenges'),'',lobby?'':'disabled')}</nav>`:''}
   <div class="tools">${languageMenu()}${offline?`<span class="practice">${tr('Practice')}</span>`:''}<small id="network">${esc(tr(connection))}</small>${ib('help','help',tr('How to play'),'quiet')}${ib('audio',muted?'mute':'sound',muted?tr('Turn sound on'):tr('Mute sound'),'quiet')}${projectorOnly?ib('fullscreen','expand',tr('Full screen')):btn('project',icon('tv')+tr('Projector'),'outline')}${offline&&projectorOnly?ib('back','back',tr('Back to controls')):''}</div></header>`
 }
 function settingsLine(){
-  return `<div class="spread rules"><div>${art(s.cfg.goal==='hunt'?0:'chest',40)}<div><strong>${goal()}</strong><small>${s.cfg.teams?s.cfg.teams+localize(' teams',' csapat'):tr('Free-for-all')} · ${s.cfg.goal==='hunt'?s.cfg.count+localize(' relics',' ereklye'):tr('Bring it home')} · ${s.cfg.seconds?s.cfg.seconds+localize('s',' mp'):tr('Untimed')}</small></div></div>${!projectorOnly?ib('settings','gear',tr('Game settings')):''}</div>`
+  return `<div class="spread rules"><div>${art(s.cfg.goal==='hunt'?0:'chest',40)}<div><strong>${goal()}</strong><small>${s.cfg.teams?s.cfg.teams+localize(' teams',' csapat'):tr('Free-for-all')} · ${s.cfg.goal==='hunt'?s.cfg.count+localize(' relics',' ereklye'):tr('Bring it home')} · ${s.cfg.seconds?s.cfg.seconds+localize('s',' mp'):tr('Untimed')}</small></div></div></div>`
 }
 function qr(large=false){
   if(offline)return ''
@@ -624,9 +625,17 @@ function playerPlanSummary(){
 }
 function settings(){
   const c=s.cfg
-  sheet='settings'
+  sheet='setup'
+  walls=new Set(s.map.walls)
+  historyStack=[]
   const plan=s.p.length>=2?Hex.playerPlan(s.p.length):null
-  modal(tr('Game settings'),`<form id="config"><section class="panel"><h3>${localize('Generate from joined players','Generálás a csatlakozott játékosokból')}</h3>
+  modal(tr('Setup'),`<div class="setupLayout"><div class="setupMap">
+    <div id="canvas"></div><div class="editorTools"><p>${tr('Tap or drag across an edge to draw a wall. Start on a wall to erase it.')}</p>
+    <div class="seg">${btn('undo',icon('undo',16)+tr('Undo'))}${btn('clear',tr('Clear'))}${btn('shuffle',icon('dice',16)+tr('New maze'))}</div>
+    <div class="seg">${btn('exportMap',tr('Export'))}${btn('importMap',tr('Import'))}<input hidden type="file" id="readMap" accept=".json"></div>
+    ${btn('apply',icon('tick')+' '+tr('Save wall layout'),'wide primary')}<small id="pending"></small>
+    <div id="metrics">${balanceText()}</div></div></div>
+    <form id="config" class="setupConfig"><section class="panel"><h3>${localize('Generate from joined players','Generálás a csatlakozott játékosokból')}</h3>
     <p id="playerPlan">${playerPlanSummary()}</p>
     <small>${localize('Gems: 1.4 per player on the largest team, rounded up. Treasure Run keeps its single chest. The board uses about 5 tiles per joined player (minimum 37), rounded up to a full hexagon. Applying calculates teams, tiles and gems, replaces the map, and uses the settings selected below, including no walls.','Drágakövek: a legnagyobb csapat létszámának 1,4-szerese, felfelé kerekítve. A Kincsfutamban egy láda marad. A tábla játékosonként körülbelül 5 mezős (minimum 37), teljes hatszögre kerekítve. Az alkalmazás kiszámítja a csapatokat, mezőket és drágaköveket, új térképet készít, és az alább kiválasztott beállításokat használja, a fal nélküli módot is.')}</small>
     ${btn('generate',localize('Apply player-count setup','Létszám szerinti beállítás alkalmazása'),'primary wide',plan?'':'disabled')}</section>
@@ -639,7 +648,8 @@ function settings(){
     <label>${tr('Turn timer')} ${picklist('seconds',[0,15,30,45,60,90].map(t=>[t,t?t+localize(' seconds',' mp'):tr('Untimed')]),c.seconds)}</label></div>
     ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['bows',tr('Bows · shoot up to five tiles')],['boosts',tr('Speed tiles · ×2, ×3 and dash')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
     <small>${tr('Changing team count reassigns seats. Resizing replaces drawn walls. Use Challenges to choose duel games.')}</small>
-    <button class="primary wide">${tr('Save settings')}</button></form>`)
+    <button class="primary wide">${tr('Save setup')}</button></form></div>`,'editor setupDialog')
+  drawEditor()
 }
 function seats(){
   sheet='seats'
@@ -743,18 +753,24 @@ function balanceText(){
     <small>${s.map.assisted?tr('Smaller teams get first choice of the shortest round trips. The gap is intentional.'):''}</small>
     <strong class="${diff>1&&!s.map.assisted?'warn':'good'}">${localize('Gap of '+diff+' turn'+(diff===1?'':'s'),'Különbség · '+diff+' kör')}</strong>`
 }
-function editor(){
-  sheet='editor'
-  modal(tr('Maze editor'),`<div class="editLayout"><div id="canvas"></div><div class="editorTools"><p>${tr('Tap or drag across an edge to draw a wall. Start on a wall to erase it.')}</p>
-    <div class="seg">${btn('undo',icon('undo',16)+tr('Undo'))}${btn('clear',tr('Clear'))}${btn('shuffle',icon('dice',16)+tr('New maze'))}</div>
-    <div id="metrics">${balanceText()}</div>
-    <div class="seg">${btn('exportMap',tr('Export'))}${btn('importMap',tr('Import'))}<input hidden type="file" id="readMap" accept=".json"></div>
-    ${btn('apply',icon('tick')+' '+tr('Save & rebalance'),'wide primary')}<small id="pending"></small></div></div>`,'editor')
-  drawEditor()
+function wallDraftDirty(){
+  const saved=s.map.walls
+  return walls.size!==saved.length||saved.some(w=>!walls.has(w))
 }
 function drawEditor(){
-  $('#canvas').innerHTML=Art.board(s,{edit:[...walls]})
-  $('#pending').textContent=historyStack.length?tr('Draft walls · save to recalculate routes'):tr('All changes saved')
+  const canvas=$('#canvas')
+  if(!canvas)return
+  canvas.innerHTML=Art.board(s,{edit:[...walls]})
+  const radiusChanged=Number($('#config [name=radius]')?.value)!==s.cfg.radius
+  const openSelected=$('#config [name=open]')?.value==='1'
+  const editingDisabled=s.phase!=='lobby'||radiusChanged||openSelected
+  for(const name of ['undo','clear','shuffle']){const button=$(`[data-do="${name}"]`);if(button)button.disabled=s.phase!=='lobby'}
+  for(const name of ['apply','importMap']){const button=$(`[data-do="${name}"]`);if(button)button.disabled=s.phase!=='lobby'}
+  $('#pending').textContent=s.phase!=='lobby'?tr('Map editing is available in the lobby.'):
+    radiusChanged?tr('Save setup before drawing walls.'):
+    openSelected?tr('Select Maze before drawing walls.'):
+    wallDraftDirty()?tr('Draft walls · save to recalculate routes'):tr('All changes saved')
+  canvas.classList?.toggle('editingDisabled',editingDisabled)
 }
 function help(){
   sheet='help'
@@ -789,19 +805,24 @@ function destination(to){
   if(a.target){laneDir=null;selected=to;render();$('.choice')?.scrollIntoView?.({block:'nearest'})}
   else act(a)
 }
-function rerenderModal(){
-  if(sheet==='settings'&&$('#playerPlan')){
+function rerenderModal(resetWalls=false){
+  if(sheet==='setup'&&$('#playerPlan')){
     $('#playerPlan').textContent=playerPlanSummary()
     const generate=$('[data-do="generate"]');if(generate)generate.disabled=s.p.length<2
   }
   if(sheet==='seats')seats()
   if(sheet==='manage')manage()
-  if(sheet==='editor'){
-    walls=new Set(s.map.walls);historyStack=[];editor()
+  if(sheet==='setup'&&$('#metrics')){
+    $('#metrics').innerHTML=balanceText()
+    if(resetWalls){walls=new Set(s.map.walls);historyStack=[];const open=$('#config [name=open]');if(open)open.value=String(+s.cfg.open)}
+    else if(!wallDraftDirty()&&!paint){walls=new Set(s.map.walls);historyStack=[]}
+    drawEditor()
   }
 }
 async function hostUpdate(m){
-  if(await send(m))rerenderModal()
+  if(!await send(m))return false
+  rerenderModal(m.op==='config'||m.op==='generate')
+  return true
 }
 async function handleButton(name,v){
   switch(name){
@@ -827,7 +848,7 @@ async function handleButton(name,v){
       catch{toast(s.urls[urlIndex])}break
     case 'address':urlIndex=(urlIndex+1)%s.urls.length;render();if(sheet==='qr')modal(tr('Join on your phone'),qr(true));break
     case 'seats':seats();break
-    case 'settings':settings();break
+    case 'settings':case 'setup':settings();break
     case 'manage':manage();break
     case 'local':portraitDraft=null;sheet='local';formAvatar=firstAvailable();modal(tr('Local player'),joinForm(true));break
     case 'profile':editProfile(+v);break
@@ -844,6 +865,7 @@ async function handleButton(name,v){
     case 'generate':{
       const form=$('#config')
       if(form&&!form.reportValidity())break
+      if(form&&wallDraftDirty()){toast('Save or undo wall edits before replacing the map.');break}
       const cfg=form?settingsValues(Object.fromEntries(new FormData(form))):undefined
       if(await send({op:'generate',cfg})){
         if(form)settings()
@@ -854,13 +876,15 @@ async function handleButton(name,v){
     case 'demo':case 'start':case 'pause':case 'skip':await send({op:name});break
     case 'return':await send({op:'lobby'});break
     case 'end':modal(tr('End this game?'),`<p>${tr('Scores and positions will reset. Players stay in the room.')}</p>${btn('return',tr('End game'),'wide danger')}`);break
-    case 'editor':walls=new Set(s.map.walls);historyStack=[];editor();break
+    case 'editor':settings();break
     case 'undo':if(historyStack.length)walls=historyStack.pop();drawEditor();break
     case 'clear':historyStack.push(walls);walls=new Set();drawEditor();break
     case 'shuffle':
+      if(wallDraftDirty()){toast('Save or undo wall edits before replacing the map.');break}
       await hostUpdate({op:'config',cfg:{seed:Math.floor(Math.random()*999999),open:false},walls:null});break
     case 'apply':
-      if(await send({op:'config',walls:[...walls]})){rerenderModal();toast('Maze saved. Routes recalculated.')}break
+      if(s.phase!=='lobby')break
+      if(await send({op:'config',walls:[...walls]})){rerenderModal(true);toast('Maze saved. Routes recalculated.')}break
     case 'exportMap':saveData('RelicRun-maze',{cfg:s.cfg,walls:[...walls]});break
     case 'importMap':$('#readMap').click();break
     case 'bank':libraryDraft=JSON.parse(JSON.stringify(s.banks||[{id:'custom',name:'Custom challenges',enabled:true,bank:s.bank}]));bankIndex=0;bankDraft=libraryDraft[0].bank;enabledDraft=null;showBank();break
@@ -932,12 +956,13 @@ function edgeStroke(node){
 }
 document.addEventListener('pointerdown',e=>{
   const id=e.target.dataset.wall
-  if(sheet!=='editor'||!id)return
+  if(sheet!=='setup'||!id)return
+  if(s.phase!=='lobby'||Number($('#config [name=radius]')?.value)!==s.cfg.radius||$('#config [name=open]')?.value==='1')return
   e.preventDefault();historyStack.push(new Set(walls))
   paint={ids:new Set(),draw:!walls.has(id)};edgeStroke(e.target)
 })
 document.addEventListener('pointermove',e=>{if(paint)edgeStroke(document.elementFromPoint(e.clientX,e.clientY))})
-for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{if(paint){paint=null;if(sheet==='editor')drawEditor()}})
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{if(paint){paint=null;if(sheet==='setup')drawEditor()}})
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(sheet)closePanel()
@@ -948,6 +973,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',async e=>{
   const n=e.target
   if(n.name==='language')return changeLanguage(n.value)
+  if(n.form?.id==='config'&&['open','radius'].includes(n.name)){drawEditor();return}
   if(n.name==='bankCategory'){libraryDraft[bankIndex].category=n.checked;showBank();return}
   if(n.name==='bankName'){libraryDraft[bankIndex].name=n.value.trim()||libraryDraft[bankIndex].name;n.value=libraryDraft[bankIndex].name;refreshSwitches();return}
   if(n.dataset.bank!==undefined){libraryDraft[+n.dataset.bank].enabled=n.checked;showBank();return}
@@ -994,7 +1020,8 @@ document.addEventListener('change',async e=>{
     if(n.id==='readMap'){
       const data=JSON.parse(raw)
       if(!data.cfg||!Array.isArray(data.walls))throw Error('Pick a maze export.')
-      await hostUpdate({op:'config',cfg:{open:false,assist:true,portals:0,...data.cfg},walls:data.walls})
+      if(wallDraftDirty())throw Error('Save or undo wall edits before replacing the map.')
+      if(await hostUpdate({op:'config',cfg:{open:false,assist:true,portals:0,...data.cfg},walls:data.walls}))settings()
     }else importQuestions(raw,!file.name.toLowerCase().endsWith('.json'))
   }catch(err){toast(err.message)}
 })
@@ -1016,7 +1043,13 @@ document.addEventListener('submit',async e=>{
   }
   if(f.id==='config'){
     const cfg=settingsValues(data)
-    if(await send({op:'config',cfg}))closePanel()
+    if(wallDraftDirty()&&(cfg.radius!==s.cfg.radius||cfg.open)){
+      toast('Save wall edits before changing the maze size or opening the board.')
+      return
+    }
+    const wallsChanged=wallDraftDirty()
+    if(await send({op:'config',cfg,...(wallsChanged?{walls:[...walls]}:{})}))closePanel()
+    return
   }
   if(f.id==='question'){
     if(!data.prompt.trim())return

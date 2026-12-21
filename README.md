@@ -5,7 +5,7 @@
 
 ## Try a game in a minute
 
-Open **RelicRun.html** in a desktop browser. Click **Set up map**, then **Start game**. You are the fox, and five bots take the other seats. When your character glows, tap the highlighted board tile or the six-way control. The first turn is randomized. Striped gold bars mark walls. Green arrows show open steps. Red swords mark a duel. To try the team display, open **Game settings** beside the objective and set **Teams** to **3 teams** before setting up the map. The six practice seats will split into three pairs.
+Open **RelicRun.html** in a desktop browser. Click **Set up map**, then **Start game**. You are the fox, and five bots take the other seats. When your character glows, tap the highlighted board tile or the six-way control. The first turn is randomized. Striped gold bars mark walls. Green arrows show open steps. Red swords mark a duel. To try the team display, open **Setup** in the top menu and set **Teams** to **3 teams** before setting up the map. The six practice seats will split into three pairs.
 
 This file runs by itself, including the editor and questions. Its Projector button previews the display in the same window. Use the back arrow to resume control. To connect actual phones use the Mac server below.
 
@@ -30,7 +30,7 @@ All 88 built-in prompts have both versions, including 15 Charades words. Custom 
 
 Open **Edit profile** beside your name in the lobby or below your controls during a match. Choose **Take another photo**, upload an image or tap an available animal, including the hen. Use **Save profile** to update everyone’s view. Cancel keeps the old picture. On the Mac use **Manage** or **Manage match** for a local player. Finish your own duel before editing. The clock keeps running.
 
-The host can enable **Game settings → Require photos for human players (bots exempt)**.
+The host can enable **Setup → Require photos for human players (bots exempt)**.
 Players must then take or upload a photo to join, and cannot switch back to an
 illustrated avatar while the option is on. If enabled after players have joined,
 the lobby marks missing photos and blocks starting until those players use
@@ -38,7 +38,7 @@ the lobby marks missing photos and blocks starting until those players use
 
 ## Generate a setup from joined players
 
-After everyone joins, open **Game settings → Generate from joined players**.
+After everyone joins, open **Setup → Generate from joined players**.
 The preview shows the team split, board size and gems. **Apply player-count setup**
 reassigns the joined players evenly and generates a new map. Run it again if the
 roster changes. Select **Board → Open · no walls** before clicking Apply to generate a wallless board. The generator reads your current form selections directly; no separate Save step is needed. Manual settings remain available.
@@ -58,7 +58,7 @@ Each team collects `ceil(1.4 × largest team size)` shared gems, up to seven:
 | 20 | 4–4–4–4–4 | 127 | 6 |
 | 30 | 5–5–5–5–5–5 | 169 | 7 |
 
-Treasure Run keeps one shared chest. The lobby **Set up map** button applies the player-count plan directly; **Game settings → Generate from joined players** previews the same plan and lets you adjust settings first. Generation calculates teams, tiles and gems from the joined players. It applies the current objective, wall mode, portal count, timer, item and photo settings, preserves duel settings, and replaces any hand-drawn map.
+Treasure Run keeps one shared chest. The lobby **Set up map** button applies the player-count plan directly; **Setup → Generate from joined players** previews the same plan and lets you adjust settings first. Generation calculates teams, tiles and gems from the joined players. It applies the current objective, wall mode, portal count, timer, item and photo settings, preserves duel settings, and replaces any hand-drawn map.
 There are 30 distinct character slots, including numbered II variants; photos
 are optional. Automated tests cover 30 simulated clients, not 30 physical phones
 on Wi-Fi. Team sizing is a setup heuristic, not a guarantee of equal win rates.
@@ -91,9 +91,9 @@ For a first room game, explain the six arrows and run a practice duel. Try Treas
 
 ## Customize
 
-In **Game settings**, choose **Open · no walls** for a clear field in either mode. Set **Portal pairs** to 0–6. Two pairs place four gates. **Treasure Run · shorter routes for smaller teams** is on by default. After assigning players, check the assisted round trips in the lobby or open **Maze editor** for the saved map’s route estimates. The advantage is intentional. It can reduce a numerical disadvantage without guaranteeing equal win rates.
+In **Setup**, choose **Open · no walls** for a clear field in either mode. Set **Portal pairs** to 0–6. Two pairs place four gates. **Treasure Run · shorter routes for smaller teams** is on by default. The same Setup page shows route estimates and includes the wall editor. The advantage is intentional. It can reduce a numerical disadvantage without guaranteeing equal win rates.
 
-**Maze editor** lets you drag over interior edges. Start on a wall to erase. **Undo** reverses a stroke. **Clear** creates an open draft. **Save & rebalance** rejects disconnected maps and updates the estimated routes. **New maze** immediately regenerates the board. Export a favorite layout before replacing it. The editor displays ideal turns for the saved map and current team sizes. Aim for a gap of zero or one when teams are equal.
+The map area in **Setup** lets you drag over interior edges. Start on a wall to erase. **Undo** reverses a stroke. **Clear** creates an open draft. **Save wall layout** validates connectivity and updates the estimated routes; **Save setup** applies game options and any same-size wall draft together. Apply wall edits before resizing the maze or switching to an open board to avoid losing them. **New maze** immediately regenerates the board. Export a favorite layout before replacing it. The route estimates show ideal turns for the saved map and current team sizes. Aim for a gap of zero or one when teams are equal.
 
 ### Choose the duel games
 
@@ -106,7 +106,7 @@ tiebreaker settles the same duel without consuming another maze turn. Phones,
 local laptop players, bots and the projector share the same board.
 
 
-Open **Challenges → Duel games** in the host lobby. Switch individual games on or off, or start with **All**, **Knowledge only** or **Off**. Click **Save challenges** to apply your switches and questions together. The count excludes categories with no prompts. With no available contest, opponents can share a tile. Bows have their own switch under **Game settings**.
+Open **Challenges → Duel games** in the host lobby. Switch individual games on or off, or start with **All**, **Knowledge only** or **Off**. Click **Save challenges** to apply your switches and questions together. The count excludes categories with no prompts. With no available contest, opponents can share a tile. Bows have their own switch under **Setup**.
 
 The built-in bank starts with 88 bilingual prompts, including 15 words for Charades. The quiz folder also supplies two independently switchable 100-question banks. See [quiz/README.md](quiz/README.md) for the folder format, XLSX worksheets and saved library. Add a task under **Add challenge** or import a file. Each category uses every prompt before repeating. Mental math generates sums until you supply your own math questions. Rock, paper, scissors and 3×3 tic-tac-toe are built in and need no questions.
 
@@ -132,7 +132,7 @@ A maze JSON export includes settings and walls. Returning to the lobby keeps pla
 
 ## First two-phone check
 
-1. Set two teams, 61 tiles and untimed play. Choose Treasure Run. In Game settings select **Open · no walls** and zero portal pairs for a short rehearsal. Join one phone per team.
+1. Set two teams, 61 tiles and untimed play. Choose Treasure Run. In Setup select **Open · no walls** and zero portal pairs for a short rehearsal. Join one phone per team.
 2. Start the game. With opposite flags, each player can walk straight toward the other on the horizontal row. Step onto the first rival encountered. Set one phone to Magyar. The defender chooses Knowledge quiz or Műveltségi kvíz. Lock one answer and verify that no solution appears yet. Lock the other and compare the two cards. The losing player returns home.
 3. Reload a phone using the same browser and address. Verify its character returns. Pause and resume. Try **Manage match** and switch a phone to auto-play and back.
 4. Return the chest to its matching flag, check the win banner and return to the lobby. Restore **New maze** before playing a normal game.

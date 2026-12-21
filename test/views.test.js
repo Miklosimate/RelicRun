@@ -7,11 +7,12 @@ const Game=require('../game')
 const html=fs.readFileSync(__dirname+'/../RelicRun.html','utf8')
 function sandbox(){
   const nodes={'#root':{},'#sky':{},'#overlay':{},'#canvas':{},'#pending':{},'#toast':{}}
-  const document={addEventListener(){},querySelector:q=>nodes[q],querySelectorAll:()=>[]}
+  const listeners={}
+  const document={addEventListener:(type,fn)=>(listeners[type]??=[]).push(fn),querySelector:q=>nodes[q],querySelectorAll:()=>[]}
   const context=vm.createContext({atob,location:{protocol:'file:'},window:{},setInterval(){},setTimeout(){},clearTimeout(){},document,console})
   const run=script=>vm.runInContext(script,context)
   for(const tag of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(tag[1])
-  return {nodes,run,context,main:()=>nodes['#root'].innerHTML}
+  return {nodes,run,context,dispatch:async(type,event)=>{for(const fn of listeners[type]||[])await fn(event)},main:()=>nodes['#root'].innerHTML}
 }
 test('lobby hides the map until setup and practice includes current sources and play controls',async()=>{
   for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','public/xlsx.full.min.js']){
@@ -22,7 +23,11 @@ test('lobby hides the map until setup and practice includes current sources and 
   assert.match(b.main(),/6 \/ 30/);assert.match(b.main(),/Set up map/);assert.doesNotMatch(b.main(),/data-tile=/)
   await b.run("handleButton('generate')")
   assert.equal(b.run('s.mapReady'),true)
-  await b.run("handleButton('editor')")
+  await b.run("handleButton('setup')")
+  assert.match(b.main(),/Setup/)
+  assert.match(b.nodes['#overlay'].innerHTML,/id="config"/)
+  assert.match(b.nodes['#overlay'].innerHTML,/Save wall layout/)
+  assert.match(b.nodes['#overlay'].innerHTML,/Save setup/)
   assert.match(b.nodes['#canvas'].innerHTML,/data-wall/)
   await b.run("handleButton('bank')")
   assert.match(b.nodes['#overlay'].innerHTML,/Knowledge quiz/)
@@ -288,7 +293,7 @@ test('language changes are local to each device, preserve drafts and display fee
 test('host and projector translate controls, render zero and escape private text',()=>{
   const b=sandbox()
   b.run('changeLanguage("hu");settings()')
-  assert.match(b.nodes['#overlay'].innerHTML,/Játékbeállítások/)
+  assert.match(b.nodes['#overlay'].innerHTML,/Beállítás/)
   b.run('bankDraft=s.bank;showBank()')
   assert(b.nodes['#overlay'].innerHTML.includes(b.run('s.bank[0][3].prompt')))
   b.run(`closePanel();s.result={id:100,prompt:'<unsafe>',correct:0,winner:1,local:[{id:1,given:'<bad>'}]}`)
@@ -463,4 +468,23 @@ test('generate reads unsaved wallless selection and other settings from the form
   await b.run("handleButton('generate')")
   assert.equal(b.run('s.cfg.open'),false);assert(b.run('s.map.walls.length')>0)
   assert.match(b.nodes['#overlay'].innerHTML,/37 tiles/)
+})
+test('setup saves wall edits with settings and protects drafts from maze resizing',async()=>{
+  const b=sandbox()
+  b.run('settings();walls=new Set(s.map.walls.slice(1))')
+  const radius=b.run('s.cfg.radius')
+  const config={id:'config',values:{goal:'hunt',open:'0',portals:'0',radius:String(radius),count:'3',teams:'2',seconds:'0',requirePhotos:'on',assist:'on',bows:'on',boosts:'on'}}
+  b.nodes['#config']=config
+  b.context.FormData=class{constructor(form){return Object.entries(form.values)}}
+  const before=b.run('s.map.walls.length')
+  await b.dispatch('submit',{preventDefault(){},target:config})
+  assert.equal(b.run('s.map.walls.length'),before-1)
+  assert.equal(b.run('s.cfg.radius'),radius)
+
+  b.run('settings();walls=new Set(s.map.walls.slice(1))')
+  config.values.radius=String(radius+1)
+  await b.dispatch('submit',{preventDefault(){},target:config})
+  assert.equal(b.run('s.cfg.radius'),radius)
+  assert.match(b.nodes['#toast'].textContent,/Save wall edits/)
+  assert.match(b.nodes['#overlay'].innerHTML,/id="config"/)
 })
