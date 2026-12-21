@@ -138,9 +138,9 @@ const Art=(H=>{
   // The spectator has no private action list. Only show adjacent exits inferred
   // from public geometry. Personal destinations always come from the engine.
   function exits(s,focusId=null){
-    if(s.phase!=='play'||s.duel||s.paused)return []
+    if(s.phase!=='play'||s.paused)return []
     const walls=new Set(s.map.walls),found=new Map()
-    const ready=s.p.filter(p=>p.team===s.active&&!p.done&&(focusId==null||p.id===focusId))
+    const ready=s.p.filter(p=>p.team===s.active&&!p.done&&!(s.duels||[]).some(d=>[d.a,d.b].includes(p.id))&&(focusId==null||p.id===focusId))
     for(const from of new Set(ready.map(p=>p.at))){
       for(let d=0;d<6;d++){
         const to=H.next(from,d),edge=H.edge(from,to)
@@ -163,7 +163,7 @@ const Art=(H=>{
     const palettes=['#194656','#1b4959','#194354','#194452','#1c495a','#1d4a57']
     const personal=s.p.find(p=>p.id===viewer)
     const focusId=inspect??(personal?.team===s.active?viewer:null)
-    const showing=s.phase==='play'&&!s.paused&&!s.duel&&!edit
+    const showing=s.phase==='play'&&!s.paused&&!edit
     for(const a of cells){
       const [x,y]=point(a),tr='translate('+x+' '+y+')',base=s.map.bases.indexOf(a),gem=s.map.sites.indexOf(a)
       const group=s.p.filter(p=>p.at===a),pick=possible.filter(m=>m.to===a)

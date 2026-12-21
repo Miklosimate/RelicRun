@@ -40,7 +40,7 @@ test('real request handler with 30 simulated phone streams, projector, host, rec
   const send=(key,m,local=false)=>request('/api',{key,m},local)
   const host=await request('/events?t='+hostKey,null,true),tv=await request('/events')
   const seats=await Promise.all(Array.from({length:30},async(_,i)=>{
-    const result=await send(null,{op:'join',avatar:i,name:'Seat '+i})
+    const result=await send(null,{op:'join',avatar:i,name:'Seat '+i,team:i%3})
     assert.equal(result.status,200)
     return {...result.data,stream:await request('/events?t='+result.data.key)}
   }))

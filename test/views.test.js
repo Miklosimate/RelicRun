@@ -13,13 +13,15 @@ function sandbox(){
   for(const tag of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(tag[1])
   return {nodes,run,context,main:()=>nodes['#root'].innerHTML}
 }
-test('practice file has current sources, six seats, board, editor, quiz editor, and play controls',async()=>{
+test('lobby hides the map until setup and practice includes current sources and play controls',async()=>{
   for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','public/xlsx.full.min.js']){
     assert(html.includes(fs.readFileSync(__dirname+'/../'+f,'utf8')),'Rebuild practice file after changing '+f)
   }
   const b=sandbox()
   assert.equal(b.run('JSON.stringify(SampleBanks)'),JSON.stringify(require('../quiz-banks')()))
-  assert.match(b.main(),/6 \/ 30/);assert.match(b.main(),/Hexagonal maze/)
+  assert.match(b.main(),/6 \/ 30/);assert.match(b.main(),/Set up map/);assert.doesNotMatch(b.main(),/data-tile=/)
+  await b.run("handleButton('generate')")
+  assert.equal(b.run('s.mapReady'),true)
   await b.run("handleButton('editor')")
   assert.match(b.nodes['#canvas'].innerHTML,/data-wall/)
   await b.run("handleButton('bank')")
@@ -31,6 +33,32 @@ test('practice file has current sources, six seats, board, editor, quiz editor, 
   await b.run("handleButton('dir',String(s.actions[1][0].d))")
   assert.notEqual(b.run('practice.p[0].at'),from)
   await b.run("handleButton('pause')");assert.match(b.main(),/Paused/)
+})
+test('lobby groups players into live team columns and keeps manual team selection in Manage',()=>{
+  const b=sandbox(),g=new Game()
+  g.add('A',0);g.add('B',1)
+  function lobby(){
+    b.context.packet=g.view(null,true)
+    b.run('receive(packet)')
+    return b.run('lobbyPanel()')
+  }
+  let view=lobby()
+  assert.match(view,/class="lobbyGrid"/)
+  assert(view.indexOf('class="lobbyConnect"')<view.indexOf('class="lobbyRoster"'))
+  assert.match(view,/class="lobbyTeam" data-team="0" data-count="1"/)
+  g.add('C',2)
+  view=lobby()
+  assert.match(view,/class="lobbyTeam" data-team="0" data-count="2"/)
+  assert.match(view,/class="lobbyTeam" data-team="1" data-count="1"/)
+  const fourth=g.add('D',3)
+  assert.match(lobby(),/class="lobbyTeam" data-team="0" data-count="2"/)
+  assert.match(lobby(),/class="lobbyTeam" data-team="1" data-count="2"/)
+  g.admin({op:'team',id:fourth,team:0})
+  view=lobby()
+  assert.match(view,/class="lobbyTeam" data-team="0" data-count="3"/)
+  assert.match(view,/class="lobbyTeam" data-team="1" data-count="1"/)
+  b.run('seats()')
+  assert.match(b.nodes['#overlay'].innerHTML,/data-team="4"/)
 })
 test('phone view shows only joined player controls and escapes participant text and quiz options',()=>{
   const b=sandbox(),g=new Game()
@@ -55,6 +83,55 @@ test('phone view shows only joined player controls and escapes participant text 
   assert.match(render(1),/answer is locked/);assert.match(render(2),/data-do="hand:1"/)
   g.lobby();assert.match(render(null),/Join the maze/)
 })
+test('Charades host sees both words while phones and projector see only the generic prompt',()=>{
+  const b=sandbox(),g=new Game()
+  g.admin({op:'config',cfg:{teams:2,open:true},walls:[]})
+  g.admin({op:'bank',bank:[['charades','apple || alma']]})
+  for(const [i,name] of ['A','B','A teammate','B teammate'].entries())g.add(name,i,'phone')
+  g.start();g.order=[0,1];g.begin(0)
+  const [a,defender,allyA]=g.p
+  a.at='0,1';defender.at='0,2'
+  g.act(a.id,{...g.actions(a).find(m=>m.target===defender.id),turn:g.turn})
+  g.act(defender.id,{op:'choose',type:'charades',duel:g.duel.id})
+
+  b.context.packet=g.view(a.id)
+  b.run('phone=true;projectorOnly=false;receive(packet)')
+  assert.match(b.main(),/Act silently/)
+  assert.doesNotMatch(b.main(),/apple|alma/)
+
+  b.context.packet=g.view(allyA.id)
+  b.run('phone=true;receive(packet)')
+  assert.match(b.main(),/charadesGuess/)
+  assert.doesNotMatch(b.main(),/apple|alma/)
+
+  b.context.packet=g.view(null,true)
+  b.run('phone=false;projectorOnly=false;receive(packet)')
+  assert.match(b.main(),/English.*apple.*Magyar.*alma/s)
+
+  b.context.packet=g.view(null,false)
+  b.run('projectorOnly=true;receive(packet)')
+  assert.match(b.main(),/Act out the word silently/)
+  assert.doesNotMatch(b.main(),/apple|alma/)
+})
+test('host renders both parallel duels and each phone receives its own duel',()=>{
+  const b=sandbox(),g=new Game()
+  g.admin({op:'config',cfg:{teams:2,open:true}})
+  for(const [i,name] of ['A','B','C','D'].entries())g.add(name,i,'local')
+  g.start();g.order=[0,1];g.begin(0)
+  const [a,bPlayer,c,d]=g.p
+  ;[[a,'0,0'],[bPlayer,'0,1'],[c,'2,0'],[d,'2,1']].forEach(([p,tile])=>p.at=tile)
+  for(const [attacker,defender] of [[a,bPlayer],[c,d]]){
+    const move=g.actions(attacker).find(x=>x.target===defender.id)
+    g.act(attacker.id,{...move,turn:g.turn})
+  }
+  b.context.packet=g.view(null,true)
+  b.run('receive(packet)')
+  assert.equal((b.main().match(/data-duel="/g)||[]).length,2)
+  const own=g.duels.find(x=>[x.a,x.b].includes(a.id))
+  b.context.packet=g.view(a.id)
+  b.run('phone=true;receive(packet)')
+  assert.equal(b.run('s.duel.id'),own.id)
+})
 test('phone and host display photos, blocked directions, available portal and imports',async()=>{
   const b=sandbox(),g=new Game()
   const pic='data:image/jpeg;base64,'+fs.readFileSync(__dirname+'/portrait.jpg').toString('base64')
@@ -76,10 +153,10 @@ test('phone and host display photos, blocked directions, available portal and im
   g.lobby()
   b.context.packet=g.view(null,true)
   b.run("s=packet;phone=false;bankDraft=s.bank.slice();importQuestions(QuizCSV.template,true)")
-  assert.match(b.nodes['#overlay'].innerHTML,/Review 7 challenges/)
+  assert.match(b.nodes['#overlay'].innerHTML,/Review 8 challenges/)
   await b.run("handleButton('replaceDraft')")
-  assert.equal(b.run('bankDraft.length'),7)
-  assert.equal(g.bank.length,73)
+  assert.equal(b.run('bankDraft.length'),8)
+  assert.equal(g.bank.length,88)
   b.run("importQuestions('Timestamp,Score,Capital?\\nnow,1,Budapest',true)")
   assert.match(b.nodes['#overlay'].innerHTML,/Google Forms answer key/)
   assert.match(b.nodes['#overlay'].innerHTML,/Capital\?/)
@@ -269,7 +346,7 @@ test('boost direction opens a numbered selection on the phone map, with legal ti
 test('host can save a knowledge-only preset and turn all games off from the challenge editor',async()=>{
   const b=sandbox()
   await b.run("handleButton('bank')")
-  assert.equal((b.nodes['#overlay'].innerHTML.match(/data-contest=/g)||[]).length,8)
+  assert.equal((b.nodes['#overlay'].innerHTML.match(/data-contest=/g)||[]).length,9)
   assert.match(b.nodes['#overlay'].innerHTML,/readBank" multiple/)
   await b.run("handleButton('preset','knowledge')")
   await b.run("handleButton('saveBank')")

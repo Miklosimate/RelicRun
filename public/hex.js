@@ -7,7 +7,8 @@ const Hex = (() => {
   const maxPlayers=30
   function playerPlan(n){
     if(!Number.isInteger(n)||n<2||n>maxPlayers)throw Error('Use 2–30 joined players.')
-    const candidates=Array.from({length:Math.min(6,n)-1},(_,i)=>i+2)
+    const maxTeams=Math.min(6,Math.max(2,Math.floor(n/2)))
+    const candidates=Array.from({length:maxTeams-1},(_,i)=>i+2)
     const score=t=>(Math.ceil(n/t)>5?1000:0)+(n%t?10:0)+Math.abs(n/t-3)+t/100
     const teams=candidates.sort((a,b)=>score(a)-score(b))[0]
     const sizes=Array.from({length:teams},(_,i)=>Math.floor(n/teams)+(i<n%teams?1:0))
@@ -15,9 +16,9 @@ const Hex = (() => {
     return {teams,sizes,radius,count:Math.ceil(Math.max(...sizes)*1.4)}
   }
   const gates=['cyan','pink','yellow','green','purple','orange']
-  const contests=['rps','ttt','math','history','estimate','quiz','text','physical']
+  const contests=['rps','ttt','math','history','estimate','quiz','text','physical','charades']
   const human=p=>p&&p.kind!=='bot'&&!p.auto
-  const canFight=(available,a,b,types={})=>available.some(t=>(types[t]||[t]).some(kind=>kind!=='physical'||human(a)&&human(b)))
+  const canFight=(available,a,b,types={})=>available.some(t=>(types[t]||[t]).some(kind=>!['physical','charades'].includes(kind)||human(a)&&human(b)))
   const teams=['Orange','Cyan','Purple','Yellow','Blue','Green']
   const teamsHU=['Narancssárga','Türkiz','Lila','Sárga','Kék','Zöld']
   const gatesHU=['türkiz','rózsaszín','sárga','zöld','lila','narancssárga']

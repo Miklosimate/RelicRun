@@ -6,7 +6,7 @@ const offline=location.protocol==='file:'||window.PRACTICE
 const admin=offline||location.pathname==='/host'
 let projectorOnly=location.pathname==='/board',phone=!admin&&!projectorOnly
 const stage=$('#root'),overlay=$('#overlay')
-const types={ttt:'Tic-tac-toe',choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room'}
+const types={ttt:'Tic-tac-toe',choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room',charades:'Charades · team race'}
 const esc=x=>String(x??'').replace(/[<>"&']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))
 const art=(t,n=30)=>frame(item(t),n)
 const btn=(a,t,cls='',attrs='')=>`<button type="button" class="${cls}" data-do="${a}" ${attrs}>${t}</button>`
@@ -42,10 +42,11 @@ function changeLanguage(value){
   if(nick!=null)$('#join [name=name]').value=nick
   if(teamChoice!=null)$('#join [name=team]').value=teamChoice
 }
-let s,practice,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx
+let s,practice,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx,selectedDuel=null
 let libraryDraft=null,bankIndex=0,importName=null
 let laneDir=null,enabledDraft,spotlightUntil=0,spotlightTimer,dismissedDuel=null
 let inspect=null,portraitDraft=null,importDraft=null,pendingBank=null,profileId=null
+const duelDeadlines=new Map()
 const person=(p,size)=>avatar(p.avatar,p.team,size,p.photo)
 let connection='Connecting…',walls,historyStack=[],paint,formAvatar=0,bankDraft,urlIndex=0,phoneMap=false,helpTimer,answerDraft='',lastTurn,lastDuel
 const player=id=>s.p.find(p=>p.id===id)
@@ -58,9 +59,20 @@ const goal=()=>s.cfg.goal==='hunt'?tr('Relic Hunt'):tr('Treasure Run')
 const who=()=>{
   if(phone)return player(s.me)
   if(projectorOnly)return null
-  const local=s.p.filter(p=>p.kind==='local'),d=s.duel
-  const eligible=local.filter(p=>d?(d.type==='choose'?d.b===p.id:d.type==='ttt'?d.next===p.id:[d.a,d.b].includes(p.id)&&!d.locked.includes(p.id)):p.team===s.active&&!p.done)
-  return eligible.find(p=>p.id===localSeat)||eligible[0]||local.find(p=>p.id===localSeat)||local[0]
+  const local=s.p.filter(p=>p.kind==='local'),duels=s.duels||[]
+  const eligible=local.filter(p=>{
+    const d=duels.find(x=>[x.a,x.b].includes(p.id))
+    return d?(d.type==='choose'?d.b===p.id:d.type==='ttt'?d.next===p.id:!d.locked.includes(p.id)):
+      p.team===s.active&&!p.done
+  })
+  const ready=eligible.filter(p=>!duels.some(d=>[d.a,d.b].includes(p.id)))
+  return eligible.find(p=>p.id===localSeat)||ready[0]||eligible[0]||local.find(p=>p.id===localSeat)||local[0]
+}
+function duelActor(d){
+  if(!d)return null
+  const p=d.type==='choose'?player(d.b):d.type==='ttt'?player(d.next):
+    [d.a,d.b].map(player).find(x=>x.kind==='local'&&!x.auto&&!d.locked.includes(x.id))
+  return p?.kind==='local'?p:null
 }
 function toast(text){
   clearTimeout(helpTimer)
@@ -114,21 +126,23 @@ function receive(packet){
     dismissed=dismissedDuel=null;spotlightUntil=0;clearTimeout(spotlightTimer)
   }
   s=packet
-  if(projectorOnly&&s.duel&&sheet)closePanel()
+  duelDeadlines.clear()
+  for(const d of packet.duels||[])duelDeadlines.set(d.id,Date.now()+d.ms)
+  if(projectorOnly&&(s.duels||[]).length&&sheet)closePanel()
   if(projectorOnly&&before&&before.session===s.session&&s.outcome&&s.outcome.id!==before.outcome?.id&&!s.duel){
     spotlightUntil=Date.now()+3800
     clearTimeout(spotlightTimer)
     spotlightTimer=setTimeout(()=>{spotlightUntil=0;if(projectorOnly)render()},3800)
   }
   if(oldActor!==who()?.id){answerDraft='';laneDir=null;selected=null}
-  if(inspect&&(!player(inspect)||player(inspect).done||player(inspect).team!==s.active||s.phase!=='play'||s.duel||s.paused))inspect=null
+  if(inspect&&(!player(inspect)||player(inspect).done||player(inspect).team!==s.active||s.phase!=='play'||(s.duels||[]).some(d=>[d.a,d.b].includes(inspect))||s.paused))inspect=null
   if(s.turn!==lastTurn||s.duel?.id!==lastDuel){
     selected=null;inspect=null;laneDir=null;mode='move';answerDraft=''
     lastTurn=s.turn;lastDuel=s.duel?.id
   }
   if(laneDir!=null&&!(s.actions[who()?.id]||[]).some(a=>a.op==='move'&&a.d===laneDir))laneDir=null
   if(before?.phase!==s.phase){closePanel();phoneMap=false}
-  if(profileId&&(!player(profileId)||s.duel&&[s.duel.a,s.duel.b].includes(profileId)))closePanel()
+  if(profileId&&(!player(profileId)||(s.duels||[]).some(d=>[d.a,d.b].includes(profileId))))closePanel()
   if(s.log[0]&&before&&before.log[0]?.n!==s.log[0].n)sound(s.log[0].kind)
   if(sheet==='settings'&&$('#playerPlan')){
     $('#playerPlan').textContent=playerPlanSummary()
@@ -181,15 +195,25 @@ function rosterRow(p,edit=false){
     ${edit&&p.kind==='local'?ib('profile:'+p.id,'edit',tr('Edit profile for')+' '+esc(p.name),'quiet'):''}
     ${edit?ib('remove:'+p.id,'close',tr('Remove')+' '+esc(p.name),'quiet'):p.bow?art('bow',28):p.boost?`<b>${boostName(p.boost)}</b>`:turn&&p.done?icon('tick'):''}</div>`
 }
+function lobbyTeam(t){
+  const members=s.p.filter(p=>p.team===t)
+  return `<section class="lobbyTeam" data-team="${t}" data-count="${members.length}" aria-label="${esc(team(t))}: ${members.length}" style="--team:${colors[t]}">
+    <div class="lobbyTeamHead"><b>${teamText(t)}</b><span>${members.length}</span></div>
+    ${members.length?members.map(p=>`<div class="lobbyPlayer">${person(p,36)}<div class="name"><b>${esc(p.name)}</b><small>${p.kind==='bot'?tr('Bot'):p.kind==='local'?tr('On this Mac'):p.online?tr('Connected'):tr('Offline')}</small></div></div>`).join(''):`<small class="lobbyEmpty">${localize('Waiting for players','Játékosokra vár')}</small>`}
+  </section>`
+}
 function lobbyPanel(){
   const num=s.p.length,missingPhotos=s.cfg.requirePhotos?s.p.filter(p=>p.kind!=='bot'&&!p.photo):[]
+  const roster=s.cfg.teams?
+    `<div class="lobbyTeams">${s.map.bases.map((_,t)=>lobbyTeam(t)).join('')}</div>`:
+    `<div class="list">${num?s.p.map(p=>rosterRow(p)).join(''):`<div class="empty"><div class="buddies">${[3,0,1].map((v,i)=>avatar(v,i,58)).join('')}</div><b>${tr('Waiting for players')}</b><small>${tr('Join by phone or add bots to play.')}</small></div>`}</div>`
   return `<div class="spread"><h2>${tr('Game lobby')}</h2><span class="live"><i></i>${offline?tr('Local'):num===30?tr('Full'):tr('Open')}</span></div>
-    ${qr(projectorOnly)}${settingsLine()}
-    ${s.map.assisted?`<small class="trip">`+tr('Assisted round trips')+' · '+s.map.costs.map((n,i)=>esc(team(i))+' '+n).join('  /  ')+localize(' turns',' kör')+'</small>':''}
-    <div class="spread"><h3>${icon('users')}${tr('Players')} <span>${num} / 30</span></h3>${!projectorOnly?btn('seats',num?tr('Manage'):tr('Add player')+' '+icon('plus',15),'text'):''}</div>
-    <div class="list">${num?s.p.map(p=>rosterRow(p)).join(''):`<div class="empty"><div class="buddies">${[3,0,1].map((v,i)=>avatar(v,i,58)).join('')}</div><b>${tr('Waiting for players')}</b><small>${tr('Join by phone or add bots to play.')}</small></div>`}</div>
+    <div class="lobbyGrid"><section class="lobbyConnect">${qr(projectorOnly)}${settingsLine()}
+    ${s.map.assisted&&s.mapReady?`<small class="trip">`+tr('Assisted round trips')+' · '+s.map.costs.map((n,i)=>esc(team(i))+' '+n).join('  /  ')+localize(' turns',' kör')+'</small>':''}</section><section class="lobbyRoster">
+    <div class="spread"><h3>${icon('users')}${tr('Players')} <span>${num} / 30</span></h3>${s.cfg.teams?`<small class="teamMode" aria-label="${s.autoTeams!==false?localize('Automatic team sizing','Automatikus csapatbeosztás'):localize('Manual team assignments','Kézi csapatbeosztás')}">${s.autoTeams!==false?localize('Auto','Automatikus'):localize('Manual','Kézi')}</small>`:''}${!projectorOnly?btn('seats',num?tr('Manage'):tr('Add player')+' '+icon('plus',15),'text'):''}</div>
+    ${roster}
     ${missingPhotos.length?`<small class="warn">${tr('Every human player needs a photo before starting.')} ${missingPhotos.map(p=>esc(p.name)).join(', ')}</small>`:''}
-    ${!projectorOnly?`<div class="foot">${num<30?btn('bot',icon('bot')+' '+tr('Add bot'),'wide soft'):''}${btn(num?'start':'demo',icon('play',20)+(num?tr('Start game'):tr('Play demo')),'primary wide',num===1||missingPhotos.length||!num&&s.cfg.requirePhotos?'disabled':'')}</div>`:''}`
+    ${!projectorOnly?`<div class="foot">${num<30?btn('bot',icon('bot')+' '+tr('Add bot'),'wide soft'):''}${num>=2?btn('generate',s.mapReady?tr('Regenerate map'):tr('Set up map'),'wide soft'):''}${btn(num?'start':'demo',icon('play',20)+(num?tr('Start game'):tr('Play demo')),'primary wide',num===1||missingPhotos.length||!num&&s.cfg.requirePhotos?'disabled':'')}</div>`:''}</section></div>`
 }
 function bag(t){
   if(s.cfg.goal==='vault')return s.carrier&&player(s.carrier)?.team===t?art('chest',35)+' '+tr('Carrying'):tr('Find the chest')
@@ -197,7 +221,7 @@ function bag(t){
 }
 
 function scoreboard(){
-  const pin=s.phase==='play'&&!s.paused&&!s.duel&&!phone
+  const pin=s.phase==='play'&&!s.paused&&!phone
   return `<div class="score ${!s.cfg.teams&&s.p.length>6?'compact':''}">
     ${pin&&s.cfg.teams?`<small class="inspectHelp">${inspect?btn('unpin',tr('Show team moves')+' '+icon('close',14),'text'):tr('Select a ready player to see their exits.')}</small>`:''}
     ${s.order.map(t=>{
@@ -210,13 +234,19 @@ function scoreboard(){
     }).join('')}</div>`
 }
 
-function clock(){
-  return `<span class="clock">${icon('clock',18)}<span data-clock></span></span>`
+function clock(ms,id){
+  const until=id!=null?duelDeadlines.get(id):null
+  const timer=ms===undefined?'':`data-ms="${ms}" data-until="${until??Date.now()+ms}"`
+  return `<span class="clock">${icon('clock',18)}<span data-clock ${timer}></span></span>`
 }
 function updateClock(){
   if(!s)return
-  const val=s.ms===null?'∞':Math.max(0,Math.ceil((s.paused?s.ms:deadline-Date.now())/1000))
-  document.querySelectorAll('[data-clock]').forEach(n=>{n.textContent=val==='∞'?val:val+localize('s',' mp');n.style.color=val<=5?'#ff8b79':''})
+  document.querySelectorAll('[data-clock]').forEach(n=>{
+    const snapshot=n.dataset.ms===undefined?s.ms:Number(n.dataset.ms)
+    const until=n.dataset.until===undefined?deadline:Number(n.dataset.until)
+    const val=snapshot===null?'∞':Math.max(0,Math.ceil((s.paused?snapshot:until-Date.now())/1000))
+    n.textContent=val==='∞'?val:val+localize('s',' mp');n.style.color=val<=5?'#ff8b79':''
+  })
 }
 
 // Keep the solution in reach until the player dismisses it or finishes another question.
@@ -262,8 +292,8 @@ function fallbackMessage(d){
   if(!d.fallback)return localize('When time expires, both players stay put.','Ha lejár az idő, mindketten a helyükön maradnak.')
   return localize('After the countdown','Az idő lejártakor')+' · '+contestName(d.fallback)
 }
-function projectedDuel(){
-  const live=s.duel,d=live||s.outcome
+function projectedDuel(live=s.duel){
+  const d=live||s.outcome
   const side=(id,attacking)=>{
     const p=player(id),locked=live?.locked.includes(id)
     let state=locked?tr('Locked in'):tr(attacking?'Attacker':'Defender')
@@ -286,7 +316,7 @@ function projectedDuel(){
       ${answer!=null?`<small>${tr('Correct answer')} · ${esc(answer)}</small>`:''}</div>`:''}
       ${tieNotice(d)}<div class="showQuestion ${question.length>96?'long':''}">${esc(question)}</div>
       ${choices?`<div class="showOptions ${choices.some(t=>t.length>36)?'long':''}">${choices.map((t,i)=>`<span><b>${'ABCD'[i]}</b>${esc(t)}</span>`).join('')}</div>`:''}
-      <div class="showHint">${choosing?fallbackMessage(d):d.type==='physical'?localize('The host will judge.','A játékvezető dönt.'):rps?localize('Matching hands tie — play again','Azonos jelek: döntetlen, új kör'):d.type==='estimate'?localize('Closest guess wins • Ties: rock, paper, scissors','A közelebbi tipp nyer • Döntetlennél: kő, papír, olló'):localize('Ties: rock, paper, scissors','Döntetlennél: kő, papír, olló')}</div>`
+      <div class="showHint">${choosing?fallbackMessage(d):d.type==='physical'?localize('The host will judge.','A játékvezető dönt.'):d.type==='charades'?localize('Both teams race to guess. The host has the word.','Mindkét csapat versenyez. A szót a játékvezető látja.'):rps?localize('Matching hands tie — play again','Azonos jelek: döntetlen, új kör'):d.type==='estimate'?localize('Closest guess wins • Ties: rock, paper, scissors','A közelebbi tipp nyer • Döntetlennél: kő, papír, olló'):localize('Ties: rock, paper, scissors','Döntetlennél: kő, papír, olló')}</div>`
     if(d.type==='ttt')center=ticBoard(d)
   }else{
     const r=s.result?.id===d.id?s.result:null
@@ -296,7 +326,7 @@ function projectedDuel(){
       <div class="showHint">${d.loser?esc(player(d.loser).name)+localize(' returns to base.',' visszakerül a rajthoz.'):localize('Both stay put.','Mindketten a helyükön maradnak.')}</div>`
   }
   return `<main class="showdown" style="--left:${colors[player(d.a).team]};--right:${colors[player(d.b).team]}">
-    <div class="showHeading">${icon('swords',38)}${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}${live?(s.paused?`<b>${tr('Paused')}</b>`:clock()):''}</div>
+    <div class="showHeading">${icon('swords',38)}${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}${live?(s.paused?`<b>${tr('Paused')}</b>`:clock(live.ms,live.id)):''}</div>
     <div class="showStage">${side(d.a,true)}<section class="showContent" role="status">${center}</section>${side(d.b,false)}</div>
     ${live?'':`<div class="returnProgress" aria-hidden="true"></div>`}
   </main>`
@@ -317,19 +347,32 @@ function tieNotice(d){
   return `<div class="showSolution" role="status"><b>${tr('Tie')} · ${esc(hand)} / ${esc(hand)}</b><small>${localize('Round '+d.round+' — choose again.','Új kör: '+d.round+' — válassz újra!')}</small></div>`
 }
 
-function duelBox(p){
-  const d=s.duel,a=player(d.a),b=player(d.b),mine=p&&!p.auto&&[d.a,d.b].includes(p.id)
-  const head=`<div class="spread"><h3>${icon('swords')} ${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}</h3>${clock()}</div>
+function duelBox(p,d=s.duel){
+  const a=player(d.a),b=player(d.b),mine=p&&!p.auto&&[d.a,d.b].includes(p.id)
+  const head=`<div class="spread"><h3>${icon('swords')} ${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}</h3>${clock(d.ms,d.id)}</div>
     <div class="versus">${[a,b].map(x=>`<div>${person(x,56)}<b>${esc(x.name)}</b>${s.cfg.teams?teamText(x.team):''}<small>${d.locked.includes(x.id)?tr('Locked in'):x===b?tr('Defender'):tr('Attacker')}</small></div>`).join(`<em>VS</em>`)}</div>`
-  if(d.type==='ttt')return `<div class="duel">${head}${ticBoard(d,p)}</div>`
+  if(d.type==='ttt')return `<div class="duel" data-duel="${d.id}">${head}${ticBoard(d,p)}</div>`
   if(d.type==='choose'){
     const canPick=mine&&p.id===b.id&&d.categories
-    return `<div class="duel">${head}<h3>${canPick?tr('Your defense · pick a game'):esc(b.name)+' '+tr('is choosing the game')}</h3>
+    return `<div class="duel" data-duel="${d.id}">${head}<h3>${canPick?tr('Your defense · pick a game'):esc(b.name)+' '+tr('is choosing the game')}</h3>
       ${canPick?`<div class="categories">${d.categories.map(t=>btn('choose:'+t,contestName(t),'soft')).join('')}</div>`:''}
       <small>${fallbackMessage(d)}</small></div>`
   }
+  if(d.type==='charades'){
+    const acting=[d.a,d.b].includes(p?.id)
+    const actor=p?.team===a.team?a:p?.team===b.team?b:null
+    const canGuess=p?.kind==='phone'&&!p.auto&&actor&&p.id!==actor.id
+    if(admin&&!phone&&!projectorOnly)return `<div class="duel" data-duel="${d.id}">${head}<h3>${esc(localize(d.prompt,d.promptHU))}</h3>
+      <section class="activitySecret"><div><small>English</small><b>${esc(d.activityWord)}</b></div><div><small>Magyar</small><b>${esc(d.activityWordHU)}</b></div></section>
+      <small>${localize('Keep this screen private. Contestants act silently; either team may type a guess.','Ezt a képernyőt csak a játékvezető láthatja. A játékosok némán mutogatnak, bármelyik csapat tippelhet.')}</small></div>`
+    if(acting)return `<div class="duel" data-duel="${d.id}">${head}<h3>${localize('Act silently. Do not speak or type the word.','Néma mutogatással add elő! Ne mondd ki és ne írd be a szót!')}</h3></div>`
+    if(canGuess)return `<div class="duel" data-duel="${d.id}">${head}<h3>${localize('Type your guess for your teammate.','Írd be a tippedet a csapattársad mutogatására!')}</h3>
+      ${d.activityGuess!==undefined?`<small role="status">${localize('Not correct yet. Keep guessing!','Még nem találtad el. Próbálkozz tovább!')}</small>`:''}
+      <form id="charadesGuess"><label>${localize('Your guess','A tipped')}<input required autocomplete="off" type="text" maxlength="120" name="value"></label><button class="primary wide">${tr('Submit')}</button></form></div>`
+    return `<div class="duel" data-duel="${d.id}">${head}<h3>${localize('Watch your teammate act.','Figyeld a csapattársad előadását!')}</h3></div>`
+  }
   const physical=d.type==='physical',rps=d.type==='rps',word=d.type==='text'
-  return `<div class="duel">${head}${tieNotice(d)}
+  return `<div class="duel" data-duel="${d.id}">${head}${tieNotice(d)}
     <h3>${esc(rps?tr(d.prompt):localize(d.prompt,d.promptHU))}</h3>
     ${physical?`${admin&&!projectorOnly?`<p>${tr('Choose the winner')}</p>${[a,b].map(x=>btn('judge:'+x.id,esc(x.name),'wide soft')).join('')}${btn('judge:tie',tr('Tie')+' · '+tr(types.rps),'wide soft')}`:''}${mine?btn('switch',d.fallback?localize('Switch to ','Váltás · ')+contestName(d.fallback):localize('Skip this contest','Próba kihagyása'),'wide'):''}`:
       mine&&!d.locked.includes(p.id)?`<small>${tr('Answering as')} ${esc(p.name)}</small>${rps?`<div class="rps">${[tr('Rock'),tr('Paper'),tr('Scissors')].map((t,i)=>btn('hand:'+i,t)).join('')}</div>`:
@@ -370,6 +413,7 @@ function stepMap(p,moves){
 }
 function controller(p){
   const legal=s.actions[p.id]||[],canFire=legal.some(a=>a.op==='shoot')
+  const duelRunning=(s.duels||[]).length>0
   if(!canFire&&mode==='shoot'){mode='move';selected=null}
   const moves=legal.filter(a=>a.op===mode)
   const local=s.p.filter(x=>x.kind==='local'&&x.team===s.active&&!x.done)
@@ -382,7 +426,7 @@ function controller(p){
     ${phone&&needed.length?`<small>${tr('Still needed')} · ${needed.join(' · ')}</small>`:''}
     ${p.bow||p.boost?`<div class="gear">${p.bow?art('bow',26)+' '+tr('Bow'):''} ${p.boost?' · '+(p.boost==='dash'?tr('Dash to a wall'):p.boost+' '+tr('movement')):''}</div>`:''}
     ${!active?`<p>${p.auto?tr('The host enabled auto-play.'):p.done?tr('Move complete.'):activeLabel()+' '+tr('to move')+'.'}</p>`:
-    `<div class="spread">${local.length>1&&admin?`<div class="seg">${local.map(x=>btn('seat:'+x.id,esc(x.name),p===x?'on':'')).join('')}</div>`:`<b>${mode==='move'?tr('Your move'):tr('Fire an arrow')}</b>`}${clock()}</div>
+    `<div class="spread">${local.length>1&&admin?`<div class="seg">${local.map(x=>btn('seat:'+x.id,esc(x.name),p===x?'on':'')).join('')}</div>`:`<b>${mode==='move'?tr('Your move'):tr('Fire an arrow')}</b>`}${duelRunning?'':clock()}</div>
     ${canFire?`<div class="seg">${btn('walk',tr('Walk'),mode==='move'?'on':'')}${btn('aim',art('bow',25)+' '+tr('Shoot'),mode==='shoot'?'on':'')}</div>`:''}
     ${act&&act.target?`<div class="choice"><h3>${person(player(act.target),38)}${mode==='shoot'?tr('Shoot'):tr('Challenge')} ${esc(player(act.target).name)}</h3>
        ${mode!=='shoot'?`<small>${act.exit?landingIcon(act.to)+' '+tr('Portal')+' '+(player(act.target).at===act.to?tr('entrance'):tr('exit'))+localize(' guarded. ',' őrzés alatt. '):''}${tr('The defender picks the game.')}</small>${btn('attack',icon('swords')+' '+tr('Start duel'),'primary wide')}`:btn('fire',tr('Fire arrow'),'primary wide')}
@@ -396,11 +440,12 @@ function controller(p){
 function gamePanel(p){
   const host=admin&&!projectorOnly
   if(s.phase==='won')return `<div class="victory">${art('chest',108)}<small>${tr('Victory')} · ${tr('Round')} ${s.round}</small><h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${esc(eventText(s.log[1]))}</p>${host?btn('return',tr('Back to lobby'),'primary wide'):''}</div>${recentDuel()}${scoreboard()}`
-  return `<div class="spread"><div><small>${tr('Round')} ${s.round} · ${goal()}</small><h2>${s.paused?tr('Paused'):activeLabel()+' '+tr('to move')}</h2></div>${!s.duel&&(!p||p.team!==s.active||p.done)?clock():''}</div>
-    ${!s.paused&&(s.duel?duelBox(p):p?controller(p):'')||''}
+  const duels=s.duels||[]
+  return `<div class="spread"><div><small>${tr('Round')} ${s.round} · ${goal()}</small><h2>${s.paused?tr('Paused'):activeLabel()+' '+tr('to move')}</h2></div>${!duels.length&&(!p||p.team!==s.active||p.done)?clock():''}</div>
+    ${!s.paused&&(duels.length?duels.map(d=>duelBox(duelActor(d)||p,d)).join('')+(host&&p&&p.team===s.active&&!p.done&&!duels.some(d=>[d.a,d.b].includes(p.id))?controller(p):''):p?controller(p):'')||''}
     ${s.log[0]&&s.log[0].kind!=='duel'?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}
-    ${s.duel?'':recentDuel()}<div class="list">${scoreboard()}</div>
-    ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('skip')+(s.duel?' '+tr('Void'):' '+tr('Skip')),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
+    ${duels.length?'':recentDuel()}<div class="list">${scoreboard()}</div>
+    ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('skip')+(duels.length?' '+tr('Void'):' '+tr('Skip')),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
 }
 
 function legend(){
@@ -460,7 +505,7 @@ function appearanceForm(){
 function editProfile(id){
   const p=player(id)
   if(!p||(phone?s.me!==id:p.kind!=='local'))return
-  if(s.duel&&[s.duel.a,s.duel.b].includes(id))return toast('Finish your duel first.')
+  if((s.duels||[]).some(d=>[d.a,d.b].includes(id)))return toast('Finish your duel first.')
   sheet='profile';profileId=id;portraitDraft=p.photo
   formAvatar=avatarTaken(p.avatar)?firstAvailable():p.avatar
   modal(tr('Edit profile'),`<form id="profile">
@@ -514,17 +559,18 @@ function phoneView(p){
     s.paused?`<h2>${tr('Game paused')}</h2>`:
     `<div class="spread"><small>${tr('Round')} ${s.round} · ${goal()}</small>${laneDir!=null||s.duel?'':btn('phoneMap',icon('maze',16)+(phoneMap?' '+tr('Hide'):' '+tr('Map')),'text')}</div>
     ${phoneMap&&laneDir==null&&!s.duel?Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,lane:!!p.boost&&mode==='move',possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]}):''}
-    ${s.duel?duelBox(p)+(s.duel.type==='choose'?recentDuel():''):controller(p)}
+    ${s.duel?duelBox(p)+(s.duel.type==='choose'?recentDuel():'')+
+      (s.duel.type==='charades'&&![s.duel.a,s.duel.b].includes(p.id)&&p.team===s.active&&!p.done&&!p.auto?controller(p):''):controller(p)}
     ${s.log[0]?.kind!=='duel'?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}` }
     ${locked?teammates(p):''}
     ${locked&&p&&(!s.duel||![s.duel.a,s.duel.b].includes(p.id))?btn('profile:'+p.id,icon('edit',16)+' '+tr('Edit profile'),'text'):''}</div></main>`
 }
 // Keep imported prompts and choices on screen, even on a short projector.
 function fitProjector(){
-  const scene=$('.showdown')
-  if(!scene)return
-  scene.classList.remove('tight')
-  if(scene.clientWidth>740&&scene.scrollHeight>scene.clientHeight+1)scene.classList.add('tight')
+  for(const scene of document.querySelectorAll('.showdown')){
+    scene.classList.remove('tight')
+    if(scene.clientWidth>740&&scene.scrollHeight>scene.clientHeight+1)scene.classList.add('tight')
+  }
 }
 window.addEventListener?.('resize',fitProjector)
 function render(){
@@ -534,16 +580,19 @@ function render(){
   const editing=document.activeElement?.name==='value'
   const oldLane=$('.laneMap'),offset=oldLane&&[oldLane.scrollLeft,oldLane.scrollTop]
   if(phone)stage.innerHTML=phoneView(p)
-  else if(projectorOnly&&(s.duel||s.outcome&&spotlightUntil>Date.now())){
-    stage.innerHTML=`<div class="shell project theatre">${header()}${projectedDuel()}</div>`
+  else if(projectorOnly&&((s.duels||[]).length||s.outcome&&spotlightUntil>Date.now())){
+    const views=(s.duels||[]).map(d=>projectedDuel(d)).join('')
+    stage.innerHTML=`<div class="shell project theatre">${header()}<div class="showdowns ${(s.duels||[]).length>1?'dual':''}">${views||projectedDuel(null)}</div></div>`
     fitProjector()
+  }else if(s.phase==='lobby'){
+    stage.innerHTML=`<div class="shell">${header()}<main class="main lobbyMain"><aside class="panel">${lobbyPanel()}</aside></main></div>`
   }else{
     const options=inspect?[]:(s.actions[p?.id]||[]).filter(a=>a.op===mode&&(laneDir==null||a.d===laneDir))
     stage.innerHTML=`<div class="shell ${projectorOnly?'project':''}">${header()}<main class="main">
       <section class="arena">
       <div class="boardFrame">${Art.board(s,{possible:options,previous,lane:!!p?.boost&&mode==='move'&&!inspect,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
       ${legend()}</section>
-      <aside class="panel">${s.phase==='lobby'?lobbyPanel():gamePanel(p)}</aside></main></div>`
+      <aside class="panel">${gamePanel(p)}</aside></main></div>`
   }
   if($('.list'))$('.list').scrollTop=oldScroll
   const map=$('.laneMap')
@@ -595,7 +644,7 @@ function settings(){
 function seats(){
   sheet='seats'
   modal(tr('Players'),`<div class="list seats">${s.p.map(p=>rosterRow(p,true)).join('')||`<p>${tr('Add your first player.')}</p>`}</div>
-    <div class="seg">${btn('local',icon('plus')+' '+tr('Local player'))}${btn('bot',icon('bot')+' '+tr('Bot'))}${s.cfg.teams?btn('balance',tr('Balance teams')):''}</div>
+    <div class="seg">${btn('local',icon('plus')+' '+tr('Local player'))}${btn('bot',icon('bot')+' '+tr('Bot'))}${s.cfg.teams?btn('balance',tr('Auto-balance')):''}</div>
     <small>${tr('Local players share the Mac. Use phones for private answers.')}</small>`)
 }
 function manage(){
@@ -618,6 +667,7 @@ function importQuestions(raw,csv){
     <button class="primary">${tr('Review questions')}</button></form>${btn('bankBack',tr('Cancel'),'text')}`)
 }
 function questionPreview([type,prompt,value,hu]){
+  if(type==='charades')return `<div><small>${esc(tr(types[type]))}</small>${esc(localize(prompt,hu?.prompt))}</div>`
   const v=localize(value,hu?.answer)
   return `<div><small>${esc(tr(types[type]))}</small>${esc(localize(prompt,hu?.prompt))} <b>${esc(Array.isArray(v)?v.join(' · '):v)}</b></div>`
 }
@@ -647,7 +697,7 @@ function gameSwitches(){
     <div class="seg presets">${btn('preset:all',localize('All','Mind'))}${btn('preset:knowledge',localize('Knowledge only','Csak tudás'))}${btn('preset:none',localize('Off','Ki'))}</div>
     ${Hex.contests.map(t=>{
       const n=count(t),note=['rps','ttt'].includes(t)?localize('Built in','Beépített'):t==='math'&&!n?localize('Generated','Generált'):
-        !n?localize('Add a prompt to use','Nincs feladat'):t==='physical'?n+localize(' · Host judges',' · A játékvezető dönt'):n+localize(' questions',' kérdés')
+        !n?localize('Add a prompt to use','Nincs feladat'):t==='physical'?n+localize(' · Host judges',' · A játékvezető dönt'):t==='charades'?n+localize(' · Teammates guess',' · Csapattársak tippelnek'):n+localize(' questions',' kérdés')
       return `<label class="check gameSwitch"><span>${tr(types[t])}<small>${note}</small></span><input type="checkbox" role="switch" aria-label="${tr(types[t])}" data-contest="${t}" ${enabledDraft.has(t)?'checked':''}></label>`
     }).join('')}
     ${categories.map(b=>`<label class="check gameSwitch"><span>${esc(b.name)}<small>${b.bank.length}${localize(' questions · this bank only',' kérdés · csak ebből a kérdéstárból')}</small></span><input type="checkbox" role="switch" aria-label="${esc(b.name)}" data-bank="${libraryDraft.indexOf(b)}" ${b.enabled?'checked':''}></label>`).join('')}
@@ -711,7 +761,7 @@ function help(){
   modal(tr('How to play'),`<div class="help"><h3>${art(0)} ${tr('Relic Hunt')}</h3><p>${tr('Visit every different crystal. Each team can claim each one once. Your team keeps the set even if you lose a duel.')}</p>
     <h3>${art('chest')} ${tr('Treasure Run')}</h3><p>${tr('Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.')}</p>
     <h3>${icon('users')} ${tr('Turns')}</h3><p>${tr('Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Avatar rings and flags match your team color. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.')}</p>
-    <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. Every tied result, including two wrong answers, switches to rock-paper-scissors. Matching rock-paper-scissors hands start another RPS round. The loser returns to base. With no available game, players may share the tile.')}</p>
+    <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. Every tied result, including two wrong answers, switches to rock-paper-scissors. Matching rock-paper-scissors hands start another RPS round. The loser returns to base. With no available game, players may share the tile.')}</p><small>${tr('You can have two duels at once.')}</small>
     <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a colored ring to jump immediately to the other ring of the same color. Passing over a ring skips the jump. Rivals can defend either end.')}</p>
     <h3>${art('bow')} ${tr('Bow')}</h3><p>${tr('Shoot once in a straight line, up to five clear tiles. The first player blocks the shot. Recover the bow where it lands.')}</p>
     <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p></div>`)
@@ -726,8 +776,9 @@ function saveData(name,value,csv=false){
 }
 function act(m){
   if(!who())return
-  const body={turn:s.turn,duel:s.duel?.id,...m}
-  if(admin)body.as=who().id
+  const actor=selectedDuel?duelActor((s.duels||[]).find(d=>d.id===selectedDuel))||who():who()
+  const body={turn:s.turn,duel:selectedDuel??s.duel?.id,...m}
+  if(admin)body.as=actor.id
   selected=null;laneDir=null;mode='move'
   return send(body)
 }
@@ -794,7 +845,10 @@ async function handleButton(name,v){
       const form=$('#config')
       if(form&&!form.reportValidity())break
       const cfg=form?settingsValues(Object.fromEntries(new FormData(form))):undefined
-      if(await send({op:'generate',cfg}))settings()
+      if(await send({op:'generate',cfg})){
+        if(form)settings()
+        else toast('Map set up for the joined players.')
+      }
       break
     }
     case 'demo':case 'start':case 'pause':case 'skip':await send({op:name});break
@@ -812,7 +866,7 @@ async function handleButton(name,v){
     case 'bank':libraryDraft=JSON.parse(JSON.stringify(s.banks||[{id:'custom',name:'Custom challenges',enabled:true,bank:s.bank}]));bankIndex=0;bankDraft=libraryDraft[0].bank;enabledDraft=null;showBank();break
     case 'selectBank':libraryDraft[bankIndex].bank=bankDraft;bankIndex=+v;bankDraft=libraryDraft[bankIndex].bank;showBank();break
     case 'preset':
-      enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&!['physical','rps','ttt'].includes(t)))
+      enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&!['physical','rps','ttt','charades'].includes(t)))
       for(const b of libraryDraft.filter(b=>b.category))b.enabled=v==='all'||v==='knowledge'&&b.bank.every(q=>q[0]!=='physical')
       showBank();break
     case 'delete':bankDraft.splice(+v,1);showBank();break
@@ -855,7 +909,7 @@ async function handleButton(name,v){
       const a=s.actions[who().id].find(m=>m.to===selected&&m.op===mode)
       if(a)act(a);break
     }
-    case 'judge':await send({op:'judge',duel:s.duel.id,id:v==='tie'?null:+v});break
+    case 'judge':await send({op:'judge',duel:selectedDuel??s.duel.id,id:v==='tie'?null:+v});break
     case 'tic':act({op:'answer',value:+v});break
     case 'hand':act({op:'answer',value:+v});break
   }
@@ -863,7 +917,10 @@ async function handleButton(name,v){
 document.addEventListener('click',e=>{
   if(e.target.classList.contains('shade'))return closePanel()
   const b=e.target.closest('[data-do]'),tile=e.target.closest('[data-tile]')
-  if(b&&!b.disabled)handleButton(...b.dataset.do.split(':')).catch(err=>toast(err.message))
+  if(b&&!b.disabled){
+    selectedDuel=Number(b.closest('[data-duel]')?.dataset.duel)||null
+    handleButton(...b.dataset.do.split(':')).catch(err=>toast(err.message)).finally(()=>selectedDuel=null)
+  }
   else if(tile)destination(tile.dataset.tile)
 })
 function edgeStroke(node){
@@ -903,8 +960,9 @@ document.addEventListener('change',async e=>{
   }
   if(n.dataset.team)return hostUpdate({op:'team',id:+n.dataset.team,team:+n.value})
   if(n.name==='kind'){
-    const a=$('[name=number]');a.hidden=['physical','quiz'].includes(n.value);a.required=!a.hidden
+    const a=$('[name=number]');a.hidden=['physical','quiz','charades'].includes(n.value);a.required=!a.hidden
     a.type=n.value==='text'?'text':'number';a.value='';a.placeholder=n.value==='text'?tr('Correct text'):tr('Numerical answer')
+    $('[name=prompt]').placeholder=n.value==='charades'?tr('Write a word or phrase to act out'):tr('Write a question or task')
     $('#options').hidden=n.value!=='quiz'
     document.querySelectorAll('#options input').forEach(x=>x.required=n.value==='quiz')
   }
@@ -965,10 +1023,19 @@ document.addEventListener('submit',async e=>{
     const row=[data.kind,data.prompt]
     if(data.kind==='quiz')row.push([0,1,2,3].map(i=>data['option'+i]))
     else if(data.kind==='text')row.push(data.number)
-    else if(data.kind!=='physical')row.push(+data.number)
+    else if(!['physical','charades'].includes(data.kind))row.push(+data.number)
     bankDraft.unshift(row);showBank()
   }
-  if(f.id==='guess')await act({op:'answer',value:s.duel.type==='text'?data.value:Number(data.value)})
+  if(f.id==='guess'){
+    selectedDuel=Number(f.closest('[data-duel]')?.dataset.duel)||null
+    await act({op:'answer',value:s.duel.type==='text'?data.value:Number(data.value)})
+    selectedDuel=null
+  }
+  if(f.id==='charadesGuess'){
+    selectedDuel=Number(f.closest('[data-duel]')?.dataset.duel)||null
+    await act({op:'answer',value:data.value})
+    selectedDuel=null
+  }
 })
 async function init(){
   if(projectorOnly)urlIndex=Math.max(0,parseInt(new URLSearchParams(location.search).get('i'),10)||0)

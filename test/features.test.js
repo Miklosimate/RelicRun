@@ -48,7 +48,7 @@ test('choice clock falls back to RPS and invalidates the previous duel ID',()=>{
 })
 test('challenge deck draws every prompt once per category before refilling',()=>{
   const g=two()
-  assert.equal(g.bank.length,73)
+  assert.equal(g.bank.length,88)
   for(const category of ['text','quiz','estimate','history']){
     const count=g.bank.filter(q=>q[0]===category).length,seen=new Set()
     for(let i=0;i<count;i++){g.challenge(...g.p,category);seen.add(g.duel.prompt)}
@@ -214,7 +214,7 @@ test('CSV template, quoted fields, decimal commas, clear errors and localized he
   const {bank}=CSV.parse(CSV.template)
   assert.equal(bank[0][2][0],'Budapest')
   assert.equal(bank[1][2][0],'Six || Hat')
-  assert.deepEqual(bank.map(q=>q[0]),['quiz','quiz','text','history','estimate','math','physical'])
+  assert.deepEqual(bank.map(q=>q[0]),['quiz','quiz','text','history','estimate','math','physical','charades'])
   const g=new Game()
   g.admin({op:'bank',bank})
   assert(g.bank.every(q=>q[3]?.prompt))
@@ -236,9 +236,10 @@ test('Forms files require a key row and chosen question columns, skipping respon
 })
 test('all built-in questions are translated, with complete paired quiz and short answers',()=>{
   const g=new Game()
-  assert.equal(g.bank.length,73)
+  assert.equal(g.bank.length,88)
   for(const [type,prompt,value,hu] of g.bank){
-    assert(hu?.prompt&&hu.prompt!==prompt,prompt)
+    if(type==='charades')assert(hu?.prompt,prompt)
+    else assert(hu?.prompt&&hu.prompt!==prompt,prompt)
     if(type==='quiz')assert.equal(hu.answer.length,value.length)
     if(type==='text')assert(hu.answer)
   }
@@ -350,8 +351,8 @@ test('accuracy, RPS dominance and timeouts outrank speed and explain the verdict
   assert.equal(g.outcome.winner,null);assert.equal(g.outcome.reason,'time')
   assert.match(g.outcome.text,/Neither/)
 })
-test('each of the eight host switches gates defender choice and automatic fallback',()=>{
-  for(const t of H.contests){
+test('host switches gate defender choice and automatic fallback for supported solo-contest categories',()=>{
+  for(const t of H.contests.filter(t=>t!=='charades')){
     const g=two();g.lobby()
     g.admin({op:'bank',bank:g.bank,enabled:[t]})
     g.start();g.order=[0,1];g.begin(0)
@@ -371,7 +372,7 @@ test('host can turn off all contests, retain independent bows and restore the ba
   const g=two(),[a,b]=g.p
   g.lobby()
   assert.throws(()=>g.admin({op:'bank',bank:[],enabled:['invalid']}))
-  assert.equal(g.bank.length,73)
+  assert.equal(g.bank.length,88)
   g.admin({op:'bank',bank:g.bank,enabled:[]})
   g.start();g.order=[0,1];g.begin(0)
   a.at='0,0';b.at='0,1';a.bow=true

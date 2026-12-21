@@ -1,9 +1,10 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const H=require('../public/hex'),M=require('../map'),Game=require('../game')
-function playing(n=2,cfg={}){
+function playing(n=2,cfg={},bank){
   const g=new Game()
   g.admin({op:'config',cfg:{teams:2,boosts:false,bows:false,...cfg},walls:[]})
+  if(bank)g.admin({op:'bank',bank})
   for(let i=0;i<n;i++)g.add('P'+i,i)
   g.start();g.order=[0,1];g.begin(0)
   return g
@@ -107,6 +108,30 @@ test('rival stack keeps the tile when one defender loses',()=>{
   vote(g,0,2);vote(g,1,1)
   assert.equal(g.p[0].at,'0,1');assert.equal(g.p[1].at,'-5,0')
 })
+test('two independent duels accept moves and resolve independently',()=>{
+  const g=playing(4),[a,b,c,d]=g.p
+  ;[[a,'0,0'],[b,'0,1'],[c,'2,0'],[d,'2,1']].forEach(([p,tile])=>p.at=tile)
+  for(const [attacker,defender] of [[a,b],[c,d]]){
+    const move=g.actions(attacker).find(x=>x.target===defender.id)
+    assert(move)
+    g.act(attacker.id,{...move,turn:g.turn})
+  }
+  assert.equal(g.duels.length,2)
+  assert.equal(g.view(a.id).duel.a,a.id)
+  assert.equal(g.view(c.id).duel.a,c.id)
+  assert.equal(g.view(null,true).duels.length,2)
+  const choices=g.duels.slice()
+  for(const duel of choices)g.act(duel.b,{op:'choose',type:'rps',duel:duel.id})
+  const [first,second]=g.duels
+  g.act(first.a,{op:'answer',duel:first.id,value:0})
+  g.act(first.b,{op:'answer',duel:first.id,value:2})
+  assert.equal(g.duels.length,1)
+  assert.equal(g.duels[0].id,second.id)
+  g.act(second.a,{op:'answer',duel:second.id,value:0})
+  g.act(second.b,{op:'answer',duel:second.id,value:2})
+  assert.equal(g.duels.length,0)
+  assert.equal(g.outcome.id,second.id)
+})
 test('closest guess wins, correct answer excluded from all match snapshots, timed forfeits',()=>{
   for(const t of ['estimate']){
     const g=battle(t),[a,b]=g.p
@@ -126,6 +151,46 @@ test('physical contest is optional and replaceable, host judges only physical co
   assert.throws(()=>g.admin({op:'judge',id:1,duel:g.duel.id}))
   const h=battle('physical',{physical:true})
   h.admin({op:'judge',id:2,duel:h.duel.id});assert.equal(h.p[0].at,'5,0')
+})
+test('Charades reveals bilingual words only to the host and lets either team win by guessing',()=>{
+  const g=playing(4,{},[['charades','apple || alma']]),[a,b,allyA,allyB]=g.p
+  assert.equal(g.cfg.teams,2)
+  a.at='0,1';b.at='0,2'
+  move(g,a,b.at,'charades')
+  const duel=g.duel.id
+  assert.equal(g.duel.type,'charades')
+  assert.equal(g.duel.deadline-Date.now()<=60000,true)
+  const host=g.view(null,true)
+  assert.equal(host.duel.activityWord,'apple')
+  assert.equal(host.duel.activityWordHU,'alma')
+  for(const id of [a.id,b.id,allyA.id,allyB.id]){
+    const snapshot=g.view(id)
+    assert.ok(snapshot.duel)
+    assert.equal(snapshot.duel.activityWord,undefined)
+    assert.equal(snapshot.duel.activityWordHU,undefined)
+  }
+  assert.equal(g.view().duel.activityWord,undefined)
+  assert.throws(()=>g.act(a.id,{op:'answer',duel,value:'apple'}),/phone teammate/)
+  g.act(allyA.id,{op:'answer',duel,value:'pear'})
+  assert.equal(g.view(allyA.id).duel.activityGuess,'pear')
+  assert.equal(g.view(allyB.id).duel.activityGuess,undefined)
+  g.act(allyA.id,{op:'answer',duel,value:'ALMA'})
+  assert.equal(g.outcome.winner,a.id)
+  assert.equal(g.outcome.reason,'guessed')
+  assert.equal(JSON.stringify(g.view(null,true)).includes('apple'),false)
+  assert.equal(JSON.stringify(g.view(null,true)).includes('alma'),false)
+})
+test('Charades requires phone teammates and timeout leaves both contestants in place',()=>{
+  const g=playing(4,{},[['charades','apple || alma']])
+  for(const p of g.p.slice(2))g.admin({op:'takeover',id:p.id})
+  assert.equal(g.actsFor(g.p[0],g.p[1]).includes('charades'),false)
+  for(const p of g.p.slice(2))g.admin({op:'takeover',id:p.id})
+  g.p[0].at='0,1';g.p[1].at='0,2'
+  move(g,g.p[0],g.p[1].at,'charades')
+  const positions=[g.p[0].at,g.p[1].at],deadline=g.duel.deadline
+  g.tick(deadline+1)
+  assert.equal(g.outcome.winner,null)
+  assert.deepEqual([g.p[0].at,g.p[1].at],positions)
 })
 test('pause blocks input and clocks, lobby resets the match, question bank validation',()=>{
   const g=playing(),turn=g.turn
@@ -150,7 +215,7 @@ test('multiple choice shuffles options, validates guesses and sends ties to RPS'
 })
 test('all seats get exactly one turn per round and the opener rotates with three teams',()=>{
   const g=new Game()
-  for(let i=0;i<3;i++)g.add('P'+i,i)
+  for(let i=0;i<3;i++)g.add('P'+i,i,'phone',i)
   g.start();const order=g.order.slice()
   for(let i=0;i<3;i++){
     assert.equal(g.active,order[i])

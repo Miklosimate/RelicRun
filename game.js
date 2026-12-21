@@ -41,6 +41,7 @@ const Game = ((H,M)=>{
         return ['text',q[1].trim(),q[2].trim()]
       }
       if(q[0]==='physical')return [q[0],q[1].trim()]
+      if(q[0]==='charades')return [q[0],q[1].trim(),undefined]
       check(Number.isFinite(q[2])&&Math.abs(q[2])<=1e12,'Give each quiz a numerical answer.')
       return [q[0],q[1].trim(),q[2]]
   }
@@ -57,8 +58,29 @@ const Game = ((H,M)=>{
     return result
   }
   const normalize=x=>String(x).normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase()
-  const exact=(d,v)=>v!==undefined&&(d.type==='text'?[d.answer,d.answerHU].some(a=>a!=null&&normalize(a)===normalize(v)):v===d.answer)
+  const exact=(d,v)=>v!==undefined&&(['text','charades'].includes(d.type)?[d.answer,d.answerHU].some(a=>a!=null&&normalize(a)===normalize(v)):v===d.answer)
   class Room {
+    get duel(){return this.duels?.[0]||null}
+    set duel(value){this.duels=value?[value]:[]}
+    duelFor(id){return this.duels.find(d=>d.id===id)}
+    replaceDuel(duel,oldId=duel.id){
+      const i=this.duels.findIndex(d=>d.id===oldId)
+      if(i<0)this.duels.push(duel)
+      else this.duels[i]=duel
+      this.refreshDeadline()
+    }
+    removeDuel(id){
+      this.duels=this.duels.filter(d=>d.id!==id)
+      if(!this.duels.length&&this.turnLeft){
+        this.turnDeadline=Date.now()+this.turnLeft
+        this.turnLeft=0
+      }
+      this.refreshDeadline()
+    }
+    refreshDeadline(){
+      this.deadline=this.duels.length?Math.min(...this.duels.map(d=>d.deadline)):this.turnDeadline||0
+    }
+    dueling(id){return this.duels.some(d=>d.a===id||d.b===id)}
     constructor(){
       this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,bows:true,boosts:true,open:false,assist:true,portals:0,requirePhotos:false,
         ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
@@ -67,8 +89,10 @@ const Game = ((H,M)=>{
     }
     lobby(){
       this.phase='lobby';this.paused=false;this.duel=null;this.contested=null;this.winner=null;this.active=null
-      this.round=0;this.log=[];this.draws={};this.freeze=0;this.deadline=0;this.order=[];this.turn=0
-      this.lastResult=null;this.reviews=new Map();this.outcome=null
+      this.round=0;this.log=[];this.draws={};this.freeze=0;this.deadline=0;this.turnDeadline=0;this.turnLeft=0;this.order=[];this.turn=0
+      this.mapReady=false
+      this.autoTeams=true
+      this.lastResult=null;this.reviews=new Map();this.outcome=null;this.outcomes=[]
       this.layout()
     }
     layout(cfg=this.cfg,custom=this.custom){
@@ -83,8 +107,18 @@ const Game = ((H,M)=>{
       for(const p of this.p)Object.assign(p,{at:this.map.bases[p.team],warp:null,bow:false,boost:'',done:false,found:[],auto:false})
     }
     balance(){
+      const oldCfg=this.cfg,oldTeams=this.p.map(p=>p.team),oldAutoTeams=this.autoTeams
+      if(this.cfg.teams&&this.p.length>=2){
+        const {teams}=H.playerPlan(this.p.length)
+        this.cfg={...this.cfg,teams}
+      }
       this.p.forEach((p,i)=>p.team=this.cfg.teams?i%this.cfg.teams:i)
-      this.layout()
+      try{this.layout()}
+      catch(error){
+        this.cfg=oldCfg;this.p.forEach((p,i)=>p.team=oldTeams[i]);this.autoTeams=oldAutoTeams
+        throw error
+      }
+      this.autoTeams=true;this.mapReady=false
     }
     appearance(avatar,photo=null,seat=null){
       if(photo!==null){
@@ -123,14 +157,24 @@ const Game = ((H,M)=>{
       check(!this.p.some(p=>p.name.toLowerCase()===name.toLowerCase()),'That name is taken.')
       check(!this.cfg.requirePhotos||kind==='bot'||typeof photo==='string','A player photo is required. Upload or take a photo.')
       const look=this.appearance(avatar,photo)
+      const manualTeam=this.cfg.teams&&valid(team,0,this.cfg.teams-1)
+      const oldCfg=this.cfg,oldTeams=this.p.map(p=>p.team),oldAutoTeams=this.autoTeams
       if(!this.cfg.teams)team=this.p.length
-      else if(!valid(team,0,this.cfg.teams-1)){
+      else if(this.autoTeams&&!manualTeam&&this.p.length){
+        const plan=H.playerPlan(this.p.length+1)
+        this.cfg={...this.cfg,teams:plan.teams}
+        this.p.forEach((p,i)=>p.team=i%plan.teams)
+        team=this.p.length%plan.teams
+      }else if(!manualTeam){
         const counts=this.map.bases.map((_,i)=>this.p.filter(p=>p.team===i).length)
         team=counts.indexOf(Math.min(...counts))
-      }
+      }else this.autoTeams=false
       const p={id:++this.seq,name,team,kind,...look,photoRev:0}
       this.p.push(p)
-      try{this.layout()}catch(err){this.p.pop();throw err}
+      try{this.layout();this.mapReady=false}catch(err){
+        this.p.pop();this.cfg=oldCfg;this.p.forEach((player,i)=>player.team=oldTeams[i]);this.autoTeams=oldAutoTeams
+        throw err
+      }
       return p.id
     }
     who(id){return this.p.find(p=>p.id===id)}
@@ -148,7 +192,9 @@ const Game = ((H,M)=>{
     begin(index){
       if(!index)this.round++
       this.active=this.order[index];this.turn=++this.ticket
-      this.deadline=this.cfg.seconds?Date.now()+1000*this.cfg.seconds:0
+      this.turnDeadline=this.duels.length?0:this.cfg.seconds?Date.now()+1000*this.cfg.seconds:0
+      if(this.duels.length)this.turnLeft=this.cfg.seconds?1000*this.cfg.seconds:0
+      this.refreshDeadline()
       this.p.forEach(p=>p.done=false)
       this.nextBot=Date.now()+950
     }
@@ -160,16 +206,17 @@ const Game = ((H,M)=>{
     ended(){return this.phase==='won'}
     win(t){
       this.phase='won';this.winner=t;this.deadline=0
+      this.turnDeadline=0;this.turnLeft=0;this.duel=null;this.contested=null
       this.record(this.label(t)+' wins the game!','win',this.label(t,true)+' győzött!')
     }
     done(p){
       p.done=true
       if(!this.ended()&&this.p.every(x=>x.team!==this.active||x.done))this.advance()
     }
-    allowed(p){return this.phase==='play'&&!this.duel&&!this.paused&&p&&!p.done&&p.team===this.active}
+    allowed(p){return this.phase==='play'&&!this.paused&&p&&!this.dueling(p.id)&&!p.done&&p.team===this.active}
     defender(p,tile,available=this.available()){
       if(this.map.bases.includes(tile))return
-      const rivals=this.p.filter(x=>x.at===tile&&x.team!==p.team&&H.canFight(available,p,x,this.categoryTypes()))
+      const rivals=this.p.filter(x=>x.at===tile&&x.team!==p.team&&!this.dueling(x.id)&&H.canFight(available,p,x,this.categoryTypes()))
       return rivals.find(x=>x.id===this.carrier)||rivals[0]
     }
     actions(p){
@@ -182,14 +229,17 @@ const Game = ((H,M)=>{
           const to=H.next(a,d)
           if(!this.graph.adj.get(a).includes(to))break
           const rival=this.defender(p,to,available)
+          const occupiedEnemy=this.p.some(x=>x.at===to&&x.team!==p.team&&
+            (this.dueling(x.id)||!this.map.bases.includes(to)&&H.canFight(available,p,x,this.categoryTypes())))
+          const reserved=this.duels.some(d=>[to,this.graph.land(to)].some(tile=>tile===d.entry||tile===this.who(d.b)?.at))
           if(i<=reach){
             const exit=this.graph.land(to)
             const guard=rival||(exit!==to?this.defender(p,exit,available):undefined)
-            out.push({d,to,i,op:'move',target:guard?.id,exit:exit===to?undefined:exit})
+            if(!reserved&&(!occupiedEnemy||rival)&&(!guard||this.duels.length<2))out.push({d,to,i,op:'move',target:guard?.id,exit:exit===to?undefined:exit})
           }
           const target=canShoot&&i<=5&&this.defender(p,to,['bow'])
           if(target)out.push({d,to,i,op:'shoot',target:target.id})
-          if(rival)break
+          if(rival||occupiedEnemy)break
           // Allies can travel together. Any occupied hex stops an arrow.
           if(this.p.some(x=>x.at===to))canShoot=false
           a=to
@@ -231,14 +281,24 @@ const Game = ((H,M)=>{
     categoryTypes(){return Object.fromEntries(this.banks.filter(b=>b.category&&b.enabled).map(b=>[this.categoryKey(b),[...new Set(b.bank.map(q=>q[0]))]]))}
     questionPool(a,b,category,nonPhysical=false){
       const bank=this.categoryBank(category)
-      return (bank?bank.bank:this.bank.filter(q=>q[0]===category)).filter(q=>q[0]!=='physical'||!nonPhysical&&H.canFight(['physical'],a,b))
+      return (bank?bank.bank:this.bank.filter(q=>q[0]===category)).filter(q=>
+        q[0]!=='physical'||!nonPhysical&&H.canFight(['physical'],a,b)
+      ).filter(q=>q[0]!=='charades'||this.charadesReady(a,b))
     }
     available(){
       return [...H.contests.filter(t=>this.cfg[t]&&(t==='rps'||t==='ttt'||t==='math'||this.bank.some(q=>q[0]===t))),
         ...this.banks.filter(b=>b.category&&b.enabled&&b.bank.length).map(b=>this.categoryKey(b))]
     }
     actsFor(a,b){
-      return this.available().filter(t=>H.canFight([t],a,b,this.categoryTypes()))
+      const types=this.categoryTypes()
+      return this.available().filter(t=>H.canFight([t],a,b,types)&&
+        (types[t]||[t]).some(kind=>kind!=='charades'||this.charadesReady(a,b)))
+    }
+    charadesReady(a,b){
+      if(!H.canFight(['physical'],a,b)||a.team===b.team)return false
+      const teams=[a.team,b.team]
+      if(teams.some(team=>!this.p.some(p=>p.team===team&&p.id!==a.id&&p.id!==b.id&&p.kind==='phone'&&!p.auto)))return false
+      return !this.duels.some(d=>d.type==='charades'&&[d.a,d.b].some(id=>teams.includes(this.who(id)?.team)))
     }
     fallback(d){
       const a=this.who(d.a),b=this.who(d.b)
@@ -248,8 +308,8 @@ const Game = ((H,M)=>{
     }
     switchGame(d){
       const type=this.fallback(d)
-      if(type)this.challenge(this.who(d.a),this.who(d.b),type,null,d.type==='physical')
-      else this.finish(null,'skipped')
+      if(type)this.challenge(this.who(d.a),this.who(d.b),type,null,d.type==='physical',d.id,d.entry)
+      else this.finish(null,'skipped',d.id)
     }
     perform(p,m){
       check(this.allowed(p)&&m.turn===this.turn,'This turn is no longer available.')
@@ -275,9 +335,13 @@ const Game = ((H,M)=>{
     // Keep the intended entrance through both fights on a guarded portal.
     contest(p,b,entry,followup=false){
       this.contested=entry
-      this.left=this.deadline?Math.max(3000,this.deadline-Date.now()):0
-      this.duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',followup,votes:{},prompt:b.name+' chooses the contest.'}
-      this.deadline=Date.now()+15000;this.nextBot=Date.now()+750
+      this.outcomes=this.outcomes.filter(o=>![p.id,b.id].includes(o.a)&&![p.id,b.id].includes(o.b))
+      if(!this.duels.length){
+        this.turnLeft=this.turnDeadline?Math.max(3000,this.turnDeadline-Date.now()):0
+        this.turnDeadline=0
+      }
+      const duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',followup,entry,votes:{},prompt:b.name+' chooses the contest.',deadline:Date.now()+15000}
+      this.replaceDuel(duel);this.nextBot=Date.now()+750
       this.record(p.name+' challenged '+b.name+'.','duel','Párbaj · '+p.name+' és '+b.name)
     }
     step(p,entry){
@@ -292,13 +356,13 @@ const Game = ((H,M)=>{
       this.arrive(p,exit)
     }
     choose(p,m){
-      const d=this.duel
+      const d=this.duelFor(m.duel)
       check(!this.paused&&d?.type==='choose'&&d.id===m.duel&&p.id===d.b,'Only the current defender can choose.')
       const a=this.who(d.a)
       check(this.actsFor(a,p).includes(m.type),'That category is unavailable.')
-      this.challenge(a,p,m.type)
+      this.challenge(a,p,m.type,null,false,d.id,d.entry)
     }
-    challenge(a,b,type,excludePrompt=null,nonPhysical=false){
+    challenge(a,b,type,excludePrompt=null,nonPhysical=false,duelId=null,entry=null){
       check(this.actsFor(a,b).includes(type),'That category is unavailable.')
       const source=this.categoryBank(type),category=source?type:undefined
       const pool=this.questionPool(a,b,type,nonPhysical).filter(q=>q[1]!==excludePrompt)
@@ -322,11 +386,17 @@ const Game = ((H,M)=>{
           if(row[3])optionsHU=indices.map(i=>row[3].answer[i])
           answer=indices.indexOf(0)
         }else if(type==='text')answerHU=row[3]?.answer
+        else if(type==='charades'){
+          answer=prompt;answerHU=promptHU||prompt
+          prompt='Act out the word silently. Teammates type their guesses.'
+          promptHU='Néma mutogatással add elő a szót! A csapattársaid beírják a tippjeiket.'
+        }
       }
-      this.duel={id:++this.ticket,a:a.id,b:b.id,type,category,prompt,promptHU,answer,answerHU,options,optionsHU,votes:{}}
-      if(type==='ttt')Object.assign(this.duel,{grid:Array(9).fill(null),x:pick([a.id,b.id]),round:1})
-      if(type==='ttt')this.duel.next=this.duel.x
-      this.deadline=Date.now()+(type==='physical'?60000:25000)
+      const duel={id:++this.ticket,a:a.id,b:b.id,type,category,prompt,promptHU,answer,answerHU,options,optionsHU,votes:{},guesses:{},deadline:Date.now()+(type==='physical'||type==='charades'?60000:25000),entry}
+      if(type==='ttt')Object.assign(duel,{grid:Array(9).fill(null),x:pick([a.id,b.id]),round:1})
+      if(type==='ttt')duel.next=duel.x
+      const oldId=duelId??this.duels.find(d=>[d.a,d.b].includes(a.id)||[d.a,d.b].includes(b.id))?.id??duel.id
+      this.replaceDuel(duel,oldId)
       this.nextBot=Date.now()+1200
       this.record(a.name+' vs '+b.name+' • Contest started.','duel',a.name+' és '+b.name+' párbaja elkezdődött.')
     }
@@ -347,7 +417,7 @@ const Game = ((H,M)=>{
       }
     }
     resultView(id,host){
-      const d=this.duel
+      const d=this.duels.find(x=>id&&[x.a,x.b].includes(id))||this.duel
       if(d&&d.type!=='rps'&&d.type!=='choose')return null
       const result=id?this.reviews.get(id):this.lastResult
       if(!result)return null
@@ -361,29 +431,38 @@ const Game = ((H,M)=>{
       this.review(d,null)
       // RPS is the universal tiebreaker even when its normal category is off.
       // Keep the contested tile and remaining movement clock until it is settled.
-      this.duel={id:++this.ticket,a:d.a,b:d.b,type:'rps',prompt:'Choose a hand in secret.',votes:{},round:1,tiebreak:reason}
+      this.replaceDuel({id:++this.ticket,a:d.a,b:d.b,type:'rps',prompt:'Choose a hand in secret.',votes:{},round:1,tiebreak:reason,deadline:Date.now()+25000,entry:d.entry},d.id)
       this.outcome=null
-      this.deadline=Date.now()+25000;this.nextBot=Date.now()+1200
+      this.nextBot=Date.now()+1200
       this.record('Tied duel. Rock, paper, scissors decides the winner.','duel','Döntetlen párbaj. Kő, papír, olló dönti el a győztest.')
     }
-    ticMove(p,m){
-      const d=this.duel
+    ticMove(p,m,d){
       check(m.op==='answer'&&p.id===d.next,'Wait for your tic-tac-toe turn.')
       check(valid(m.value,0,8)&&d.grid[m.value]===null,'Choose an empty square.')
       d.grid[m.value]=p.id
       const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
-      if(lines.some(line=>line.every(i=>d.grid[i]===p.id))){this.finish(p.id,'threeInRow');return}
+      if(lines.some(line=>line.every(i=>d.grid[i]===p.id))){this.finish(p.id,'threeInRow',d.id);return}
       if(d.grid.every(v=>v!==null)){
         this.tieBreak(d,'draw');return
       }else d.next=p.id===d.a?d.b:d.a
-      d.id=++this.ticket
-      this.deadline=Date.now()+25000;this.nextBot=Date.now()+800
+      const oldId=d.id
+      this.replaceDuel({...d,id:++this.ticket,deadline:Date.now()+25000},oldId)
+      this.nextBot=Date.now()+800
     }
     vote(p,m){
-      const d=this.duel
-      check(d&&m.duel===d.id&&!this.paused&&[d.a,d.b].includes(p.id),'This duel is closed.')
+      const d=this.duelFor(m.duel)
+      check(d&&m.duel===d.id&&!this.paused,'This duel is closed.')
       check(d.type!=='choose','Waiting for the defender.')
-      if(d.type==='ttt'){this.ticMove(p,m);return}
+      if(d.type==='charades'){
+        const actor=[this.who(d.a),this.who(d.b)].find(x=>x.team===p.team)
+        check(actor&&p.id!==actor.id&&p.kind==='phone'&&!p.auto,'Only a phone teammate can guess.')
+        check(m.op==='answer'&&typeof m.value==='string'&&m.value.trim()&&m.value.length<=120,'Enter a short guess.')
+        d.guesses[p.id]=m.value
+        if(exact(d,m.value))this.finish(actor.id,'guessed',d.id)
+        return
+      }
+      check([d.a,d.b].includes(p.id),'This duel is closed.')
+      if(d.type==='ttt'){this.ticMove(p,m,d);return}
       if(d.type==='physical'){
         check(m.op==='switch','The host decides this challenge.')
         this.switchGame(d);return
@@ -402,9 +481,8 @@ const Game = ((H,M)=>{
       // Account for rounding in symmetric decimal guesses.
       const equal=delta===0||(!rps&&!binary&&dx>0&&dy>0&&Math.abs(delta)<=4*Number.EPSILON*Math.max(dx,dy))
       if(rps&&equal){
-        this.duel={...d,id:++this.ticket,votes:{},round:(d.round||1)+1,tie:x}
-        delete this.duel.first
-        this.deadline=Date.now()+25000;this.nextBot=Date.now()+1200
+        this.replaceDuel({...d,id:++this.ticket,votes:{},round:(d.round||1)+1,tie:x,deadline:Date.now()+25000},d.id)
+        this.nextBot=Date.now()+1200
         this.record('Rock, paper, scissors tied. Play another round.','duel','Döntetlen a kő, papír, ollóban. Új kör következik.')
         return
       }
@@ -412,12 +490,13 @@ const Game = ((H,M)=>{
       const winner=(rps?delta===1:delta>0)?d.a:d.b
       const why=rps?'hands':binary?'correct':exact(d,d.votes[winner])?'exact':'closer'
       this.review(d,winner)
-      this.finish(winner,why)
+      this.finish(winner,why,d.id)
     }
-    finish(winner,reason){
-      const d=this.duel,a=this.who(d.a),b=this.who(d.b)
-      const entry=this.contested??b.at
-      this.contested=null;this.duel=null;this.deadline=this.left?Date.now()+this.left:0
+    finish(winner,reason,duelId=this.duel?.id){
+      const d=this.duelFor(duelId),a=this.who(d.a),b=this.who(d.b)
+      const entry=d.entry??this.contested??b.at
+      if(this.contested===entry)this.contested=null
+      this.removeDuel(d.id)
       const loser=winner?(winner===a.id?b.id:a.id):null
       const hands=d.type==='rps'&&Object.keys(d.votes).length===2?[d.votes[d.a],d.votes[d.b]]:undefined
       const why={
@@ -425,6 +504,7 @@ const Game = ((H,M)=>{
         tttTimeout:['The other player ran out of time.','A másik játékos ideje lejárt.'],
         correct:['Only correct answer.','Egyedül válaszolt helyesen.'],
         exact:['Exact answer.','Pontosan eltalálta.'],
+        guessed:['The team guessed the word.','A csapat kitalálta a szót.'],
         closer:['Closer to the correct answer.','Közelebb járt a helyes válaszhoz.'],
         judge:['The host chose the winner.','A játékvezető döntött.'],
         void:['The host cancelled the duel.','A játékvezető törölte a párbajt.'],
@@ -437,6 +517,8 @@ const Game = ((H,M)=>{
       }
       const [text,hu]=why[reason]
       this.outcome={id:d.id,type:d.type,category:d.category,a:d.a,b:d.b,winner,loser,reason,text,hu,hands,grid:d.grid,x:d.x}
+      this.outcomes=this.outcomes.filter(o=>![a.id,b.id].includes(o.a)&&![a.id,b.id].includes(o.b))
+      this.outcomes.push(this.outcome)
       if(winner){
         const lost=this.who(loser),dest=b.at
         this.resetPlayer(lost)
@@ -470,9 +552,13 @@ const Game = ((H,M)=>{
       }
       if(this.cfg.open&&!c.open&&custom?.length===0)custom=null
       const old=this.p.map(p=>p.team)
-      if(this.cfg.teams!==c.teams)this.p.forEach((p,i)=>p.team=c.teams?i%c.teams:i)
-      try{this.layout(c,custom)}
-      catch(e){this.p.forEach((p,i)=>p.team=old[i]);throw e}
+      const oldAutoTeams=this.autoTeams
+      if(this.cfg.teams!==c.teams){
+        this.autoTeams=false
+        this.p.forEach((p,i)=>p.team=c.teams?i%c.teams:i)
+      }
+      try{this.layout(c,custom);this.mapReady=false}
+      catch(e){this.p.forEach((p,i)=>p.team=old[i]);this.autoTeams=oldAutoTeams;throw e}
     }
     admin(m){
       if(m.op==='lobby'){this.lobby();return}
@@ -480,21 +566,25 @@ const Game = ((H,M)=>{
         check(this.phase==='play','Start a game first.')
         if(!this.paused){this.paused=true;this.freeze=Date.now()}
         else{
-          if(this.deadline)this.deadline+=Date.now()-this.freeze
+          const elapsed=Date.now()-this.freeze
+          for(const d of this.duels)d.deadline+=elapsed
+          if(this.turnDeadline)this.turnDeadline+=elapsed
+          this.refreshDeadline()
           this.paused=false;this.nextBot=Date.now()+700
         }
         return
       }
       if(m.op==='skip'){
         check(this.phase==='play'&&!this.paused,'Resume the game first.')
-        if(this.duel)this.finish(null,'void')
+        if(this.duels.length)for(const d of [...this.duels])this.finish(null,'void',d.id)
         else{this.record(this.label(this.active)+' ended the turn.','move','Vége a körnek · '+this.label(this.active,true));this.advance()}
         return
       }
       if(m.op==='judge'){
-        check(this.duel?.type==='physical'&&m.duel===this.duel.id&&!this.paused&&(m.id===null||[this.duel.a,this.duel.b].includes(m.id)),'No such contest.')
-        if(m.id===null)this.tieBreak(this.duel,'draw')
-        else this.finish(m.id,'judge')
+        const d=this.duelFor(m.duel)
+        check(d?.type==='physical'&&!this.paused&&(m.id===null||[d.a,d.b].includes(m.id)),'No such contest.')
+        if(m.id===null)this.tieBreak(d,'draw')
+        else this.finish(m.id,'judge',d.id)
         return
       }
       if(m.op==='takeover'){
@@ -511,14 +601,18 @@ const Game = ((H,M)=>{
           check(this.who(m.id),'No such player.')
           const previous=this.p,teams=previous.map(p=>p.team)
           this.p=this.p.filter(p=>p.id!==m.id)
-          try{if(!this.cfg.teams)this.balance();else this.layout()}
+          try{if(this.autoTeams||!this.cfg.teams)this.balance();else{this.layout();this.mapReady=false}}
           catch(err){this.p=previous;this.p.forEach((p,i)=>p.team=teams[i]);throw err}
           break
         }
         case 'team':{
           const p=this.who(m.id)
           check(p&&valid(m.team,0,this.cfg.teams-1),'Unknown team.')
-          p.team=m.team;this.layout();break
+          const previousTeam=p.team,oldAutoTeams=this.autoTeams
+          p.team=m.team;this.autoTeams=false
+          try{this.layout();this.mapReady=false}
+          catch(error){p.team=previousTeam;this.autoTeams=oldAutoTeams;throw error}
+          break
         }
         case 'balance':this.balance();break
         case 'generate':{
@@ -528,6 +622,8 @@ const Game = ((H,M)=>{
           this.p.forEach((p,i)=>p.team=i%plan.teams)
           try{this.layout(cfg,null)}
           catch(error){this.p.forEach((p,i)=>p.team=before[i]);throw error}
+          this.autoTeams=true
+          this.mapReady=true
           break
         }
         case 'bank':{
@@ -584,41 +680,45 @@ const Game = ((H,M)=>{
     }
     tick(now=Date.now()){
       if(this.phase!=='play'||this.paused)return false
-      const d=this.duel
-      if(this.deadline&&now>=this.deadline){
-        if(d){
-          if(d.type==='ttt')this.finish(d.next===d.a?d.b:d.a,'tttTimeout')
-          else if(d.type==='physical'||d.type==='choose')this.switchGame(d)
-          else{
-            const winner=+Object.keys(d.votes)[0]||null
-            this.review(d,winner,true)
-            this.finish(winner,'time')
-          }
-        }else{this.record(this.label(this.active)+' ran out of time.','move','Lejárt az idő · '+this.label(this.active,true));this.advance()}
+      const d=this.duels.filter(d=>d.deadline&&now>=d.deadline).sort((a,b)=>a.deadline-b.deadline)[0]
+      if(d){
+        if(d.type==='ttt')this.finish(d.next===d.a?d.b:d.a,'tttTimeout',d.id)
+        else if(d.type==='physical'||d.type==='choose')this.switchGame(d)
+        else if(d.type==='charades')this.finish(null,'time',d.id)
+        else{
+          const winner=+Object.keys(d.votes)[0]||null
+          this.review(d,winner,true)
+          this.finish(winner,'time',d.id)
+        }
+        return true
+      }else if(!this.duels.length&&this.turnDeadline&&now>=this.turnDeadline){
+        this.turnDeadline=0;this.refreshDeadline()
+        this.record(this.label(this.active)+' ran out of time.','move','Lejárt az idő · '+this.label(this.active,true));this.advance()
         return true
       }
       if(now<this.nextBot)return false
       this.nextBot=now+800
       const auto=p=>p.kind==='bot'||p.auto
-      if(d){
+      for(const d of this.duels){
         if(d.type==='choose'){
           const defender=this.who(d.b)
-          if(!auto(defender))return false
+          if(!auto(defender))continue
           const options=this.actsFor(this.who(d.a),defender)
-          if(!options.length)this.finish(null,'skipped')
+          if(!options.length)this.finish(null,'skipped',d.id)
           else this.choose(defender,{duel:d.id,type:pick(options)})
           return true
         }
         if(d.type==='ttt'){
           const p=this.who(d.next)
-          if(!auto(p))return false
+          if(!auto(p))continue
           const empty=d.grid.flatMap((v,i)=>v===null?[i]:[])
           this.vote(p,{duel:d.id,op:'answer',value:pick(empty)})
           return true
         }
+        if(d.type==='charades')continue
         const ready=this.p.filter(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
         const p=ready.length>1?pick(ready):ready[0]
-        if(!p)return false
+        if(!p)continue
         if(d.type==='physical')this.vote(p,{duel:d.id,op:'switch'})
         else{
           const v=d.type==='text'?(Math.random()<.4?d.answer:'?'):d.type==='rps'?pick([0,1,2]):d.type==='quiz'?pick([0,1,2,3]):d.answer+(Math.random()<.25?0:pick([-1,1])*Math.ceil(Math.random()*9))
@@ -631,19 +731,31 @@ const Game = ((H,M)=>{
       this.autoMove(p);return true
     }
     view(forId,host=false,online=null){
-      const d=this.duel
+      const seat=forId&&this.who(forId)
+      const d=forId?this.duels.find(d=>[d.a,d.b].includes(forId)||
+        d.type==='charades'&&seat?.kind==='phone'&&[this.who(d.a).team,this.who(d.b).team].includes(seat.team))||null:this.duel
       const controlled=this.p.filter(p=>host?p.kind==='local':p.id===forId&&!p.auto)
       const actions=Object.fromEntries(controlled.map(p=>[p.id,this.actions(p)]))
-      const categories=d?.type==='choose'&&controlled.some(p=>p.id===d.b)?this.actsFor(this.who(d.a),this.who(d.b)):undefined
-      return {phase:this.phase,cfg:this.cfg,map:this.map,custom:!!this.custom,turn:this.turn,round:this.round,
+      const mapDuel=x=>{
+        const categories=x.type==='choose'&&controlled.some(p=>p.id===x.b)?this.actsFor(this.who(x.a),this.who(x.b)):undefined
+        return {categories,grid:x.grid,x:x.x,next:x.next,round:x.round,tie:x.tie,retry:x.retry,tiebreak:x.tiebreak,id:x.id,a:x.a,b:x.b,type:x.type,category:x.category,prompt:x.prompt,promptHU:x.promptHU,options:x.options,optionsHU:x.optionsHU,
+          ...(x.type==='charades'&&host?{activityWord:x.answer,activityWordHU:x.answerHU??x.answer}:{}),
+          ...(x.type==='charades'&&forId&&x.guesses[forId]!==undefined?{activityGuess:x.guesses[forId]}:{}),
+          locked:Object.keys(x.votes).map(Number),ms:Math.max(0,x.deadline-(this.paused?this.freeze:Date.now())),
+          followup:x.followup,fallback:['choose','physical'].includes(x.type)?this.fallback(x):undefined}
+      }
+      const activeClock=d?.deadline??this.turnDeadline
+      const personalOutcome=forId&&this.outcomes.slice().reverse().find(o=>[o.a,o.b].includes(forId))
+      const waitingInDuel=forId&&this.dueling(forId)
+      const recentOutcome=personalOutcome??(waitingInDuel?null:this.outcome)
+      return {phase:this.phase,cfg:this.cfg,map:this.map,custom:!!this.custom,turn:this.turn,round:this.round,autoTeams:this.autoTeams,
         p:this.p.map(p=>({...p,online:p.kind!=='phone'||!online||online.has(p.id)})),actions,
         bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,paused:this.paused,
         winner:this.winner,active:this.active,order:this.order,log:this.log,
-        ms:this.deadline?Math.max(0,this.deadline-(this.paused?this.freeze:Date.now())):null,
+        ms:activeClock?Math.max(0,activeClock-(this.paused?this.freeze:Date.now())):null,
         categoryNames:Object.fromEntries(this.banks.filter(b=>b.category).map(b=>[this.categoryKey(b),b.name])),categoryTypes:this.categoryTypes(),
-        available:this.available(),outcome:this.outcome,result:this.resultView(forId,host),
-        duel:d?{categories,grid:d.grid,x:d.x,next:d.next,round:d.round,tie:d.tie,retry:d.retry,tiebreak:d.tiebreak,id:d.id,a:d.a,b:d.b,type:d.type,category:d.category,prompt:d.prompt,promptHU:d.promptHU,options:d.options,optionsHU:d.optionsHU,locked:Object.keys(d.votes).map(Number),
-          followup:d.followup,fallback:['choose','physical'].includes(d.type)?this.fallback(d):undefined}:null,
+        available:this.available(),outcome:recentOutcome,result:this.resultView(forId,host),mapReady:this.mapReady,
+        duels:this.duels.map(mapDuel),duel:d?mapDuel(d):null,
         me:forId,host,banks:host&&this.phase==='lobby'?this.banks:undefined,bank:host&&this.phase==='lobby'?this.bank:undefined}
     }
   }

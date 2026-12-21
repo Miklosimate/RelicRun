@@ -71,6 +71,17 @@ nav button.on{border-bottom-color:var(--sun);color:var(--sun)}
 .rules>div{display:flex;align-items:center;gap:9px}
 .rules strong{font-size:17px}
 .list{flex:1 1 0;min-height:85px;overflow:auto;scrollbar-width:thin}
+.lobbyTeams{flex:1 1 130px;min-height:0;overflow:auto;scrollbar-width:thin;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));align-content:start;gap:10px}
+.lobbyTeam{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));align-content:start;min-width:0;padding:7px 8px;border:1px solid color-mix(in srgb,var(--team) 38%,transparent);border-top:3px solid var(--team);border-radius:11px;background:linear-gradient(145deg,color-mix(in srgb,var(--team) 10%,transparent),#07172788)}
+.lobbyTeamHead{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:4px}
+.lobbyTeamHead .teamName{font-size:12px}
+.lobbyTeamHead>span{display:grid;place-items:center;min-width:21px;height:21px;padding-inline:5px;border-radius:20px;background:color-mix(in srgb,var(--team) 20%,#071727);color:var(--text);font-size:11px;font-variant-numeric:tabular-nums}
+.lobbyPlayer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:3px 0}
+.lobbyPlayer .name{width:100%;text-align:center}
+.lobbyPlayer .name b{font-size:12px}
+.lobbyPlayer .name small{display:none}
+.lobbyEmpty{padding:4px 0;font-size:10px}
+.teamMode{display:inline-flex;align-items:center;padding:3px 7px;border-radius:20px;background:#ffffff0b;font-size:10px;white-space:nowrap}
 .row{gap:11px;padding:8px 4px;border-bottom:1px solid #d5faff0f;font-size:14px}
 .row:last-child{border:0}
 .row .name{flex:1;min-width:0}
@@ -239,6 +250,46 @@ nav{order:3;justify-content:space-between;width:100%;height:44px}.shell{overflow
 #profile{gap:12px}
 #profile>.seg{position:sticky;bottom:-1px;padding:8px 0;background:#0f2235}
 @media(max-width:385px){.joined{gap:8px}.joined .text{max-width:82px}.joined>svg{width:63px}.joined .live{font-size:11px;padding:6px}.dialog .picker svg{height:39px}}
+
+.main.lobbyMain{display:flex;justify-content:center;align-items:stretch;overflow:auto}
+.lobbyMain>.panel{width:min(1160px,100%);height:100%;max-height:100%;margin:auto 0}
+.lobbyGrid{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,1.8fr);gap:clamp(22px,3vw,44px);flex:1;min-height:0}
+.lobbyConnect{display:flex;flex-direction:column;min-width:0;gap:14px}
+.lobbyConnect .joinBox{flex-direction:column;gap:12px;padding:8px 0 16px;text-align:center}
+.lobbyConnect .qr img{width:clamp(110px,14vw,180px)}
+.lobbyConnect .rules{margin-top:auto}
+.lobbyRoster{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.lobbyRoster .spread{flex-shrink:0}
+.lobbyTeam{padding:10px 12px}
+.lobbyTeamHead .teamName{font-size:14px}
+.lobbyPlayer{gap:9px;padding:5px 0}
+.lobbyRoster .foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));align-items:stretch;margin-top:auto}
+.lobbyRoster .foot>button{width:100%;gap:5px;padding-inline:8px;font-size:13px;white-space:normal}
+@media(max-width:650px){
+  .lobbyMain>.panel{width:min(100%,520px);height:auto;max-height:none;margin:auto}
+  .lobbyGrid{grid-template-columns:1fr;gap:12px;flex:auto;min-height:0}
+  .lobbyConnect .joinBox{flex-direction:row;text-align:left;padding:0}
+  .lobbyConnect .qr img{width:clamp(100px,25vw,154px)}
+  .lobbyConnect .rules{margin-top:0}
+  .lobbyTeams{min-height:120px;max-height:38vh}
+  .lobbyRoster .foot{grid-template-columns:1fr}
+}
+.panel .duel{border:1px solid #ffffff20;border-radius:16px;padding:12px;background:#0614264d}
+.activitySecret{display:flex;flex-direction:column;gap:8px}
+.activitySecret>div{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:baseline;gap:10px;padding:12px;border-radius:12px;background:#ffffff0b}
+.activitySecret b{font-size:clamp(20px,3vw,34px);overflow-wrap:anywhere}
+.showdowns{display:flex;flex:1;min-height:0}
+.showdowns.dual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.showdowns.dual .showdown{padding:2vh 1vw}
+.showdowns.dual .showStage{grid-template-columns:17% minmax(0,1fr) 17%;gap:1vw}
+.showdowns.dual .fighterFace svg{width:clamp(42px,8vw,130px)}
+.showdowns.dual .fighter h2{font-size:clamp(16px,1.8vw,32px)}
+.showdowns.dual .showHeading{font-size:clamp(16px,1.6vw,32px)}
+.showdowns.dual .showContent{gap:1.5vh}
+.showdowns.dual .showQuestion{font-size:clamp(16px,1.8vw,32px)}
+.showdowns.dual .showOptions{font-size:clamp(13px,1vw,20px)}
+.showdowns.dual .fighter .status{font-size:clamp(11px,1vw,18px)}
+@media(max-width:740px){.showdowns.dual{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}.showdowns.dual .showdown{padding:1vh 3vw}.showdowns.dual .showStage{grid-template-columns:17% minmax(0,1fr) 17%}.showdowns.dual .fighterFace svg{width:clamp(36px,9vw,66px)}}
 
 /* Each screen has a local language preference. Keep long translations tappable. */
 select.language{width:auto;min-width:88px;padding:8px 7px;font-size:14px;font-weight:650;cursor:pointer;background:#10293d;border-color:#58778b;color:#f5fbff}
