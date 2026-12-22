@@ -126,7 +126,13 @@ function service(port=4173,ips=ipv4(),bankFile=null){
 }
 function start(port=4173,host='0.0.0.0',open=false){
   let room
-  const server=http.createServer((req,res)=>room.handle(req,res))
+  //const server=http.createServer((req,res)=>room.handle(req,res))
+  const server=http.createServer((req,res)=>{
+    const address=room.urls[0] || 'http://127.0.0.1:' + room.game.port; // Use the first URL or default to localhost
+    req.url = req.url.replace(/\/board/, '/' + address.split(':')[1] + '/board');
+    return room.handle(req, res);
+  })
+
   server.on('error',e=>{
     console.error(e.code==='EADDRINUSE'?'Port in use. Try PORT=4174 node server.js':e.message)
     process.exitCode=1
@@ -135,10 +141,12 @@ function start(port=4173,host='0.0.0.0',open=false){
     const p=server.address().port
     room=service(p,host==='127.0.0.1'?['127.0.0.1']:ipv4(),path.join(__dirname,'quiz','saved-banks.json'))
     const admin='http://127.0.0.1:'+p+'/host'
-    console.log('\nRELIC RUN   •   Keep this window open. Ctrl+C stops the game.\nHost       '+admin+'\nProjector  http://127.0.0.1:'+p+'/board\nPhones     '+(room.urls.join('  ')||'Connect to Wi-Fi and restart.')+'\n')
-    const clock=setInterval(room.timer,180), beat=setInterval(room.heartbeat,12000)
-    server.on('close',()=>{clearInterval(clock);clearInterval(beat)})
-    if(open&&process.platform==='darwin')require('node:child_process').execFile('open',[admin])
+    //console.log('\nRELIC RUN   •   Keep this window open. Ctrl+C stops the game.\nHost       '+admin+'\nProjector  http://127.0.0.1:'+p+'/board\nPhones     '+(room.urls.join('  ')||'Connect to Wi-Fi and restart.')+'\n')
+    //const clock=setInterval(room.timer,180), beat=setInterval(room.heartbeat,12000)
+    //server.on('close',()=>{clearInterval(clock);clearInterval(beat)})
+    //if(open&&process.platform==='darwin')require('node:child_process').execFile('open',[admin])
+    console.log('\nRELIC RUN   •   Keep this window open. Ctrl+C stops the game.\nHost       '+admin+'\nBoard \t'+room.urls[0]+'board\nPhones     '+(room.urls.join('  ')||'Connect to Wi-Fi and restart.')+'\n')
+
   })
   return server
 }
