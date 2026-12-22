@@ -4,7 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
+import hmac
 import html
+import http
+import ipaddress
 import io
 import json
 import math
@@ -55,12 +60,13 @@ def _escape(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
-def _page(title: str, body: str) -> str:
+def _page(title: str, body: str, base_path: str = "") -> str:
     return (
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        f'<base href="{_escape(base_path.rstrip("/") + "/")}">'
         f"<title>{_escape(title)} · Relic Run Banks</title><style>{STYLE}</style></head>"
-        f"<body><header><a href=\"/\">RELIC RUN · QUESTION BANKS</a>"
+        f"<body><header><a href=\"./\">RELIC RUN · QUESTION BANKS</a>"
         "<span class=\"pill\">Local admin</span></header><main>"
         f"{body}</main></body></html>"
     )
@@ -80,7 +86,9 @@ def _save_store(store: dict) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     temporary = DATA_FILE.with_suffix(".tmp")
     with LOCK:
-        temporary.write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as data_file:
+            data_file.write(json.dumps(store, ensure_ascii=False, indent=2) + "\n")
         temporary.replace(DATA_FILE)
 
 
@@ -298,18 +306,18 @@ def _category_counts(game: dict) -> dict[str, int]:
     return counts
 
 
-def render_index(message: str = "") -> str:
+def render_index(message: str = "", base_path: str = "") -> str:
     store = _load_store()
     cards = []
     for game in store["games"]:
         counts = _category_counts(game)
         cards.append(
             '<article class="card">'
-            f'<div class="spread"><a href="/games/{game["id"]}">{_escape(game["name"])}</a>'
+            f'<div class="spread"><a href="games/{game["id"]}">{_escape(game["name"])}</a>'
             f'<span class="count">{len(game["questions"])} questions</span></div>'
             f'<p class="muted">{len([n for n in counts.values() if n])} categories in use</p>'
-            f'<div class="actions"><a class="button" href="/games/{game["id"]}">Open question bank</a>'
-            f'<a class="button" href="/games/{game["id"]}/download.xlsx">Download XLSX</a></div></article>'
+            f'<div class="actions"><a class="button" href="games/{game["id"]}">Open question bank</a>'
+            f'<a class="button" href="games/{game["id"]}/download.xlsx">Download XLSX</a></div></article>'
         )
     notice = f'<div class="notice">{_escape(message)}</div>' if message else ""
     empty = '<div class="empty">No themed games yet. Create one below to start collecting questions.</div>'
@@ -319,7 +327,7 @@ def render_index(message: str = "") -> str:
         '<b>Regnum csapat</b> or <b>Plébániai közösség</b>. Add questions by category, then '
         'download a bilingual workbook for Relic Run.</p>'
         f"{notice}<section class=\"panel\"><h2>Create a themed game</h2>"
-        '<form method="post" action="/games" class="actions">'
+        '<form method="post" action="games" class="actions">'
         '<label style="flex:1;min-width:220px">Game or group name'
         '<input name="name" maxlength="80" placeholder="e.g. Regnum csapat" required></label>'
         '<button class="primary" type="submit">Create game</button></form></section>'
@@ -329,10 +337,10 @@ def render_index(message: str = "") -> str:
         '<p class="note">RPS and Tic-tac-toe are built-in duels and do not use questions. '
         'All seven prompt categories used by the game are available inside every themed bank.</p>'
     )
-    return _page("Themed question banks", body)
+    return _page("Themed question banks", body, base_path)
 
 
-def render_game(game: dict, message: str = "") -> str:
+def render_game(game: dict, message: str = "", base_path: str = "") -> str:
     counts = _category_counts(game)
     notice = f'<div class="notice">{_escape(message)}</div>' if message else ""
     category_options = "".join(
@@ -377,7 +385,7 @@ def render_game(game: dict, message: str = "") -> str:
         question_line = (
             '<article class="question"><div class="spread">'
             f'<span class="pill">{_escape(CATEGORIES[category][0])}</span>'
-            f'<form method="post" action="/games/{game["id"]}/questions/{question["id"]}/delete">'
+            f'<form method="post" action="games/{game["id"]}/questions/{question["id"]}/delete">'
             '<button class="danger" type="submit" aria-label="Delete question">Delete</button></form></div>'
             f'<p><b>EN:</b> {_escape(en["question"])}</p>'
             f'<p><b>HU:</b> {_escape(hu.get("question") or en["question"])}</p>'
@@ -390,13 +398,13 @@ def render_game(game: dict, message: str = "") -> str:
     )
     question_list = "".join(questions) or '<div class="empty">No questions yet. Add the first prompt above.</div>'
     body = (
-        '<p><a class="back" href="/">← All themed games</a></p>'
+        '<p><a class="back" href="./">← All themed games</a></p>'
         f'<div class="spread"><div><h1>{_escape(game["name"])}</h1>'
         f'<p class="lead">{len(game["questions"])} / {MAX_QUESTIONS} questions</p></div>'
-        f'<a class="button primary" href="/games/{game["id"]}/download.xlsx">Download final XLSX</a></div>'
+        f'<a class="button primary" href="games/{game["id"]}/download.xlsx">Download final XLSX</a></div>'
         f"{notice}<p class=\"muted\">{category_summary}</p>"
         '<section class="panel"><h2>Add a question</h2>'
-        f'<form method="post" action="/games/{game["id"]}/questions" class="stack">'
+        f'<form method="post" action="games/{game["id"]}/questions" class="stack">'
         '<label>Category<select name="category" id="category">'
         f"{category_options}</select></label>"
         '<p class="muted" id="category-help"></p>'
@@ -429,90 +437,232 @@ def render_game(game: dict, message: str = "") -> str:
         'select.addEventListener("change",updateCategory);updateCategory();'
         '</script>'
     )
-    return _page(game["name"], body)
+    return _page(game["name"], body, base_path)
 
 
-def render_error(message: str) -> str:
+def render_error(message: str, base_path: str = "") -> str:
     return _page(
         "Question bank error",
         f'<h1>Could not save that change</h1><p class="notice">{_escape(message)}</p>'
-        '<p><a class="back" href="/">Return to your themed games</a></p>',
+        '<p><a class="back" href="./">Return to your themed games</a></p>',
+        base_path,
     )
+
+
+def _response(
+    status: int,
+    body: bytes,
+    content_type: str = "text/html; charset=utf-8",
+    headers: list[tuple[str, str]] | None = None,
+) -> tuple[int, list[tuple[str, str]], bytes]:
+    response_headers = [
+        ("Content-Type", content_type),
+        ("Content-Length", str(len(body))),
+        ("X-Content-Type-Options", "nosniff"),
+        ("X-Frame-Options", "DENY"),
+        ("Referrer-Policy", "same-origin"),
+        ("Cache-Control", "no-store"),
+    ]
+    if headers:
+        response_headers.extend(headers)
+    return status, response_headers, body
+
+
+def _html_response(
+    status: int, message: str, base_path: str = ""
+) -> tuple[int, list[tuple[str, str]], bytes]:
+    return _response(status, render_error(message, base_path).encode("utf-8"))
+
+
+def _dispatch_request(
+    method: str,
+    request_path: str,
+    query_string: str = "",
+    data: dict[str, list[str]] | None = None,
+    base_path: str = "",
+) -> tuple[int, list[tuple[str, str]], bytes]:
+    parts = [unquote(part) for part in urlsplit(request_path).path.strip("/").split("/") if part]
+    query = parse_qs(query_string)
+    try:
+        if method == "GET":
+            if not parts:
+                body = render_index(query.get("message", [""])[0], base_path).encode("utf-8")
+                return _response(200, body)
+            if len(parts) == 2 and parts[0] == "games":
+                game = _find_game(_load_store(), parts[1])
+                body = render_game(game, query.get("message", [""])[0], base_path).encode("utf-8")
+                return _response(200, body)
+            if len(parts) == 3 and parts[0] == "games" and parts[2] == "download.xlsx":
+                game = _find_game(_load_store(), parts[1])
+                payload = make_xlsx(game)
+                safe_name = re.sub(r"[^a-z0-9]+", "-", game["name"].casefold()).strip("-") or "question-bank"
+                return _response(
+                    200,
+                    payload,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    [("Content-Disposition", f'attachment; filename="{safe_name}.xlsx"')],
+                )
+            return _html_response(404, "Page not found.", base_path)
+
+        if method == "POST":
+            form_data = data or {}
+            if parts == ["games"]:
+                game = create_game(_required(form_data, "name", "Game or group name", 80))
+                return _response(303, b"", headers=[("Location", f"{base_path}/games/{game['id']}")])
+            if len(parts) == 3 and parts[0] == "games" and parts[2] == "questions":
+                add_question(parts[1], form_data)
+                return _response(
+                    303, b"", headers=[("Location", f"{base_path}/games/{parts[1]}?message=Question+added")]
+                )
+            if len(parts) == 5 and parts[0] == "games" and parts[2] == "questions" and parts[4] == "delete":
+                delete_question(parts[1], parts[3])
+                return _response(
+                    303, b"", headers=[("Location", f"{base_path}/games/{parts[1]}?message=Question+deleted")]
+                )
+            return _html_response(404, "Page not found.", base_path)
+    except ValueError as error:
+        return _html_response(400 if method == "POST" else 404, str(error), base_path)
+    return _html_response(405, "Method not allowed.", base_path)
+
+
+def _basic_auth_valid(authorization: str, expected_password: str) -> bool:
+    scheme, separator, credentials = authorization.partition(" ")
+    if not separator or scheme.casefold() != "basic":
+        return False
+    try:
+        decoded = base64.b64decode(credentials, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError):
+        return False
+    username, separator, password = decoded.partition(":")
+    return (
+        bool(separator)
+        and hmac.compare_digest(username, "admin")
+        and hmac.compare_digest(password, expected_password)
+    )
+
+
+def _same_origin(headers: dict[str, str], host: str) -> bool:
+    origin = headers.get("origin") or headers.get("referer")
+    if not origin:
+        return False
+    return urlsplit(origin).netloc.casefold() == host.casefold()
+
+
+def wsgi_app(environ: dict, start_response) -> list[bytes]:
+    base_path = environ.get("SCRIPT_NAME", "").rstrip("/")
+    password = os.environ.get("RELIC_QUESTION_BANK_ADMIN_PASSWORD", "")
+    if not password:
+        status, response_headers, body = _html_response(
+            503, "Set RELIC_QUESTION_BANK_ADMIN_PASSWORD in the hosting control panel before enabling this app.",
+            base_path,
+        )
+    elif not _basic_auth_valid(environ.get("HTTP_AUTHORIZATION", ""), password):
+        status, response_headers, body = _response(
+            401,
+            b"Admin authentication required.",
+            "text/plain; charset=utf-8",
+            [("WWW-Authenticate", 'Basic realm="Relic Run Question Banks", charset="UTF-8"')],
+        )
+    else:
+        method = environ.get("REQUEST_METHOD", "GET").upper()
+        host = environ.get("HTTP_HOST", "")
+        request_headers = {"origin": environ.get("HTTP_ORIGIN", ""), "referer": environ.get("HTTP_REFERER", "")}
+        if method == "POST" and not _same_origin(request_headers, host):
+            status, response_headers, body = _html_response(403, "The form origin could not be verified.", base_path)
+        elif method == "POST":
+            if environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().casefold() != "application/x-www-form-urlencoded":
+                status, response_headers, body = _html_response(415, "Unsupported form content type.", base_path)
+            else:
+                try:
+                    length_text = environ.get("CONTENT_LENGTH", "")
+                    length = int(length_text) if length_text else 0
+                    if length < 0 or length > MAX_BODY:
+                        raise ValueError("Form is too large.")
+                    raw = environ["wsgi.input"].read(length).decode("utf-8", errors="strict")
+                    form_data = parse_qs(raw, keep_blank_values=True, max_num_fields=100)
+                    status, response_headers, body = _dispatch_request(
+                        method, environ.get("PATH_INFO", "/"), environ.get("QUERY_STRING", ""), form_data, base_path
+                    )
+                except (UnicodeDecodeError, ValueError) as error:
+                    status, response_headers, body = _html_response(400, str(error), base_path)
+        elif method == "GET":
+            status, response_headers, body = _dispatch_request(
+                method, environ.get("PATH_INFO", "/"), environ.get("QUERY_STRING", ""), base_path=base_path
+            )
+        else:
+            status, response_headers, body = _html_response(405, "Method not allowed.", base_path)
+
+    phrase = http.HTTPStatus(status).phrase
+    start_response(f"{status} {phrase}", response_headers)
+    return [body]
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "RelicQuestionBanks/1.0"
 
-    def _send_html(self, content: str, status: int = 200) -> None:
-        payload = content.encode("utf-8")
+    def _send(self, status: int, headers: list[tuple[str, str]], body: bytes) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in headers:
+            self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(payload)
+        if body:
+            self.wfile.write(body)
 
-    def _redirect(self, location: str) -> None:
-        self.send_response(303)
-        self.send_header("Location", location)
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-
-    def _form(self) -> dict[str, list[str]]:
-        length = int(self.headers.get("Content-Length", "0"))
-        if length < 0 or length > MAX_BODY:
-            raise ValueError("Form is too large.")
-        raw = self.rfile.read(length).decode("utf-8", errors="strict")
-        return parse_qs(raw, keep_blank_values=True, max_num_fields=100)
+    def _handle_request(self) -> None:
+        password = os.environ.get("RELIC_QUESTION_BANK_ADMIN_PASSWORD", "")
+        address = self.server.server_address[0]
+        try:
+            is_loopback = ipaddress.ip_address(address).is_loopback
+        except ValueError:
+            is_loopback = address.casefold() == "localhost"
+        if password and not _basic_auth_valid(self.headers.get("Authorization", ""), password):
+            body = b"Admin authentication required."
+            self._send(
+                401,
+                [
+                    ("Content-Type", "text/plain; charset=utf-8"),
+                    ("Content-Length", str(len(body))),
+                    ("WWW-Authenticate", 'Basic realm="Relic Run Question Banks", charset="UTF-8"'),
+                    ("X-Content-Type-Options", "nosniff"),
+                ],
+                body,
+            )
+            return
+        if not is_loopback:
+            body = b"Use the HTTPS-protected cPanel WSGI deployment."
+            self._send(
+                403,
+                [("Content-Type", "text/plain; charset=utf-8"), ("Content-Length", str(len(body)))],
+                body,
+            )
+            return
+        origin_headers = {"origin": self.headers.get("Origin", ""), "referer": self.headers.get("Referer", "")}
+        if self.command == "POST" and any(origin_headers.values()) and not _same_origin(
+            origin_headers, self.headers.get("Host", "")
+        ):
+            status, headers, body = _html_response(403, "The form origin could not be verified.")
+        elif self.command == "POST":
+            try:
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().casefold() != "application/x-www-form-urlencoded":
+                    raise ValueError("Unsupported form content type.")
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 0 or length > MAX_BODY:
+                    raise ValueError("Form is too large.")
+                raw = self.rfile.read(length).decode("utf-8", errors="strict")
+                data = parse_qs(raw, keep_blank_values=True, max_num_fields=100)
+                status, headers, body = _dispatch_request("POST", self.path, data=data)
+            except (UnicodeDecodeError, ValueError) as error:
+                status, headers, body = _html_response(400, str(error))
+        else:
+            parsed_path = urlsplit(self.path)
+            status, headers, body = _dispatch_request("GET", parsed_path.path, parsed_path.query)
+        self._send(status, headers, body)
 
     def do_GET(self) -> None:
-        parts = [unquote(part) for part in urlsplit(self.path).path.strip("/").split("/") if part]
-        query = parse_qs(urlsplit(self.path).query)
-        try:
-            if not parts:
-                self._send_html(render_index(query.get("message", [""])[0]))
-                return
-            if len(parts) == 2 and parts[0] == "games":
-                store = _load_store()
-                game = _find_game(store, parts[1])
-                self._send_html(render_game(game, query.get("message", [""])[0]))
-                return
-            if len(parts) == 3 and parts[0] == "games" and parts[2] == "download.xlsx":
-                store = _load_store()
-                game = _find_game(store, parts[1])
-                payload = make_xlsx(game)
-                safe_name = re.sub(r"[^a-z0-9]+", "-", game["name"].casefold()).strip("-") or "question-bank"
-                self.send_response(200)
-                self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                self.send_header("Content-Disposition", f'attachment; filename="{safe_name}.xlsx"')
-                self.send_header("Content-Length", str(len(payload)))
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.end_headers()
-                self.wfile.write(payload)
-                return
-            self._send_html(render_error("Page not found."), 404)
-        except ValueError as error:
-            self._send_html(render_error(str(error)), 404)
+        self._handle_request()
 
     def do_POST(self) -> None:
-        parts = [unquote(part) for part in urlsplit(self.path).path.strip("/").split("/") if part]
-        try:
-            data = self._form()
-            if parts == ["games"]:
-                game = create_game(_required(data, "name", "Game or group name", 80))
-                self._redirect(f"/games/{game['id']}")
-                return
-            if len(parts) == 3 and parts[0] == "games" and parts[2] == "questions":
-                add_question(parts[1], data)
-                self._redirect(f"/games/{parts[1]}?message=Question+added")
-                return
-            if len(parts) == 5 and parts[0] == "games" and parts[2] == "questions" and parts[4] == "delete":
-                delete_question(parts[1], parts[3])
-                self._redirect(f"/games/{parts[1]}?message=Question+deleted")
-                return
-            self._send_html(render_error("Page not found."), 404)
-        except (UnicodeDecodeError, ValueError) as error:
-            self._send_html(render_error(str(error)), 400)
+        self._handle_request()
 
     def log_message(self, format_string: str, *args: object) -> None:
         print(f"[{self.log_date_time_string()}] {format_string % args}")
@@ -523,6 +673,8 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (defaults to localhost only).")
     parser.add_argument("--port", type=int, default=8765, help="HTTP port (default: 8765).")
     args = parser.parse_args()
+    if args.host not in {"127.0.0.1", "::1", "localhost"}:
+        parser.error("The built-in server is local-only; use the cPanel Passenger WSGI entry point for hosting.")
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Question-bank admin: http://{args.host}:{args.port}/")
     print("Press Ctrl+C to stop.")
