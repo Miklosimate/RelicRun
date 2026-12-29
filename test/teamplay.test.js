@@ -104,7 +104,7 @@ test('an absent chest carrier leaves the chest for teammates',()=>{
   assert.equal(g.carrier,null);assert.equal(g.chest,'0,1')
 })
 test('latecomers join the smallest or a chosen team without disturbing the match',()=>{
-  const g=room();g.p[1].away=true
+  const g=room();g.p[1].away=true;g.cfg.lateJoin='open'
   const map=g.map,at=g.p[0].at,auto=g.who(g.add('Late',20,'phone',-1)),chosen=g.who(g.add('Pick',21,'phone',2))
   assert.equal(auto.team,1);assert.equal(auto.at,map.bases[1]);assert.equal(chosen.team,2)
   assert.equal(g.map,map);assert.equal(g.p[0].at,at);assert.equal(g.phase,'play')
@@ -188,4 +188,52 @@ test('tactic time blocks moves until every team is ready, time is up or the host
 test('teammates of the attacker can move while the duel runs',()=>{
   const g=room('quiz');const move=g.view(4).actions[4].find(a=>a.op==='move'&&!a.target)
   assert(move);g.act(4,{...move,turn:g.turn});assert.equal(g.who(4).at,move.to);assert.equal(g.duel.type,'quiz')
+})
+test('late phones ask the host, who admits them to a chosen team or declines',async()=>{
+  const r=service(4173,['192.168.1.1']),ask=client(r),api=(key,m,local)=>ask('/api',{key,m},local),g=r.game
+  const host=(await ask('/host-key',null,true)).data.key
+  const tv=await ask('/events'),desk=await ask('/events?t='+host,null,true)
+  for(let i=0;i<4;i++)await api(null,{op:'join',name:'S'+i,avatar:i})
+  await api(host,{op:'start'},true)
+  const late=async(name,avatar=9,team=-1)=>{const x=await api(null,{op:'join',name,avatar,team});return {...x,stream:x.data.key&&await ask('/events?t='+x.data.key)}}
+  const a=await late('Ann',9,0),b=await late('Bob'),c=await late('Cy')
+  assert.equal(g.p.length,4);assert.equal(a.data.pending,true)
+  assert.deepEqual(a.stream.latest.pending,{name:'Ann',team:0});assert(!a.stream.latest.me)
+  assert.deepEqual(desk.latest.requests.map(x=>x.name),['Ann','Bob','Cy'])
+  assert(!tv.latest.requests);assert(!a.stream.latest.requests)
+  assert.equal((await late('ann')).status,400);assert.equal((await api(a.data.key,{op:'join',name:'Two',avatar:8})).status,400)
+  const [ia,ib]=g.requests.map(x=>x.id)
+  for(const k of [null,a.data.key])assert.notEqual((await api(k,{op:'admit',id:ia,team:1})).status,200)
+  assert.equal((await api(host,{op:'admit',id:ia,team:9},true)).status,400);assert.equal(g.requests.length,3)
+  assert.equal((await api(host,{op:'admit',id:ia,team:1},true)).status,200)
+  const ann=g.p.find(p=>p.name==='Ann')
+  assert.equal(ann.team,1);assert.equal(a.stream.latest.me,ann.id);assert(!a.stream.latest.pending)
+  assert.equal((await api(a.data.key,{op:'back'})).status,200)
+  assert.equal((await ask('/events?t='+a.data.key)).latest.me,ann.id)
+  await api(host,{op:'decline',id:ib},true)
+  assert.match(b.stream.raw,/event: removed\ndata: {"declined":true}/)
+  assert.match((await ask('/events?t='+b.data.key)).raw,/removed/)
+  assert.equal((await api(c.data.key,{op:'withdraw'})).status,200);assert.match(c.stream.raw,/removed/);assert.equal(g.requests.length,0)
+  // Two people waiting with the same animal can both get in.
+  await late('Dee',12);await late('Eve',12)
+  for(const x of [...g.requests])assert.equal((await api(host,{op:'admit',id:x.id,team:0},true)).status,200)
+  assert.equal(new Set(g.p.map(p=>p.avatar)).size,g.p.length)
+  const f=await late('Fay',20);g.win(0);r.timer();await api(host,{op:'lobby'},true)
+  assert.match(f.stream.raw,/removed/);assert.equal(g.requests.length,0)
+  assert.equal((await api(f.data.key,{op:'join',name:'Fay',avatar:20})).status,200)
+})
+test('late joining can be open or closed',()=>{
+  const g=room(null,{lateJoin:'no'})
+  assert.throws(()=>g.add('Z',20,'phone',0),/progress/);assert.throws(()=>g.apply('Z',20,0),/progress/)
+  assert.throws(()=>g.configValues({lateJoin:'maybe'}))
+})
+test('robots alone act once a second, and at full speed once a person plays',()=>{
+  const r=service(4173,[]),g=r.game,now=Date.now();let ticks=0
+  g.admin({op:'config',cfg:{teams:2}});for(let i=0;i<4;i++)g.admin({op:'add',bot:true})
+  g.admin({op:'start'});g.tick=()=>{ticks++;return true}
+  for(let i=0;i<30;i++)r.timer(now+i*100)
+  assert.equal(ticks,3)
+  g.admit(g.apply('Zed',20,0),0);ticks=0
+  for(let i=30;i<40;i++)r.timer(now+i*100)
+  assert.equal(ticks,10)
 })

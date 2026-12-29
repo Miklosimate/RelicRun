@@ -47,10 +47,10 @@ function changeLanguage(value){
 }
 let s,practice,storedAsked,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx,selectedDuel=null
 let libraryDraft=null,bankIndex=0,importName=null
-let laneDir=null,enabledDraft,spotlightUntil=0,spotlightTimer,dismissedDuel=null
+let laneDir=null,enabledDraft,sumsDraft,spotlightUntil=0,spotlightTimer,dismissedDuel=null
 let inspect=null,portraitDraft=null,importDraft=null,pendingImport=null,languageTarget='',profileId=null
 const duelDeadlines=new Map()
-let pressing=false,renderPending=false,pressTimer
+let pressing=false,renderPending=null,pressTimer
 const person=(p,size)=>avatar(p.avatar,p.team,size,p.photo)
 let connection='Connecting…',walls,historyStack=[],paint,formAvatar=0,bankDraft,urlIndex=0,phoneMap=false,helpTimer,answerDraft='',lastTurn,lastDuel
 const player=id=>s.p.find(p=>p.id===id)
@@ -115,19 +115,22 @@ function connect(){
   source?.close()
   source=new EventSource('/events'+(key?'?t='+encodeURIComponent(key):''))
   source.onmessage=ev=>{connection='';receive(JSON.parse(ev.data))}
-  source.addEventListener('removed',()=>{
+  source.addEventListener('removed',ev=>{
     source.close();key=''
     if(admin){location.reload();return}
     storage.set('seat','');connect()
+    if(JSON.parse(ev.data||'{}').declined)toast(localize('The host did not let you in this time.','A játékvezető most nem engedett be.'))
   })
   source.onerror=()=>{connection='Reconnecting…';if($('#network'))$('#network').textContent=tr(connection)}
 }
-const joinable=x=>x.phase==='lobby'||x.phase==='play'&&x.cfg.teams>0
+const joinable=x=>x.phase==='lobby'||x.phase==='play'&&x.cfg.teams>0&&x.cfg.lateJoin!=='no'
 // Update the open join form in place, so a crowd arriving never clears someone's typing.
 function refreshJoinForm(){
   if($('#joinedCount'))$('#joinedCount').textContent=joinedText()
   const pickTeam=$('#join [name=team]'),slot=$('#joinTeam')
-  if(slot){const value=pickTeam?.value;slot.innerHTML=teamField();if(value!=null&&+value<s.map.bases.length&&$('#join [name=team]'))$('#join [name=team]').value=value}
+  const fields=teamField()
+  // Leave an open team list alone unless its contents changed.
+  if(slot&&slot.drawn!==fields){slot.drawn=fields;const value=pickTeam?.value;slot.innerHTML=fields;if(value!=null&&+value<s.map.bases.length&&$('#join [name=team]'))$('#join [name=team]').value=value}
   if($('#returning'))$('#returning').innerHTML=returningSeats()
 }
 const joinedText=()=>`${s.p.length} / ${Hex.maxPlayers} ${tr('joined')}`
@@ -158,22 +161,27 @@ function receive(packet){
   if(before?.phase!==s.phase){closePanel();phoneMap=false}
   if(profileId&&(!player(profileId)||(s.duels||[]).some(d=>[d.a,d.b].includes(profileId))))closePanel()
   if(s.log[0]&&before&&before.log[0]?.n!==s.log[0].n)sound(s.log[0].kind)
-  if(sheet==='seats')seats()
+  const asking=admin&&!projectorOnly&&before?.requests&&(s.requests||[]).filter(r=>!before.requests.some(x=>x.id===r.id))
+  if(asking?.length){sound('duel');toast(localize(asking[0].name+' wants to join the game.',asking[0].name+' szeretne beszállni a játékba.'))}
   if(sheet==='setup'&&before&&s.phase==='lobby'&&rosterKey(before)!==rosterKey(s))rosterChanged(before)
   deadline=Date.now()+s.ms
+  // Replacing a button between press and release would lose the click, so the redraw waits.
+  if(pressing)renderPending??={before}
+  else redraw(before)
+  previous=Object.fromEntries(s.p.map(p=>[p.id,p.at]))
+}
+function redraw(before){
+  if(sheet==='seats')seats()
   if((phone&&!s.me)||sheet==='local'||sheet==='profile'){
     if(avatarTaken(formAvatar)&&!profileId)formAvatar=firstAvailable()
     if($('.picker')){$('.picker').outerHTML=avatarPicker();$('#character').textContent=portraitDraft?tr('Photo'):tr(species[formAvatar])}
   }
   if(before?.cfg.requirePhotos!==s.cfg.requirePhotos&&$('#appearanceFields'))$('#appearanceFields').outerHTML=appearanceForm()
-  if(phone&&!s.me&&$('#join')&&joinable(s)&&before&&joinable(before)){refreshJoinForm();return}
-  // Replacing a button between touch and release would lose the tap.
-  if(phone&&pressing){renderPending=true;previous=Object.fromEntries(s.p.map(p=>[p.id,p.at]));return}
+  if(phone&&!s.me&&!s.pending&&$('#join')&&joinable(s)&&before&&joinable(before)){refreshJoinForm();return}
   render()
   if(phone&&s.outcome&&!s.duel&&[s.outcome.a,s.outcome.b].includes(s.me)&&s.outcome.id!==before?.outcome?.id){
     $('.review')?.scrollIntoView?.({block:'nearest'})
   }
-  previous=Object.fromEntries(s.p.map(p=>[p.id,p.at]))
 }
 function brand(){
   return `<div class="brand">${logo}<span>RELIC <b>RUN</b></span></div>`
@@ -474,6 +482,15 @@ function controller(p){
     </div>`
 }
 
+// Latecomers waiting for the host. The team they asked for is highlighted.
+function joinRequests(){
+  if(!admin||projectorOnly||!s.requests?.length)return ''
+  return `<section class="joinRequests"><h3>${localize('Wants to join','Szeretne beszállni')}</h3>${s.requests.map(r=>`<div class="joinRequest">
+    <div class="spread"><span class="applicant">${avatar(r.avatar,r.team??0,40,r.photo)} <b>${esc(r.name)}</b></span>${btn('decline:'+r.id,localize('Decline','Elutasítás'),'text')}</div>
+    <small>${r.team==null?localize('Let them into a team:','Melyik csapatba kerüljön?'):localize('Asked for ','Ezt kérte: ')+teamText(r.team)}</small>
+    <div class="admitTeams">${s.map.bases.map((_,i)=>btn('admit:'+r.id+'.'+i,teamText(i)+' <small>('+s.p.filter(p=>p.team===i).length+')</small>',r.team===i?'on':'soft')).join('')}</div>
+  </div>`).join('')}</section>`
+}
 function gamePanel(p){
   const host=admin&&!projectorOnly
   if(s.phase==='won')return `<div class="victory">${art('chest',108)}<small>${tr('Victory')} · ${tr('Round')} ${s.round}</small><h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${esc(eventText(s.log[1]))}</p>${host?btn('return',tr('Back to lobby'),'primary wide'):''}</div>${recentDuel()}${scoreboard()}`
@@ -567,14 +584,14 @@ function teamField(){
 }
 // Seats nobody is using, for players whose phone lost its place.
 function returningSeats(){
-  const free=s.p.filter(p=>p.kind==='phone'&&!p.online)
+  const free=s.phase==='won'?[]:s.p.filter(p=>p.kind==='phone'&&!p.online)
   return free.length?`<section class="returning"><b>${localize('Were you already playing? Tap your name.','Már játszottál? Koppints a nevedre!')}</b><div class="categories">${free.map(p=>btn('rejoin:'+p.id,person(p,30)+' '+esc(p.name),'soft')).join('')}</div></section>`:''
 }
 function joinForm(local=false){
   return `<form id="${local?'local':'join'}"><label>${tr('Your name')}<input name="name" maxlength="16" placeholder="${tr('Enter a nickname')}" required autocomplete="off"></label>
     ${appearanceForm()}
     <div id="${local?'localTeam':'joinTeam'}">${teamField()}</div>
-    <button class="primary wide">${local?tr('Add local player'):tr('Join game')} ${icon('arrow')}</button></form>`
+    <button class="primary wide">${local?tr('Add local player'):s.phase==='play'&&s.cfg.lateJoin==='ask'?localize('Ask to join','Kérem a belépést'):tr('Join game')} ${icon('arrow')}</button></form>`
 }
 function teammates(p){
   if(!s.cfg.teams||!p)return ''
@@ -625,9 +642,10 @@ function phoneView(p){
   const locked=s.phase!=='lobby'
   return `<main class="phone"><div class="spread">${brand()}${languageMenu()}${ib('help','help',tr('How to play'),'quiet')}</div><small id="network">${esc(tr(connection))}</small><div class="panel">
   ${p&&!s.duel?recentDuel():''}
-  ${!p?!joinable(s)?`<h2>${tr('Game in progress')}</h2><p>${tr('The lobby will open again after the match.')}</p>`:
+  ${!p&&s.pending?`<h2>${localize('Waiting for the host','Várakozás a játékvezetőre')}</h2><p><b>${esc(s.pending.name)}</b> · ${localize('Your request was sent. Keep this page open; your controls appear as soon as the host lets you in.','Elküldtük a kérésedet. Hagyd nyitva ezt az oldalt, és amint a játékvezető beenged, megjelenik az irányítás!')}</p>${btn('withdraw',localize('Cancel request','Kérés visszavonása'),'soft wide')}`:
+    !p?!joinable(s)?`<h2>${tr('Game in progress')}</h2><p>${tr('The lobby will open again after the match.')}</p>${returningSeats()}`:
     `<div class="spread"><h2>${tr('Join the maze')}</h2><small id="joinedCount">${joinedText()}</small></div>
-    ${locked?`<p>${localize('The game is on. You can still jump in!','Már tart a játék, de még beszállhatsz!')}</p>`:''}<div id="returning">${returningSeats()}</div>${joinForm()}`:
+    ${locked?`<p>${s.cfg.lateJoin==='ask'?localize('The game is on. Ask the host to let you in!','Már tart a játék. Kérd meg a játékvezetőt, hogy engedjen be!'):localize('The game is on. You can still jump in!','Már tart a játék, de még beszállhatsz!')}</p>`:''}<div id="returning">${returningSeats()}</div>${joinForm()}`:
     !locked?phoneLobby(p):
     s.phase==='won'?`<div class="victory">${art('chest',90)}<h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${tr('Round')} ${s.round}</p></div>`:
     s.paused?`<h2>${tr('Game paused')}</h2>`:
@@ -670,7 +688,7 @@ function render(){
       <section class="arena">
       <div class="boardFrame">${Art.board(s,{possible:options,previous,lane:!!p?.boost&&mode==='move'&&!inspect,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
       ${legend()}</section>
-      <aside class="panel">${gamePanel(p)}</aside></main></div>`
+      <aside class="panel">${joinRequests()}${gamePanel(p)}</aside></main></div>`
   }
   if($('.list'))$('.list').scrollTop=oldScroll
   const map=$('.laneMap')
@@ -702,6 +720,7 @@ function settingsValues(data){
   const cfg={goal:data.goal,turnOrder:data.turnOrder,open:data.open==='1',portals:Number(data.portals)}
   for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
   for(const k of ['bowRange','duelSeconds','tacticSeconds'])if(data[k]!==undefined)cfg[k]=+data[k]
+  if(data.lateJoin)cfg.lateJoin=data.lateJoin
   if(data.density)cfg.density=+data.density
   for(const k of ['boosts','bows','assist','requirePhotos','crowd','autoPass'])cfg[k]=!!data[k]
   return cfg
@@ -815,7 +834,8 @@ function settings(from=null){
     ${timingFields(c)}
     <label>${localize('Tactic discussion at the start, seconds (0 = off)','Taktikai megbeszélés a játék elején, másodpercben (0 = nincs)')}<input name="tacticSeconds" type="number" min="0" max="900" step="1" required value="${c.tacticSeconds}"></label>
     <label>${localize('Arrow range (tiles)','Nyíl hatótávja (mező)')}<input name="bowRange" type="number" min="1" max="15" step="1" required value="${c.bowRange}"></label>
-    <label>${localize('Turn order','Körsorrend')} ${picklist('turnOrder',[['fixed',localize('Same circle every round','Minden körben ugyanaz')],['rotate',localize('Same circle, next team starts each round','Ugyanaz a kör, mindig a következő csapat kezd')],['shuffle',localize('Random shuffle every round','Minden körben újrakeverve')]],c.turnOrder)}</label></div>
+    <label>${localize('Turn order','Körsorrend')} ${picklist('turnOrder',[['fixed',localize('Same circle every round','Minden körben ugyanaz')],['rotate',localize('Same circle, next team starts each round','Ugyanaz a kör, mindig a következő csapat kezd')],['shuffle',localize('Random shuffle every round','Minden körben újrakeverve')]],c.turnOrder)}</label>
+    <label>${localize('Joining after the game has started (team games)','Belépés a játék kezdete után (csapatjátékban)')} ${picklist('lateJoin',[['ask',localize('Ask the host first','A játékvezető engedélyével')],['open',localize('Anyone can join','Bárki beléphet')],['no',localize('Not allowed','Nem lehet')]],c.lateJoin)}</label></div>
     ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['bows',localize('Bows','Íjak')],['crowd',localize('Other teams answer duels too, and choose the winner if they beat both players','A többi csapat is válaszol a párbajokban, és ha jobbak, ők döntenek')],['autoPass',localize('Skip players who are offline or missed two turns','Az offline vagy két kört kihagyó játékosok automatikus passza')],['boosts',tr('Speed tiles · ×2, ×3 and dash')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
     <small>${localize('Changing the number of teams reassigns seats. Use Challenges to choose duel games.','A csapatszám módosítása újraosztja a helyeket. A párbajjátékokat a Kihívások menüben választhatod ki.')}</small>
     </form></div><div class="setupSave"><small id="pending" role="status"></small><button id="saveSetup" class="primary" form="config">${icon('tick')} ${localize('Save this board','Tábla mentése')}</button></div>`,'editor setupDialog')
@@ -951,6 +971,15 @@ function addLanguage(files){
   }
 }
 
+const sumNames=()=>({add:localize('Addition','Összeadás'),sub:localize('Subtraction','Kivonás'),mul:localize('Multiplication','Szorzás'),div:localize('Division','Osztás'),mixed:localize('Multiply, then add','Szorzás és összeadás'),brackets:localize('Brackets','Zárójelek'),square:localize('Squares','Négyzetszámok'),power:localize('Higher powers','Magasabb hatványok'),root:localize('Square roots','Négyzetgyök'),percent:localize('Percentages','Százalék')})
+const sumExamples={add:'48 + 75',sub:'91 − 36',mul:'14 × 6',div:'84 ÷ 7',mixed:'12 × 4 + 9',brackets:'(8 + 5) × 3',square:'12²',power:'2⁵',root:'√81',percent:'25%'}
+function sumOptions(){
+  const names=sumNames()
+  return `<fieldset class="sumOptions"><legend>${localize('Kinds of sums','Feladattípusok')}</legend>
+    ${Hex.sumKinds.map(k=>`<label class="check"><input type="checkbox" data-sum="${k}" ${sumsDraft.kinds.includes(k)?'checked':''}><span>${names[k]}<small>${sumExamples[k]}</small></span></label>`).join('')}
+    <label>${localize('Difficulty','Nehézség')}${picklist('sumLevel',[['easy',localize('Easy','Könnyű')],['medium',localize('Medium','Közepes')],['hard',localize('Hard','Nehéz')]],sumsDraft.level)}</label>
+  </fieldset>`
+}
 function gameSwitches(){
   const active=libraryDraft?libraryDraft.filter(b=>b.enabled&&!b.category).flatMap((b)=>b===libraryDraft[bankIndex]?bankDraft:b.bank):bankDraft
   const count=t=>active.filter(q=>q[0]===t).length
@@ -962,7 +991,7 @@ function gameSwitches(){
     ${Hex.contests.map(t=>{
       const n=count(t),note=['rps','ttt'].includes(t)?localize('Built in','Beépített'):t==='math'&&!n?localize('Generated','Generált'):
         !n?localize('Add a prompt to use','Nincs feladat'):t==='physical'?n+localize(' · Host judges',' · A játékvezető dönt'):t==='charades'?n+localize(' · Teammates guess',' · Csapattársak tippelnek'):n+localize(' questions',' kérdés')
-      return `<label class="check gameSwitch"><span>${tr(types[t])}<small>${note}</small></span><input type="checkbox" role="switch" aria-label="${tr(types[t])}" data-contest="${t}" ${enabledDraft.has(t)?'checked':''}></label>`
+      return `<label class="check gameSwitch"><span>${tr(types[t])}<small>${note}</small></span><input type="checkbox" role="switch" aria-label="${tr(types[t])}" data-contest="${t}" ${enabledDraft.has(t)?'checked':''}></label>${t==='math'&&!n&&enabledDraft.has(t)?sumOptions():''}`
     }).join('')}
     ${categories.map(b=>`<label class="check gameSwitch"><span>${esc(b.name)}<small>${b.bank.length}${localize(' questions · this bank only',' kérdés · csak ebből a kérdéstárból')}</small></span><input type="checkbox" role="switch" aria-label="${esc(b.name)}" data-bank="${libraryDraft.indexOf(b)}" ${b.enabled?'checked':''}></label>`).join('')}
     <small class="${offered.length+customCount?'':'warn'}">${!offered.length&&!customCount?localize('No duels. Players can share a tile. Bows have their own setting.','Nincs párbaj. A játékosok egy mezőn állhatnak. Az íjak külön állíthatók.'):
@@ -976,6 +1005,7 @@ function showBank(){
   if(!libraryDraft){libraryDraft=[{id:'custom',name:'Custom challenges',enabled:true,bank:bankDraft}];bankIndex=0}
   libraryDraft[bankIndex].bank=bankDraft
   enabledDraft??=new Set(Hex.contests.filter(t=>s.cfg[t]))
+  sumsDraft??={kinds:[...s.cfg.sums.kinds],level:s.cfg.sums.level}
   modal(tr('Challenges'),`<div class="bankLayout">
     <section id="gameSwitches">${gameSwitches()}</section>
     <section class="bankEditor">
@@ -1095,6 +1125,9 @@ async function handleButton(name,v){
     case 'manage':manage();break
     case 'local':portraitDraft=null;sheet='local';formAvatar=firstAvailable();modal(tr('Local player'),joinForm(true));break
     case 'profile':editProfile(+v);break
+    case 'admit':{const [id,to]=v.split('.');await send({op:'admit',id:+id,team:+to});break}
+    case 'decline':await send({op:'decline',id:+v});break
+    case 'withdraw':await send({op:'withdraw'});break
     case 'rejoin':await send({op:'rejoin',id:+v});break
     case 'back':act({op:'back'});break
     case 'tip':act({op:'tip',value:+v});break
@@ -1130,7 +1163,7 @@ async function handleButton(name,v){
     }
     case 'exportMap':saveData('RelicRun-maze',{cfg:draftCfg(),walls:[...walls]});break
     case 'importMap':$('#readMap').click();break
-    case 'bank':libraryDraft=JSON.parse(JSON.stringify(s.banks||[{id:'custom',name:'Custom challenges',enabled:true,bank:s.bank}]));bankIndex=0;bankDraft=libraryDraft[0].bank;enabledDraft=null;showBank();break
+    case 'bank':libraryDraft=JSON.parse(JSON.stringify(s.banks||[{id:'custom',name:'Custom challenges',enabled:true,bank:s.bank}]));bankIndex=0;bankDraft=libraryDraft[0].bank;enabledDraft=null;sumsDraft=null;showBank();break
     case 'selectBank':libraryDraft[bankIndex].bank=bankDraft;bankIndex=+v;bankDraft=libraryDraft[bankIndex].bank;showBank();break
     case 'preset':
       enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&!['physical','rps','ttt','charades'].includes(t)))
@@ -1138,9 +1171,10 @@ async function handleButton(name,v){
       showBank();break
     case 'delete':bankDraft.splice(+v,1);showBank();break
     case 'saveBank':
-      if(await send({op:'bank',banks:libraryDraft.map((b,i)=>({...b,bank:i===bankIndex?bankDraft:b.bank})),enabled:[...enabledDraft]})){
+      if(await send({op:'bank',banks:libraryDraft.map((b,i)=>({...b,bank:i===bankIndex?bankDraft:b.bank})),enabled:[...enabledDraft],sums:sumsDraft})){
         storage.set('banks',JSON.stringify(s.banks))
         storage.set('enabled',JSON.stringify([...enabledDraft]))
+        storage.set('sums',JSON.stringify(sumsDraft))
         closePanel();toast(localize('Challenges saved','Kihívások mentve'))
       }
       break
@@ -1189,11 +1223,16 @@ document.addEventListener('click',e=>{
   }
   else if(tile)destination(tile.dataset.tile)
 })
-if(phone){
-  const release=()=>{clearTimeout(pressTimer);pressTimer=setTimeout(()=>{pressing=false;if(renderPending){renderPending=false;render()}},60)}
-  document.addEventListener('pointerdown',()=>{pressing=true;clearTimeout(pressTimer);pressTimer=setTimeout(release,1500)})
-  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,release)
+function release(){
+  clearTimeout(pressTimer)
+  pressTimer=setTimeout(()=>{
+    pressing=false
+    const waiting=renderPending;renderPending=null
+    if(waiting)redraw(waiting.before)
+  },60)
 }
+document.addEventListener('pointerdown',()=>{pressing=true;clearTimeout(pressTimer);pressTimer=setTimeout(release,1500)})
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,release)
 function edgeStroke(node){
   const id=node?.dataset.wall
   if(!id||paint.ids.has(id))return
@@ -1227,6 +1266,13 @@ document.addEventListener('change',async e=>{
   if(n.name==='bankName'){libraryDraft[bankIndex].name=n.value.trim()||libraryDraft[bankIndex].name;n.value=libraryDraft[bankIndex].name;refreshSwitches();return}
   if(n.name==='bankOrder'){libraryDraft[bankIndex].order=n.value;showBank();return}
   if(n.dataset.bank!==undefined){libraryDraft[+n.dataset.bank].enabled=n.checked;showBank();return}
+  if(n.name==='sumLevel'){sumsDraft.level=n.value;return}
+  if(n.dataset.sum){
+    const kinds=Hex.sumKinds.filter(k=>k===n.dataset.sum?n.checked:sumsDraft.kinds.includes(k))
+    if(kinds.length)sumsDraft.kinds=kinds
+    else{n.checked=true;toast(tr('Pick at least one kind of sum.'))}
+    return
+  }
   if(n.dataset.contest){
     if(n.checked)enabledDraft.add(n.dataset.contest)
     else enabledDraft.delete(n.dataset.contest)
@@ -1326,6 +1372,7 @@ async function init(){
     practice.add(localize('You','Te'),0,'local')
     for(let i=1;i<6;i++)practice.add(null,null,'bot')
     try{if(storage.get('banks'))practice.admin({op:'bank',banks:JSON.parse(storage.get('banks')),enabled:storage.get('enabled')?JSON.parse(storage.get('enabled')):undefined});else if(storage.get('questions'))practice.admin({op:'bank',bank:JSON.parse(storage.get('questions')),enabled:storage.get('enabled')?JSON.parse(storage.get('enabled')):undefined})}catch{}
+    try{if(storage.get('sums'))practice.admin({op:'config',cfg:{sums:JSON.parse(storage.get('sums'))}})}catch{}
     try{practice.restoreAsked(JSON.parse(storage.get('asked')))}catch{}
     connection='';receive(JSON.parse(JSON.stringify(practice.view(null,true))))
     setInterval(()=>{if(practice.tick())receive(JSON.parse(JSON.stringify(practice.view(null,true))))},100)

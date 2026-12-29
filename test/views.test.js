@@ -15,7 +15,7 @@ function sandbox(){
   return {nodes,run,context,dispatch:async(type,event)=>{for(const fn of listeners[type]||[])await fn(event)},main:()=>nodes['#root'].innerHTML}
 }
 test('lobby hides the map until setup and practice includes current sources and play controls',async()=>{
-  for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','public/xlsx.full.min.js']){
+  for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','sums.js','public/xlsx.full.min.js']){
     assert(html.includes(fs.readFileSync(__dirname+'/../'+f,'utf8')),'Rebuild practice file after changing '+f)
   }
   const b=sandbox()
@@ -564,4 +564,44 @@ test('question order is chosen per bank, saved with the library and shows progre
   await b.run("handleButton('bank')");await b.run("handleButton('selectBank','1')");await order('cycle')
   await b.run("handleButton('saveBank')");assert.equal(b.run('practice.banks[1].order'),undefined)
   assert.equal(b.run('practice.asked.size'),7)
+})
+test('mental math options show under its switch and save with the challenges',async()=>{
+  const b=sandbox()
+  await b.run("handleButton('bank')")
+  const change=n=>b.dispatch('change',{target:{dataset:{},...n}})
+  assert.match(b.nodes['#overlay'].innerHTML,/data-sum="mixed" checked/)
+  await change({dataset:{sum:'square'},checked:true});await change({dataset:{sum:'mixed'},checked:false})
+  const last={dataset:{sum:'square'},checked:false};await b.dispatch('change',{target:last})
+  assert.equal(last.checked,true)
+  await change({name:'sumLevel',value:'hard'})
+  await b.run("handleButton('saveBank')")
+  assert.equal(b.run('JSON.stringify(practice.cfg.sums)'),'{"kinds":["square"],"level":"hard"}')
+  await b.run("handleButton('bank')");assert.match(b.nodes['#overlay'].innerHTML,/data-sum="square" checked/)
+  b.run("enabledDraft.delete('math')");assert.doesNotMatch(b.run('gameSwitches()'),/data-sum/)
+  b.run("enabledDraft.add('math');bankDraft.push(['math','2+2?',4])");assert.doesNotMatch(b.run('gameSwitches()'),/data-sum/)
+})
+test('the host sees join requests with a button per team, and the projector does not',async()=>{
+  const b=sandbox()
+  await b.run("handleButton('generate')");await b.run("handleButton('start')")
+  b.run("practice.apply('<Zed>',25,1);receive(JSON.parse(JSON.stringify(practice.view(null,true))))")
+  const id=b.run('s.requests[0].id')
+  assert.match(b.main(),/&lt;Zed&gt;/);assert.match(b.main(),new RegExp('data-do="admit:'+id+'.0"'));assert.doesNotMatch(b.main(),/<Zed>/)
+  await b.run(`handleButton('admit','${id}.1')`)
+  assert.equal(b.run("practice.p.find(p=>p.name==='<Zed>').team"),1);assert.doesNotMatch(b.main(),/joinRequest/)
+  b.run("s={...s,pending:{name:'<Yan>',team:null}}")
+  assert.match(b.run('phoneView(undefined)'),/Waiting for the host[\s\S]*&lt;Yan&gt;/)
+  assert.match(b.run("s={...s,pending:undefined};phoneView(undefined)"),/Ask to join/)
+  assert.doesNotMatch(b.run("s={...s,cfg:{...s.cfg,lateJoin:'no'}};phoneView(undefined)"),/id="join"/)
+})
+test('a bot step during a press waits for the release, so the host never loses a click',async()=>{
+  const b=sandbox(),timers=[]
+  await b.run("handleButton('generate')");await b.run("handleButton('start')")
+  b.context.setTimeout=fn=>timers.push(fn)
+  const step=()=>b.run("practice.record('Step');receive(JSON.parse(JSON.stringify(practice.view(null,true))))")
+  const target={dataset:{},classList:{contains:()=>false},closest:()=>null}
+  await b.dispatch('pointerdown',{target})
+  b.run("practice.apply('Zed',25,1)");step();step()
+  assert.doesNotMatch(b.main(),/admit:/)
+  await b.dispatch('pointerup',{target});timers.at(-1)()
+  assert.match(b.main(),/admit:/);assert.equal(b.run('pressing'),false)
 })

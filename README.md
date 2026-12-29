@@ -12,8 +12,8 @@ meet an opponent. You can play in English or Magyar.
 3. Enter a nickname, choose an animal character and join. Choose **Auto assign**
    to let the host balance the teams. If the host requires a photo, take or
    upload one before joining.
-   Arriving late? You can still join a running team game. You go to the smallest
-   team unless you pick one. If your phone lost its place, tap your name to get
+   Arriving late? In a team game you can ask to join, and the host lets you in.
+   Keep the page open while you wait. If your phone lost its place, tap your name to get
    your seat back.
 4. Keep the game open on your phone. The host starts the match when everyone is
    ready.
@@ -97,6 +97,10 @@ Players who are offline or miss two turns in a row are skipped until they return
   winner stays. Collected relics are not lost.
 - **Speed:** In Mental math and Closest guess, if both answers are exactly right,
   the player who locked theirs in first wins.
+- **Mental math:** In **Challenges**, under Mental math, the host ticks the kinds of
+  sums to use (the four operations, multiply then add, brackets, squares, higher
+  powers, square roots, percentages) and a difficulty. Every answer is a whole
+  number. Imported math questions replace the generated ones.
 - **Ties:** Any other tie—including matching answers, equally close estimates, a drawn
   tic-tac-toe board or the host's tie decision for a physical challenge—is
   settled with rock-paper-scissors. If both hands match, play again until
@@ -136,6 +140,14 @@ The host may change the objective, turn timer, turn order, duel games, walls, po
 other options in **Setup** and **Challenges**. The map can be regenerated after
 the roster is final. See [RelicRun-Technical.md](RelicRun-Technical.md) for
 developer and troubleshooting details.
+
+When only robots are playing, they make one move a second, so there is time to watch and
+join. As soon as a person is in the game they play at full speed.
+
+**Latecomers:** In a running team game, a request to join appears at the top of the host
+panel. Tap a team to let the player in, or **Decline**. In **Setup**, *Joining after the
+game has started* can instead let anyone in or close the game to newcomers. Players who
+already have a seat can always take it back.
 
 **Setup** always shows the board your settings give. Nothing changes in the room until
 you press **Save this board**; closing the window discards the changes. **Fit to

@@ -19,6 +19,8 @@ const Hex = (() => {
   const portalLimit=R=>({3:6,4:9})[R]||12
   const gates=['cyan','pink','yellow','green','purple','orange','white','red','blue','gray','brown','olive']
   const contests=['rps','ttt','math','history','estimate','quiz','text','physical','charades']
+  const sumKinds=['add','sub','mul','div','mixed','brackets','square','power','root','percent']
+  const sumLevels=['easy','medium','hard']
   const human=p=>p&&p.kind!=='bot'&&!p.auto
   const canFight=(available,a,b,types={})=>available.some(t=>(types[t]||[t]).some(kind=>!['physical','charades'].includes(kind)||human(a)&&human(b)))
   const teams=['Orange','Cyan','Purple','Yellow','Blue','Green']
@@ -48,6 +50,6 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {portalLimit,maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {sumKinds,sumLevels,portalLimit,maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex

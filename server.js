@@ -19,7 +19,7 @@ function qrSVG(text){
 }
 const staticFiles=new Map(['index.html','app.js','hex.js','art.js','csv.js','xlsx.full.min.js','locale.js','style.css'].map(f=>['/'+f,()=>fs.readFileSync(path.join(__dirname,'public',f))]))
 function service(port=4173,ips=ipv4(),bankFile=null){
-  const game=new Game(), hostKey=token(), sessions=new Map(), listeners=new Set()
+  const game=new Game(), hostKey=token(), sessions=new Map(), applicants=new Map(), listeners=new Set()
   if(bankFile&&fs.existsSync(bankFile)){
     const saved=JSON.parse(fs.readFileSync(bankFile,'utf8'))
     const ids=new Set(saved.banks.map(b=>b.id))
@@ -44,7 +44,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
   const sessionId=token().slice(0,12)
   // Phones ping while open. seen holds the last time a phone was connected, pings the last ping.
   const seen=new Map(), pings=new Map()
-  let dirty=false
+  let dirty=false,lastTick=0
   const awayAfter=8000, silentAfter=45000
   let rev=0
   const urls=ips.map(ip=>'http://'+ip+':'+port+'/')
@@ -56,7 +56,13 @@ function service(port=4173,ips=ipv4(),bankFile=null){
     const online=new Set([...listeners].map(x=>x.id))
     for(const c of listeners){
       if(c.id&&!game.who(c.id)){c.res.end('event: removed\ndata: {}\n\n');listeners.delete(c);continue}
+      // Someone waiting for the host's approval. The page returns to the join form once the request closes.
+      const request=c.request&&!c.id&&game.requests.find(r=>r.id===c.request)
+      if(c.request&&!c.id&&!request){
+        c.res.end('event: removed\ndata: '+JSON.stringify({declined:c.declined})+'\n\n');listeners.delete(c);continue
+      }
       const packet=game.view(c.id,c.host,online)
+      if(request)packet.pending={name:request.name,team:request.team}
       // Send the latest portrait on connection or whenever its owner changes it.
       for(const player of packet.p)if(player.photo){
         if(c.photos.get(player.id)===player.photoRev)player.photo=true
@@ -90,12 +96,13 @@ function service(port=4173,ips=ipv4(),bankFile=null){
         }
         if(route==='/events'){
           const key=q.get('t'), host=local&&key===hostKey,id=sessions.get(key)
-          if(key&&!host&&!game.who(id)){
+          const request=game.requests.find(r=>r.id===applicants.get(key))?.id
+          if(key&&!host&&!request&&!game.who(id)){
             res.writeHead(200,{'Content-Type':'text/event-stream'})
             res.end('event: removed\ndata: {}\n\n');return
           }
           res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive'})
-          const c={host,id,res,photos:new Map()}
+          const c={host,id,request,res,photos:new Map()}
           if(pings.has(id))pings.set(id,Date.now())
           res.on('close',()=>{listeners.delete(c);emit()})
           listeners.add(c);emit();return
@@ -117,8 +124,16 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       if(game.tick())emit()
       if(m.op==='join'){
         if(id&&game.who(id))throw Error('Already joined.')
-        const pid=game.add(m.name,m.avatar,'phone',m.team,m.photo)
-        const session=token();sessions.set(session,pid);reply={key:session,id:pid}
+        if(game.requests.some(r=>r.id===applicants.get(key)))throw Error('Your request was already sent.')
+        const session=token()
+        if(game.asksHost()){
+          applicants.set(session,game.apply(m.name,m.avatar,m.team,m.photo));reply={key:session,pending:true}
+        }else{
+          const pid=game.add(m.name,m.avatar,'phone',m.team,m.photo)
+          sessions.set(session,pid);reply={key:session,id:pid}
+        }
+      }else if(m.op==='withdraw'){
+        game.withdraw(applicants.get(key))
       }else if(m.op==='rejoin'){
         // Someone who lost their session takes back their own seat while nobody is using it.
         if(id&&game.who(id))throw Error('Already joined.')
@@ -135,10 +150,16 @@ function service(port=4173,ips=ipv4(),bankFile=null){
         }else if(m.op==='preview')reply.preview=game.preview(m)
         else {
           const before=m.op==='bank'?{banks:game.banks,bank:game.bank,cfg:{...game.cfg},asked:game.asked}:null
-          game.admin(m)
+          const result=game.admin(m)
+          if(m.op==='admit'){
+            // The waiting phone keeps its key, which now opens the new seat.
+            for(const [k,r] of applicants)if(r===m.id)sessions.set(k,result)
+            for(const c of listeners)if(c.request===m.id)c.id=result
+          }
+          if(m.op==='decline')for(const c of listeners)if(c.request===m.id)c.declined=true
           if(m.op==='bank'&&bankFile){
             try{
-              fs.writeFileSync(bankFile+'.tmp',JSON.stringify({banks:game.banks,enabled:require('./public/hex').contests.filter(t=>game.cfg[t])}))
+              fs.writeFileSync(bankFile+'.tmp',JSON.stringify({banks:game.banks,enabled:require('./public/hex').contests.filter(t=>game.cfg[t]),sums:game.cfg.sums}))
               fs.renameSync(bankFile+'.tmp',bankFile)
             }catch(error){Object.assign(game,before);throw error}
           }
@@ -146,6 +167,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       }else if(id&&game.who(id))game.act(id,m)
       else return respond(403,{error:'Join from the lobby first.'})
       for(const [k,v] of sessions)if(!game.who(v))sessions.delete(k)
+      for(const [k,v] of applicants)if(!game.requests.some(r=>r.id===v))applicants.delete(k)
       if(local&&key===hostKey&&['config','add','team','remove','takeover','balance','generate','bank'].includes(m.op)){
         reply.snapshot={...game.view(null,true,new Set([...listeners].map(c=>c.id))),urls,rev:rev+1,session:sessionId}
       }
@@ -174,7 +196,11 @@ function service(port=4173,ips=ipv4(),bankFile=null){
   }
   function timer(now=Date.now()){
     const changed=presence(now)
-    if(game.tick()||changed||dirty){dirty=false;emit()}
+    // With only bots playing, a match would be over in seconds. One action a second leaves time to watch and join.
+    const botsOnly=game.phase==='play'&&game.p.every(p=>p.kind==='bot')
+    const moved=(!botsOnly||now-lastTick>=1000)&&game.tick()
+    if(moved)lastTick=now
+    if(moved||changed||dirty){dirty=false;emit()}
   }
   function heartbeat(){for(const c of listeners)c.res.write(': keep-alive\n\n')}
   return {handle,timer,heartbeat,urls,game}

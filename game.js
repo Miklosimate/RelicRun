@@ -1,5 +1,5 @@
 // The only authority for turns, positions, pickups, duels and bot decisions.
-const Game = ((H,M)=>{
+const Game = ((H,M,S)=>{
   const defaultBanks=typeof require==='function'?require('./quiz-banks')():SampleBanks
   const defaultBank=defaultBanks.find(b=>b.id==='builtin/builtin').bank
   const bots=['Rusty','Sage','Mochi','Pip','Blaze','Ivy','Pebble','Luna','Sky','Olive','Rory','Dash','Ash','Finn','Nova']
@@ -91,15 +91,15 @@ const Game = ((H,M)=>{
     }
     dueling(id){return this.duels.some(d=>d.a===id||d.b===id)}
     constructor(){
-      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,boosts:true,open:false,density:33,assist:true,portals:0,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,boosts:true,open:false,density:33,assist:true,portals:0,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
         ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
-      this.p=[];this.banks=cleanBanks(defaultBanks);this.bank=this.banks.filter(b=>b.enabled&&!b.category).flatMap(b=>b.bank);this.seq=0;this.ticket=0;this.serial=0;this.asked=new Set()
+      this.p=[];this.banks=cleanBanks(defaultBanks);this.bank=this.banks.filter(b=>b.enabled&&!b.category).flatMap(b=>b.bank);this.seq=0;this.ticket=0;this.serial=0;this.asked=new Set();this.recentSums=[];this.requests=[]
       this.lobby()
     }
     lobby(){
       this.phase='lobby';this.paused=false;this.duel=null;this.contested=null;this.winner=null;this.active=null
       this.round=0;this.tactics=null;this.log=[];this.freeze=0;this.deadline=0;this.turnDeadline=0;this.turnLeft=0;this.order=[];this.turn=0
-      this.mapReady=false
+      this.mapReady=false;this.requests=[]
       this.autoTeams=true
       this.lastResult=null;this.reviews=new Map();this.outcome=null;this.outcomes=[]
       this.layout()
@@ -163,17 +163,49 @@ const Game = ((H,M)=>{
       }else if(!valid(avatar,0,H.species.length-1))avatar=0
       return {avatar,photo}
     }
-    add(name,avatar,kind='phone',team,photo=null){
-      const late=this.phase==='play'&&kind==='phone'&&this.cfg.teams>0
+    // Whether a phone joining now needs the host's approval.
+    asksHost(){return this.phase==='play'&&this.cfg.teams>0&&this.cfg.lateJoin==='ask'}
+    checkName(name){
+      check(typeof name==='string'&&name.trim()&&name.length<=16&&!/[\x00-\x1f]/.test(name),'Enter a name of 1–16 characters.')
+      name=name.trim()
+      check(![...this.p,...this.requests].some(p=>p.name.toLowerCase()===name.toLowerCase()),'That name is taken.')
+      return name
+    }
+    // A latecomer waits here until the host picks a team or declines.
+    apply(name,avatar,team,photo=null){
+      check(this.asksHost(),'A game is in progress. Join the next round.')
+      check(this.p.length+this.requests.length<H.maxPlayers,'All 30 seats are taken.')
+      name=this.checkName(name)
+      check(!this.cfg.requirePhotos||typeof photo==='string','A player photo is required. Upload or take a photo.')
+      const request={id:++this.seq,name,team:valid(team,0,this.cfg.teams-1)?team:null,...this.appearance(avatar,photo)}
+      this.requests.push(request)
+      return request.id
+    }
+    // Returns the new player's id.
+    admit(id,team){
+      const request=this.requests.find(r=>r.id===id)
+      check(request&&this.phase==='play','This request is no longer open.')
+      check(valid(team,0,this.cfg.teams-1),'Unknown team.')
+      // Someone else may have taken the same animal in the meantime.
+      const taken=i=>this.p.some(p=>!p.photo&&p.avatar===i)
+      const avatar=!request.photo&&taken(request.avatar)?H.species.findIndex((_,i)=>!taken(i)):request.avatar
+      this.requests=this.requests.filter(r=>r!==request)
+      try{return this.add(request.name,avatar,'phone',team,request.photo,true)}
+      catch(error){this.requests.push(request);throw error}
+    }
+    withdraw(id){
+      check(this.requests.some(r=>r.id===id),'This request is no longer open.')
+      this.requests=this.requests.filter(r=>r.id!==id)
+    }
+    add(name,avatar,kind='phone',team,photo=null,admitted=false){
+      const late=this.phase==='play'&&kind==='phone'&&this.cfg.teams>0&&(admitted||this.cfg.lateJoin==='open')
       check(this.phase==='lobby'||late,'A game is in progress. Join the next round.')
       check(this.p.length<H.maxPlayers,'All 30 seats are taken.')
       if(kind==='bot'){
         name=bots.find(b=>!this.p.some(p=>p.name.toLowerCase()===b.toLowerCase()))||'Bot '+this.seq
         avatar=H.species.findIndex((_,i)=>!this.p.some(p=>!p.photo&&p.avatar===i))
       }
-      check(typeof name==='string'&&name.trim()&&name.length<=16&&!/[\x00-\x1f]/.test(name),'Enter a name of 1–16 characters.')
-      name=name.trim()
-      check(!this.p.some(p=>p.name.toLowerCase()===name.toLowerCase()),'That name is taken.')
+      name=this.checkName(name)
       check(!this.cfg.requirePhotos||kind==='bot'||typeof photo==='string','A player photo is required. Upload or take a photo.')
       const look=this.appearance(avatar,photo)
       const manualTeam=this.cfg.teams&&valid(team,0,this.cfg.teams-1)
@@ -256,7 +288,7 @@ const Game = ((H,M)=>{
     }
     ended(){return this.phase==='won'}
     win(t){
-      this.phase='won';this.winner=t;this.deadline=0
+      this.phase='won';this.winner=t;this.deadline=0;this.requests=[]
       this.turnDeadline=0;this.turnLeft=0;this.duel=null;this.contested=null
       this.record(this.label(t)+' wins the game!','win',this.label(t,true)+' győzött!')
     }
@@ -463,10 +495,10 @@ const Game = ((H,M)=>{
       let prompt='Choose a hand in secret.',answer,options,promptHU,optionsHU,answerHU
       if(type==='ttt'){prompt='Get three in a row.';promptHU='Legyen három jeled egy sorban!'}
       else if(!source&&type==='math'&&!this.bank.some(q=>q[0]==='math')){
-        do{
-          const x=6+Math.floor(Math.random()*17), y=3+Math.floor(Math.random()*10), z=Math.floor(Math.random()*27)
-          prompt=x+' × '+y+' + '+z+' = ?';answer=x*y+z
-        }while(prompt===excludePrompt)
+        // Narrow settings have few sums, so only the last four are held back.
+        do ({prompt,answer,promptHU}=S.generate(this.cfg.sums))
+        while(prompt===excludePrompt||this.recentSums.includes(prompt))
+        this.recentSums=[prompt,...this.recentSums].slice(0,4)
       }else if(type!=='rps'){
         check(pool.length,'That category is unavailable.')
         const row=this.draw(pool);type=row[0];prompt=row[1];answer=row[2]
@@ -730,9 +762,10 @@ const Game = ((H,M)=>{
     configValues(changes={}){
       const c={...this.cfg}
       for(const k of Object.keys(c))if(Object.hasOwn(changes,k))c[k]=changes[k]
+      c.sums=S.clean(c.sums)
       check(valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
         [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
-        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&valid(c.portals,0,H.gates.length)&&valid(c.density,10,55)&&['bows','boosts','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
+        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&valid(c.portals,0,H.gates.length)&&valid(c.density,10,55)&&['bows','boosts','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
       return c
     }
     // What a setup change would give, without touching the room.
@@ -767,6 +800,8 @@ const Game = ((H,M)=>{
     }
     admin(m){
       if(m.op==='lobby'){this.lobby();return}
+      if(m.op==='admit')return this.admit(m.id,m.team)
+      if(m.op==='decline'){this.withdraw(m.id);return}
       if(m.op==='pause'){
         check(this.phase==='play','Start a game first.')
         if(!this.paused){this.paused=true;this.freeze=Date.now()}
@@ -842,10 +877,12 @@ const Game = ((H,M)=>{
         case 'bank':{
           const banks=m.banks!==undefined?cleanBanks(m.banks):[{id:'custom',name:'Custom challenges',enabled:true,bank:cleanBank(m.bank)}]
           const bank=banks.filter(b=>b.enabled&&!b.category).flatMap(b=>b.bank)
+          const sums=m.sums===undefined?this.cfg.sums:S.clean(m.sums)
           if(m.enabled!==undefined){
             check(Array.isArray(m.enabled)&&m.enabled.every(t=>H.contests.includes(t)),'Check the game settings.')
             for(const type of H.contests)this.cfg[type]=m.enabled.includes(type)
           }
+          this.cfg.sums=sums
           this.banks=banks;this.bank=bank;this.restoreAsked([...this.asked]);break
         }
         case 'demo':
@@ -998,9 +1035,9 @@ const Game = ((H,M)=>{
         available:this.available(),outcome:recentOutcome,result:this.resultView(forId,host),mapReady:this.mapReady,
         duels:this.duels.map(mapDuel),duel:d?mapDuel(d):null,
         askedCounts:host&&this.phase==='lobby'?Object.fromEntries(this.banks.map(b=>[b.id,b.bank.filter(q=>this.asked.has(questionKey(q))).length])):undefined,
-        me:forId,host,banks:host&&this.phase==='lobby'?this.banks:undefined,bank:host&&this.phase==='lobby'?this.bank:undefined}
+        me:forId,host,requests:host?this.requests:undefined,banks:host&&this.phase==='lobby'?this.banks:undefined,bank:host&&this.phase==='lobby'?this.bank:undefined}
     }
   }
   return Room
-})(typeof require==='function'?require('./public/hex'):Hex,typeof require==='function'?require('./map'):Maps)
+})(typeof require==='function'?require('./public/hex'):Hex,typeof require==='function'?require('./map'):Maps,typeof require==='function'?require('./sums'):Sums)
 if(typeof module!=='undefined')module.exports=Game

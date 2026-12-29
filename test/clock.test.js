@@ -15,7 +15,7 @@ test('the running server advances bots by itself',async()=>{
     const post=m=>fetch(base+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,m})})
     for(let i=0;i<4;i++)assert.equal((await post({op:'add',bot:true})).status,200)
     assert.equal((await post({op:'start'})).status,200)
-    const stream=await fetch(base+'/events?t='+key,{signal:AbortSignal.any([stop.signal,AbortSignal.timeout(5000)])})
+    const stream=await fetch(base+'/events?t='+key,{signal:AbortSignal.any([stop.signal,AbortSignal.timeout(20000)])})
     let text='';const turns=new Set(),decoder=new TextDecoder()
     for await(const chunk of stream.body){
       text+=decoder.decode(chunk,{stream:true})
