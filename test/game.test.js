@@ -9,6 +9,8 @@ function playing(n=2,cfg={},bank){
   g.start();g.order=[0,1];g.begin(0)
   return g
 }
+// Hands are only offered when no other game is on.
+function handsOnly(g){for(const t of H.contests)g.cfg[t]=t==='rps';g.banks=g.banks.map(b=>b.category?{...b,enabled:false}:b);return g}
 function move(g,p,to,type){
   const m=g.actions(p).find(a=>a.to===to&&a.op==='move')
   assert.ok(m,'legal move to '+to)
@@ -17,6 +19,7 @@ function move(g,p,to,type){
 }
 function battle(type='rps',cfg={},n=2){
   const g=playing(n,cfg),[a,b]=g.p
+  if(type==='rps')handsOnly(g)
   a.at='0,1';b.at='0,2'
   move(g,a,b.at,type)
   return g
@@ -42,6 +45,19 @@ test('fairness DP and partition are exact on a tiny line',()=>{
   const D={o:{a:2,b:3},a:{b:5},b:{a:5}}
   assert.equal(M.makespan(D,'o',['a','b'],1),7)
   assert.equal(M.makespan(D,'o',['a','b'],2),3)
+})
+test('wall density changes the maze, stays connected and keeps the default layout',()=>{
+  for(const R of [3,5,7]){
+    const share=d=>M.maze(R,28,'hunt',d).length/H.edges(R).length
+    assert.deepEqual(M.maze(R,28,'hunt'),M.maze(R,28,'hunt',33))
+    assert(share(10)<share(33)&&share(33)<share(55));assert(share(10)<.16&&share(55)>.45)
+    assert(M.graph(R,M.maze(R,28,'hunt',55)).connected())
+  }
+  const g=new Game(),count=()=>g.map.walls.length,normal=count()
+  g.admin({op:'config',cfg:{density:15}});assert(count()<normal)
+  g.admin({op:'config',cfg:{},walls:['0,0|1,0']});g.admin({op:'config',cfg:{seconds:45}});assert.equal(count(),1)
+  g.admin({op:'config',cfg:{density:50}});assert(count()>normal)
+  for(const density of [9,56,20.5,'30',null])assert.throws(()=>g.admin({op:'config',cfg:{density}}),/game settings/)
 })
 test('default three teams have equal ideal costs, custom walls must preserve connectivity',()=>{
   const g=new Game(),before=JSON.stringify(g.map)
@@ -109,7 +125,7 @@ test('rival stack keeps the tile when one defender loses',()=>{
   assert.equal(g.p[0].at,'0,1');assert.equal(g.p[1].at,'-5,0')
 })
 test('two independent duels accept moves and resolve independently',()=>{
-  const g=playing(4),[a,b,c,d]=g.p
+  const g=handsOnly(playing(4)),[a,b,c,d]=g.p
   ;[[a,'0,0'],[b,'0,1'],[c,'2,0'],[d,'2,1']].forEach(([p,tile])=>p.at=tile)
   for(const [attacker,defender] of [[a,b],[c,d]]){
     const move=g.actions(attacker).find(x=>x.target===defender.id)
@@ -143,11 +159,33 @@ test('closest guess wins, correct answer excluded from all match snapshots, time
   const g=battle();vote(g,0,0);g.tick(g.deadline+1);assert.equal(g.p[1].at,'-5,0')
   const h=battle();h.tick(h.deadline+1);assert.equal(h.p[1].at,'0,2')
 })
+test('math and closest guess: the faster of two exact answers wins, other ties still go to RPS',()=>{
+  for(const t of ['math','estimate'])for(const first of [0,1]){
+    const g=battle(t),id=g.p[first].id,ans=g.duel.answer
+    vote(g,first,ans);vote(g,1-first,ans)
+    assert.equal(g.outcome.winner,id);assert.equal(g.outcome.reason,'faster')
+  }
+  for(const [t,x,y] of [['math',1,1],['estimate',2,2],['estimate',2,-2],['history',0,0]]){
+    const g=battle(t),ans=g.duel.answer
+    vote(g,0,ans+x);vote(g,1,ans+y)
+    assert.equal(g.duel.type,'rps',t);assert(g.duel.tiebreak)
+  }
+})
+test('a bot gives a person time in a speed duel, then answers at once',()=>{
+  const g=battle('math');g.p[1].auto=true
+  g.tick();assert.deepEqual(g.duel.votes,{})
+  const late=battle('math');late.p[1].auto=true
+  late.tick(late.duel.deadline-10000);assert(late.p[1].id in late.duel.votes)
+  vote(g,0,g.duel.answer);g.tick()
+  assert.equal(g.outcome.winner,g.p[0].id)
+  const quiz=battle('quiz');quiz.p[1].auto=true
+  quiz.tick();assert(quiz.p[1].id in quiz.duel.votes)
+})
 test('physical contest is optional and replaceable, host judges only physical contests',()=>{
   assert.throws(()=>battle('physical'))
   const g=battle('physical',{physical:true})
   g.act(g.p[1].id,{op:'switch',duel:g.duel.id})
-  assert.equal(g.duel.type,'rps')
+  assert.equal(g.duel.type,'math')
   assert.throws(()=>g.admin({op:'judge',id:1,duel:g.duel.id}))
   const h=battle('physical',{physical:true})
   h.admin({op:'judge',id:2,duel:h.duel.id});assert.equal(h.p[0].at,'5,0')
@@ -223,10 +261,33 @@ test('all seats get exactly one turn per round and the opener rotates with three
   }
   assert.equal(g.round,4);assert.deepEqual(g.order,order)
 })
+test('turn order can stay fixed or reshuffle without back-to-back turns',()=>{
+  const setup=turnOrder=>{
+    const g=new Game()
+    for(let i=0;i<4;i++)g.add('P'+i,i,'phone',i%3)
+    g.admin({op:'config',cfg:{teams:3,turnOrder}});g.start();return g
+  }
+  const g=setup('fixed'),order=g.order.slice()
+  for(let i=0;i<9;i++){assert.equal(g.active,order[i%3]);g.admin({op:'skip'})}
+  const h=setup('shuffle'),seen=new Set()
+  for(let r=0;r<60;r++){
+    const round=[]
+    for(let i=0;i<3;i++){const was=h.active;round.push(was);h.admin({op:'skip'});assert.notEqual(h.active,was)}
+    assert.equal(new Set(round).size,3);seen.add(round.join())
+  }
+  assert(seen.size>3)
+  assert.throws(()=>g.configValues({turnOrder:'other'}),/settings/)
+})
+test('bots act on the first tick of their turn',()=>{
+  const g=new Game();g.admin({op:'config',cfg:{teams:2}})
+  for(let i=0;i<2;i++)g.add(null,null,'bot',i)
+  g.start();const turn=g.turn
+  assert.equal(g.tick(),true);assert.notEqual(g.turn,turn)
+})
 test('takeover remains playable with physical contests and no opponents in range',()=>{
   const g=playing(2,{physical:true})
   g.admin({op:'takeover',id:1})
-  g.nextBot=0;assert.equal(g.tick(),true);assert.equal(g.active,1)
+  assert.equal(g.tick(),true);assert.equal(g.active,1)
   g.admin({op:'lobby'});assert.equal(g.who(1).auto,false)
   assert.throws(()=>g.add('Same avatar',1))
 })

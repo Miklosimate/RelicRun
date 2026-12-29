@@ -12,6 +12,9 @@ meet an opponent. You can play in English or Magyar.
 3. Enter a nickname, choose an animal character and join. Choose **Auto assign**
    to let the host balance the teams. If the host requires a photo, take or
    upload one before joining.
+   Arriving late? You can still join a running team game. You go to the smallest
+   team unless you pick one. If your phone lost its place, tap your name to get
+   your seat back.
 4. Keep the game open on your phone. The host starts the match when everyone is
    ready.
 
@@ -19,6 +22,15 @@ meet an opponent. You can play in English or Magyar.
 
 *Joining screen on a phone. Choose a nickname and character; your host may also
 require a photo.*
+
+## Tactic time
+
+When the host starts the game, everyone sees the board but nobody can move yet. Plan
+with your team. The game begins when one player from every team presses **Our team is
+ready**, or when the time runs out (one minute unless the host changes it).
+
+Each team starts side by side on a colored row of up to five tiles. The whole row is
+your home: nobody can be challenged there, and the chest can be delivered to any of it.
 
 ## How a round works
 
@@ -28,7 +40,7 @@ team's turn, each teammate can take one action:
 
 - **Move** to a neighboring open hex. Tap a highlighted destination or use the
   six-way controls. Walls block movement.
-- **Use a bow** to fire in a straight line, up to five hexes. The first player
+- **Use a bow** to fire in a straight line, up to five hexes (the host can change the range). The first player
   in the way blocks the shot. A hit sends the opponent to their base; the bow
   is left on the target tile.
 - **Pass** if you do not want to move or use an item.
@@ -54,7 +66,7 @@ duel and returns to base. The first team to complete its set wins.
 
 ### Treasure Run
 
-Bring the shared chest from the middle of the maze to your own team's flag.
+Bring the shared chest from the middle of the maze to your own team's home row.
 The host can enable shorter routes for smaller teams. If the chest carrier is
 defeated, the chest is dropped where the duel happened. The first team to
 deliver the chest wins.
@@ -64,13 +76,28 @@ deliver the chest wins.
 *During a match, follow the highlighted turn, check your team's items and choose
 an action from your phone.*
 
+## Duels are for everyone
+
+- **Teammates of the two players** see the question on their phones. Sit together
+  and talk it over; the player in the duel locks the answer for the team. The map
+  stays open below the question, so if it is your team's turn you can keep moving.
+- **Every other team** can answer too. If a team beats both players (both were
+  wrong, or the team's guess is closer), that team votes on who wins the duel.
+- In Charades, any team may guess. If another team gets it first, they decide.
+- Rock-paper-scissors is only the tiebreaker. It is offered as a game only when
+  no other game is available.
+
+Players who are offline or miss two turns in a row are skipped until they return.
+
 ## Duels and special tiles
 
 - **Challenge an opponent:** Move onto a rival's tile. If the host has enabled
   a duel, the defender chooses an available game. Both players submit an answer
   or move before the result is revealed. The loser returns to their base; the
   winner stays. Collected relics are not lost.
-- **Ties:** A tie—including matching answers, equally close estimates, a drawn
+- **Speed:** In Mental math and Closest guess, if both answers are exactly right,
+  the player who locked theirs in first wins.
+- **Ties:** Any other tie—including matching answers, equally close estimates, a drawn
   tic-tac-toe board or the host's tie decision for a physical challenge—is
   settled with rock-paper-scissors. If both hands match, play again until
   there is a winner. A duel with only one response before time runs out goes
@@ -105,7 +132,21 @@ an action from your phone.*
    [Question Bank Builder](question-bank-builder/README.md) can create one.
 6. When the game ends, press **Control+C** in Terminal to stop the server.
 
-The host may change the objective, turn timer, duel games, walls, portals and
+The host may change the objective, turn timer, turn order, duel games, walls, portals and
 other options in **Setup** and **Challenges**. The map can be regenerated after
 the roster is final. See [RelicRun-Technical.md](RelicRun-Technical.md) for
 developer and troubleshooting details.
+
+**Setup** always shows the board your settings give. Nothing changes in the room until
+you press **Save this board**; closing the window discards the changes. **Fit to
+players** fills in teams, board size and gems for everyone who joined.
+
+**Setup** also has the tactic time, the turn timer, the time to discuss a question, the arrow range
+(1–15, about 10 suits the largest board), up to 12 portal pairs (6 on 37 tiles, 9 on
+61), and switches for other teams answering and for skipping absent players. The two
+timers can also be changed during a match with the gear button.
+
+In **Setup**, the **Amount of walls** slider sets how many tile edges are blocked,
+from 10% to 55% (normally 33%). The map preview updates when you release it. Every
+tile stays reachable, so the fullest mazes can end up slightly below the number shown.
+Choose **Open · no walls** for no walls at all.

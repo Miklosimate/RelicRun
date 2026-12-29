@@ -35,8 +35,51 @@ const Art=(H=>{
     '<g stroke="none"><ellipse cx="-10" cy="-1" rx="3.3" ry="4.8" fill="#202539"/><ellipse cx="10" cy="-1" rx="3.3" ry="4.8" fill="#202539"/>'+
     '<circle cx="-9" cy="-2.5" r="1.25" fill="white"/><circle cx="11" cy="-2.5" r="1.25" fill="white"/>'+
     '<ellipse cx="-14" cy="6" rx="4" ry="2.7" fill="#ffab92"/><ellipse cx="14" cy="6" rx="4" ry="2.7" fill="#ffab92"/></g></g>'
+  // Characters with their own silhouettes, so each stays recognizable on a small tile.
+  const critters=(()=>{
+    const dark='#142539'
+    const twin=part=>part+'<g transform="scale(-1 1)">'+part+'</g>'
+    const shape=(d,fill,w=2.5)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+dark+'" stroke-width="'+w+'"/>'
+    const line=(d,color=dark,w=1.8)=>'<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round"/>'
+    const oval=(x,y,rx,ry,fill)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+fill+'"/>'
+    const eyes=(x=9,y=0,white=false)=>[-x,x].map(cx=>(white?oval(cx,y,6,6.6,'#fff'):'')+oval(cx,y,3.3,4.6,dark)+'<circle cx="'+(cx+1)+'" cy="'+(y-1.6)+'" r="1.25" fill="white"/>').join('')
+    const blush=(x=15,y=7)=>oval(-x,y,3.6,2.2,'#ff8179" opacity=".6')+oval(x,y,3.6,2.2,'#ff8179" opacity=".6')
+    const smile=(y=12)=>line('M-4 '+y+'Q0 '+(y+4)+' 4 '+y)
+    const head='M0-17Q18-17 21-3Q24 10 14 18Q7 22 0 22Q-7 22-14 18Q-24 10-21-3Q-18-17 0-17Z'
+    const mane=(n,r,R)=>'M'+Array.from({length:n*2},(_,k)=>{const a=Math.PI*k/n,q=k%2?r:R;return (Math.sin(a)*q).toFixed(1)+' '+(1-Math.cos(a)*q).toFixed(1)}).join('L')+'Z'
+    const wool=Array.from({length:11},(_,k)=>{const a=2*Math.PI*k/11;return '<circle cx="'+(Math.sin(a)*18).toFixed(1)+'" cy="'+(-1-Math.cos(a)*17).toFixed(1)+'" r="8" fill="#fffaf0" stroke="'+dark+'" stroke-width="2.4"/>'}).join('')
+    const all={
+      Lion:shape(mane(13,21,28),'#b4541c')+twin('<circle cx="14" cy="-15" r="5.5" fill="#ffc552" stroke="'+dark+'" stroke-width="2.2"/>')+
+        shape('M0-15Q16-15 18-1Q19 12 10 17Q5 20 0 20Q-5 20-10 17Q-19 12-18-1Q-16-15 0-15Z','#ffc552')+oval(0,11,9,7,'#fff1cd')+eyes(8,-1)+blush(13,6)+shape('M-4 6H4L0 11Z','#7c3a22',1.2)+line('M0 11V13')+smile(13),
+      Elephant:twin(shape('M12-12Q29-22 29-3Q29 13 17 12Z','#8fa9c9')+'<path d="M17-8Q25-12 25-2Q24 7 18 7Z" fill="#f0b3c0"/>')+shape('M0-18Q17-18 18-3Q18 11 7 13H-7Q-18 11-18-3Q-17-18 0-18Z','#a9c1dc')+
+        shape('M-5 4Q-6 14-5 20Q-4 27 4 26Q11 25 10 18L5 18Q5 21 3 21Q1 21 2 16Q4 9 5 4Z','#a9c1dc')+line('M-3 11H2M-3 16H1','#7089a8',1.5)+eyes(10,-3)+blush(13,5),
+      Pig:twin(shape('M5-14Q10-27 21-23Q24-13 17-6Z','#ff9db3')+'<path d="M11-15Q14-21 18-19Q19-14 16-10Z" fill="#e2708f"/>')+shape(head,'#ffb3c4')+eyes(10,-3)+blush(16,6)+
+        '<ellipse cy="8" rx="9.5" ry="7" fill="#ff8fa9" stroke="'+dark+'" stroke-width="2"/>'+oval(-3.4,8,1.8,2.8,'#8c3350')+oval(3.4,8,1.8,2.8,'#8c3350')+line('M-3 18Q0 20 3 18'),
+      Monkey:twin('<circle cx="22" cy="0" r="7.5" fill="#8a5330" stroke="'+dark+'" stroke-width="2.4"/><circle cx="22" cy="0" r="4" fill="#f6c99b"/>')+shape(head,'#8a5330')+shape('M-3-20Q-7-27 1-28Q-1-23 5-25Q6-20 3-17Z','#8a5330',2)+
+        '<path d="M0-6Q5-13 12-10Q19-6 16 3Q20 9 14 15Q8 19 0 19Q-8 19-14 15Q-20 9-16 3Q-19-6-12-10Q-5-13 0-6Z" fill="#f6c99b"/>'+eyes(8,0)+blush(13,8)+oval(-1.8,8,1.1,1.5,dark)+oval(1.8,8,1.1,1.5,dark)+line('M-7 12Q0 18 7 12'),
+      Cow:twin(shape('M9-15Q11-27 20-26Q17-20 17-12Z','#f4e3b5',2.2)+shape('M17-9Q30-15 29-6Q27 2 18 0Z','#4a3b3f',2.2))+shape('M0-18Q16-18 18-5L15 12Q12 22 0 22Q-12 22-15 12L-18-5Q-16-18 0-18Z','#fffdf6')+
+        '<path d="M3-17Q17-16 17-4Q16 7 8 5Q0 1 3-17Z" fill="#4a3b3f"/><ellipse cy="14" rx="13" ry="7.5" fill="#ffb3b8" stroke="'+dark+'" stroke-width="2"/>'+eyes(8,-2,true)+oval(-5,13,1.8,2.4,'#8c3f55')+oval(5,13,1.8,2.4,'#8c3f55'),
+      Sheep:wool+twin(shape('M12-3Q25-6 26 2Q22 9 13 5Z','#4b4a5e',2))+shape('M0-10Q12-10 13 1Q12 20 0 21Q-12 20-13 1Q-12-10 0-10Z','#5f5e75')+'<path d="M-11-8Q-8-16 0-14Q8-16 11-8Q6-4 0-7Q-6-4-11-8Z" fill="#fffaf0"/>'+
+        [-6,6].map(x=>oval(x,3,3.8,4.6,'#fff')+oval(x,3.6,2.2,3,dark)).join('')+line('M-3 12L0 14L3 12M0 14V16','#f5b9c2',1.7),
+      Unicorn:shape('M-15-13Q-29-6-25 13Q-19 18-15 9Z','#ff7fc4',2.2)+shape('M15-13Q29-6 25 13Q19 18 15 9Z','#7f9bff',2.2)+twin(shape('M7-14L16-25Q20-15 16-7Z','#fbf5ff',2.2))+shape('M0-17Q17-16 17-2L13 13Q9 22 0 22Q-9 22-13 13L-17-2Q-17-16 0-17Z','#fbf5ff')+
+        shape('M-5-13L0-31L5-13Z','#ffd34d',2.2)+line('M-3-18L3-20M-2-23L2-25','#c98a12',1.5)+'<path d="M-12-14Q-3-20 3-13Q-5-13-9-6Q-13-8-12-14Z" fill="#b07bff"/>'+eyes(9,0)+blush(12,7)+oval(-3,15,1.3,1.7,'#a98bb8')+oval(3,15,1.3,1.7,'#a98bb8'),
+      Deer:line('M-9-14Q-13-21-18-24M-12-20L-8-28M9-14Q13-21 18-24M12-20L8-28',dark,6)+line('M-9-14Q-13-21-18-24M-12-20L-8-28M9-14Q13-21 18-24M12-20L8-28','#e2b277',3)+twin(shape('M14-9Q29-15 28-5Q24 2 16 0Z','#bd7440',2.2))+
+        shape('M0-17Q16-16 17-3Q15 9 10 16Q6 22 0 22Q-6 22-10 16Q-15 9-17-3Q-16-16 0-17Z','#cf8650')+'<path d="M0 3Q9 5 9 14Q6 21 0 21Q-6 21-9 14Q-9 5 0 3Z" fill="#fff1cd"/>'+oval(-5,-11,1.8,1.5,'#fff1cd')+oval(0,-13,1.8,1.5,'#fff1cd')+oval(5,-11,1.8,1.5,'#fff1cd')+eyes(9,-1)+oval(0,10,4,3,'#d5313f')+smile(15),
+      Hedgehog:shape(mane(12,20,28.5),'#6d5244')+shape('M0-9Q8-16 15-6Q20 4 12 14Q6 21 0 21Q-6 21-12 14Q-20 4-15-6Q-8-16 0-9Z','#f8d9ae')+eyes(7,1)+blush(11,8)+oval(0,9,3.6,3,dark)+smile(14),
+      Duck:shape('M-4-16Q-9-26-1-28Q-1-23 5-26Q7-20 4-16Z','#ffd93b',2.2)+shape(head,'#ffd93b')+eyes(9,-4)+blush(17,4)+shape('M-13 6Q-6 0 0 3Q6 0 13 6Q15 11 7 13Q0 16-7 13Q-15 11-13 6Z','#ff8a1f',2)+line('M-11 8Q0 12 11 8','#9c4708',1.6),
+      Octopus:shape('M0-24Q20-24 20-4Q20 4 17 8Q27 10 26 18Q22 23 18 18Q17 15 13 15Q14 24 8 26Q3 25 5 17H-5Q-3 25-8 26Q-14 24-13 15Q-17 15-18 18Q-22 23-26 18Q-27 10-17 8Q-20 4-20-4Q-20-24 0-24Z','#c65bd6')+
+        oval(-10,-15,3,2.2,'#e6a0ee')+oval(-4,-19,2,1.5,'#e6a0ee')+eyes(8,-3,true)+blush(14,5)+'<ellipse cy="7" rx="3" ry="3.4" fill="#5c1c69"/>',
+      Dragon:shape('M-5-15L0-28L5-15Z','#ffb02e',2)+twin(shape('M8-14Q13-27 22-27Q18-20 18-10Z','#fff1cd',2.2)+shape('M18-5L30-9L26 0L30 7L18 7Z','#ffb02e',2))+shape('M0-18Q18-17 20-4Q20 4 15 7Q18 21 0 22Q-18 21-15 7Q-20 4-20-4Q-18-17 0-18Z','#2fae72')+
+        '<path d="M0 5Q13 5 13 14Q10 20 0 20Q-10 20-13 14Q-13 5 0 5Z" fill="#9fe6a6"/>'+eyes(9,-3,true)+oval(-4,9,1.5,2,'#17583b')+oval(4,9,1.5,2,'#17583b')+line('M-8 14Q0 19 8 14','#17583b')+'<path d="M-6 15.3L-4 19L-2 16.5M6 15.3L4 19L2 16.5" fill="#fff"/>',
+      Bee:twin('<ellipse cx="22" cy="-9" rx="8" ry="11" transform="rotate(35 22 -9)" fill="#d9f6ff" stroke="'+dark+'" stroke-width="2.2"/>')+line('M-5-16Q-6-25-12-26M5-16Q6-25 12-26',dark,2.6)+'<circle cx="-12" cy="-26" r="3" fill="'+dark+'"/><circle cx="12" cy="-26" r="3" fill="'+dark+'"/>'+
+        shape('M0-18Q19-18 20 2Q19 22 0 24Q-19 22-20 2Q-19-18 0-18Z','#ffcb2e')+'<path d="M-14-13Q0-7 14-13L11-16Q0-19-11-16ZM-18 11Q0 18 18 11L15 16.5Q0 23-15 16.5Z" fill="#33262b"/>'+eyes(8,-1)+blush(14,5)+smile(6),
+      Shark:shape('M-3-15Q0-29 14-29Q8-22 10-13Z','#6f93b5',2.3)+twin(shape('M17 2L30 12L17 14Z','#6f93b5',2.2))+shape('M0-19Q18-17 21 0Q21 14 11 20Q6 23 0 23Q-6 23-11 20Q-21 14-21 0Q-18-17 0-19Z','#7fa6ca')+
+        '<path d="M-18 5Q0-3 18 5Q17 15 10 18.500Q5 21 0 21Q-5 21-10 18.500Q-17 15-18 5Z" fill="#f2f8fc"/>'+eyes(11,-4)+shape('M-13 7Q0 4 13 7Q10 17 0 17Q-10 17-13 7Z','#8c2438',1.8)+'<path d="M-11 7L-8 11.500L-5 6.200L-2 11L0 5.800L2 11L5 6.200L8 11.500L11 7Q0 4-11 7Z" fill="#fff"/>'
+    }
+    return Object.fromEntries(Object.entries(all).map(([name,art])=>[name,'<g data-animal="'+name.toLowerCase()+'" stroke-linejoin="round">'+art+'</g>']))
+  })()
   function face(i){
-    if(i>=16)return face(i-16)+'<g><circle cx="18" cy="19" r="11" fill="#103746" stroke="#fff1cd" stroke-width="2"/><text x="18" y="24" text-anchor="middle" fill="white" font-family="sans-serif" font-size="14" font-weight="bold">II</text></g>'
+    if(critters[species[i]])return critters[species[i]]
     if(species[i]==='Hen')return hen
     const dark='#142539',light='#fff1cd',fur=inks[i],eyes=i===8?'#061b27':dark
     const type=['point','frog','owl','round','long','point','round','point','none','point','round','round','round','round','point'][i]
@@ -67,12 +110,14 @@ const Art=(H=>{
     const [shape,shadow,light]=cuts[i]
     return '<g data-shape="'+names[i]+'" stroke-linejoin="round"><path d="'+shape+'" fill="'+gems[i]+'" stroke="#071225" stroke-width="6"/><path d="'+shadow+'" fill="#320055" opacity=".35"/><path d="'+light+'" fill="white" opacity=".76"/><path d="'+shape+'" fill="none" stroke="#fffde8" stroke-width="2"/></g>'
   }
-  const gateColors=['#21edff','#ff65bf','#ffe248','#87fc46','#be96ff','#ff803d']
+  const gateColors=['#21edff','#ff65bf','#ffe248','#87fc46','#be96ff','#ff803d','#ffffff','#ff3b4e','#4c86ff','#9fb0c0','#b8733f','#a8a832']
   const magyar=()=>typeof document!=='undefined'&&document.documentElement?.lang==='hu'
   function portal(n){
     const label=H.gates[n-1]
     return '<g data-gate="'+label+'"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
-      '<circle r="20" stroke="'+gateColors[n-1]+'" stroke-width="8" fill="none"/></g>'
+      '<circle r="20" stroke="'+gateColors[n-1]+'" stroke-width="8" fill="none"'+(n>6?' stroke-dasharray="15.7 5.2"':'')+'/>'+
+      // The second set of colors is dashed, so similar shades stay distinct.
+      '</g>'
   }
   const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
   const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
@@ -138,7 +183,7 @@ const Art=(H=>{
   // The spectator has no private action list. Only show adjacent exits inferred
   // from public geometry. Personal destinations always come from the engine.
   function exits(s,focusId=null){
-    if(s.phase!=='play'||s.paused)return []
+    if(s.phase!=='play'||s.paused||s.tactics)return []
     const walls=new Set(s.map.walls),found=new Map()
     const ready=s.p.filter(p=>p.team===s.active&&!p.done&&!(s.duels||[]).some(d=>[d.a,d.b].includes(p.id))&&(focusId==null||p.id===focusId))
     for(const from of new Set(ready.map(p=>p.at))){
@@ -146,7 +191,7 @@ const Art=(H=>{
         const to=H.next(from,d),edge=H.edge(from,to)
         if(H.dist(to)>s.cfg.radius||walls.has(edge))continue
         const via=s.map.portals.find(pair=>pair.includes(to))
-        const hostile=!s.map.bases.includes(to)&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active&&
+        const hostile=!s.map.camps.some(c=>c.includes(to))&&s.p.some(p=>(p.at===to||via?.includes(p.at))&&p.team!==s.active&&
           ready.some(a=>a.at===from&&H.canFight(s.available??H.contests,a,p,s.categoryTypes)))
         const kind=found.has(edge)?'both':hostile?'duel':'walk'
         found.set(edge,{from,to,edge,d,kind})
@@ -163,12 +208,12 @@ const Art=(H=>{
     const palettes=['#194656','#1b4959','#194354','#194452','#1c495a','#1d4a57']
     const personal=s.p.find(p=>p.id===viewer)
     const focusId=inspect??(personal?.team===s.active?viewer:null)
-    const showing=s.phase==='play'&&!s.paused&&!edit
+    const showing=s.phase==='play'&&!s.paused&&!s.tactics&&!edit
     for(const a of cells){
-      const [x,y]=point(a),tr='translate('+x+' '+y+')',base=s.map.bases.indexOf(a),gem=s.map.sites.indexOf(a)
+      const [x,y]=point(a),tr='translate('+x+' '+y+')',base=s.map.bases.indexOf(a),camp=s.map.camps.findIndex(c=>c.includes(a)),gem=s.map.sites.indexOf(a)
       const group=s.p.filter(p=>p.at===a),pick=possible.filter(m=>m.to===a)
       const highlight=pick.length?(pick.some(m=>m.target)?'#ff767e':open):null
-      const color=highlight||(base>=0?colors[base]:null)
+      const color=highlight||(camp>=0?colors[camp]:null)
       const isTarget=selected===a
       floor+='<g transform="'+tr+'"><polygon points="'+polygon+'" fill="#071f2b" stroke="#041729" stroke-width="2.4" transform="translate(0 10)"/>'+
         '<polygon points="'+polygon+'" stroke="#123543" fill="'+palettes[Math.floor(rand()*6)]+'" stroke-width="1.5"/>'+
@@ -217,7 +262,8 @@ const Art=(H=>{
         const before=previous[p.id],[ox,oy]=before?point(before):[x,y]
         const team=colors[p.team], carrier=ps.some(x=>x.id===s.carrier)
         const on=showing&&ps.some(x=>x.team===s.active&&!x.done&&(focusId==null||x.id===focusId))
-        const size=.79
+        // Photos sit inside a wide team-colored ring; tiny tokens get a wider one.
+        const size=p.photo?(sub<.6?.56:.64):.79
         const moving=before&&before!==a&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
         const warp=moving&&p.warp?.from===before&&p.warp.exit===a
         const entrance=warp?point(p.warp.entry).join(' '):''
@@ -229,7 +275,8 @@ const Art=(H=>{
           motion+
           '<g transform="scale('+sub+')">'+
           (on||here?'<circle class="pulse" r="23" stroke="white" stroke-width="3.5" fill="none"/>':'')+
-          '<circle r="21" fill="'+team+'" stroke="'+ink+'" stroke-width="2.5"/>'+
+          (p.photo?'<circle r="22" fill="'+team+'" stroke="'+ink+'" stroke-width="1.5"/><circle r="'+(26*size+.8)+'" fill="'+ink+'"/>':
+            '<circle r="21" fill="'+team+'" stroke="'+ink+'" stroke-width="2.5"/>')+
           '<g transform="scale('+size+')">'+(p.photo?portrait(p.photo):face(p.avatar))+'</g>'+
           (ps.some(x=>x.bow)?'<g transform="translate(-12 -12) scale(.39)">'+bow+'</g>':'')+
           (carrier?'<g transform="translate(11 -12) scale(.5)">'+chest+'</g>':'')+'</g></g>'

@@ -26,8 +26,8 @@ test('lobby hides the map until setup and practice includes current sources and 
   await b.run("handleButton('setup')")
   assert.match(b.main(),/Setup/)
   assert.match(b.nodes['#overlay'].innerHTML,/id="config"/)
-  assert.match(b.nodes['#overlay'].innerHTML,/Save wall layout/)
-  assert.match(b.nodes['#overlay'].innerHTML,/Save setup/)
+  assert.match(b.nodes['#overlay'].innerHTML,/Save this board/)
+  assert.equal((b.nodes['#overlay'].innerHTML.match(/class="primary/g)||[]).length,1)
   assert.match(b.nodes['#canvas'].innerHTML,/data-wall/)
   await b.run("handleButton('bank')")
   assert.match(b.nodes['#overlay'].innerHTML,/Knowledge quiz/)
@@ -157,9 +157,13 @@ test('phone and host display photos, blocked directions, available portal and im
   assert.doesNotMatch(near,/Use portal|data-do="warp"/)
   g.lobby()
   b.context.packet=g.view(null,true)
-  b.run("s=packet;phone=false;bankDraft=s.bank.slice();importQuestions(QuizCSV.template,true)")
+  b.run("s=packet;phone=false")
+  await b.run("handleButton('bank')")
+  b.run("importQuestions(QuizCSV.template,true)")
   assert.match(b.nodes['#overlay'].innerHTML,/Review 8 challenges/)
-  await b.run("handleButton('replaceDraft')")
+  await b.run("handleButton('importMode','mix')")
+  b.run("pendingImport.target='0';pendingImport.replace=true")
+  await b.run("handleButton('addImport')")
   assert.equal(b.run('bankDraft.length'),8)
   assert.equal(g.bank.length,88)
   b.run("importQuestions('Timestamp,Score,Capital?\\nnow,1,Budapest',true)")
@@ -350,6 +354,7 @@ test('boost direction opens a numbered selection on the phone map, with legal ti
 })
 test('host can save a knowledge-only preset and turn all games off from the challenge editor',async()=>{
   const b=sandbox()
+  b.run("practice.admin({op:'bank',banks:practice.banks.filter(b=>!b.category)});receive(practice.view(null,true))")
   await b.run("handleButton('bank')")
   assert.equal((b.nodes['#overlay'].innerHTML.match(/data-contest=/g)||[]).length,9)
   assert.match(b.nodes['#overlay'].innerHTML,/readBank" multiple/)
@@ -363,12 +368,16 @@ test('host can save a knowledge-only preset and turn all games off from the chal
 })
 test('XLSX preview adds a named bank and its switch excludes questions without deleting them',async()=>{
   const b=sandbox()
+  b.run("practice.admin({op:'bank',banks:practice.banks.filter(b=>!b.category)});receive(practice.view(null,true))")
   await b.run("handleButton('bank')")
   assert.equal(b.run('libraryDraft.length'),3)
   assert.match(b.nodes['#overlay'].innerHTML,/\.xlsx/)
   b.run(`importName='Geography';previewImport(QuizCSV.workbook(XLSX.write(QuizCSV.toWorkbook([['text','Capital?','Rome',{prompt:'Főváros?',answer:'Róma'}]],XLSX),{type:'array',bookType:'xlsx'}),XLSX).bank)`)
-  assert.match(b.nodes['#overlay'].innerHTML,/Add as new bank/)
-  await b.run("handleButton('newBankDraft')")
+  b.run("enabledDraft.delete('text')")
+  await b.run("handleButton('importMode','mix')")
+  assert.match(b.nodes['#overlay'].innerHTML,/Standard game types/)
+  await b.run("handleButton('addImport')")
+  assert(b.run("enabledDraft.has('text')"));assert(!b.run('libraryDraft[3].category'))
   assert.equal(b.run('libraryDraft[3].name'),'Geography')
   b.run('libraryDraft[0].enabled=false')
   await b.run("handleButton('saveBank')")
@@ -392,7 +401,7 @@ test('settings preview and apply player-count generation in both languages',asyn
   await b.run("handleButton('generate')")
   assert.equal(b.run('s.cfg.teams'),2);assert.equal(b.run('s.cfg.count'),3)
   b.run('changeLanguage("hu");settings()')
-  assert.match(b.nodes['#overlay'].innerHTML,/Létszám szerinti/)
+  assert.match(b.nodes['#overlay'].innerHTML,/Igazítás a létszámhoz/)
   assert.match(b.nodes['#overlay'].innerHTML,/2–2 fős csapatok/)
 })
 test('RPS replay announces the tie and fresh round on phones and the projector in both languages',()=>{
@@ -442,8 +451,8 @@ test('tic-tac-toe renders nine cells, restricts phone moves, switches local seat
 test('import as category adds a selectable bank and safely renders its mixed-format question',async()=>{
   const b=sandbox();await b.run("handleButton('bank')")
   b.run(`importName='Group <quiz>';previewImport([['quiz','Group choice?',['Yes','No','Maybe','Never'],{prompt:'Csoport?',answer:['Igen','Nem','Talán','Soha']}],['estimate','Group guess?',42]])`)
-  assert.match(b.nodes['#overlay'].innerHTML,/Add as duel category/)
-  await b.run("handleButton('categoryDraft')")
+  assert.match(b.nodes['#overlay'].innerHTML,/Own challenge type/)
+  await b.run("handleButton('addImport')")
   assert.equal(b.run('libraryDraft[bankIndex].category'),true)
   assert.match(b.nodes['#overlay'].innerHTML,/Group &lt;quiz&gt;/)
   b.run('enabledDraft=new Set();libraryDraft.forEach((v,i)=>v.enabled=i===bankIndex)')
@@ -454,37 +463,105 @@ test('import as category adds a selectable bank and safely renders its mixed-for
   assert.match(b.main(),/Group &lt;quiz&gt;/);assert.doesNotMatch(b.main(),/Group <quiz>/)
   b.run('changeLanguage("hu")');assert.match(b.main(),/Group &lt;quiz&gt;/)
 })
-test('generate reads unsaved wallless selection and other settings from the form',async()=>{
-  const b=sandbox()
-  b.run('practice.p=practice.p.slice(0,4);practice.lobby();receive(practice.view(null,true));settings()')
-  b.nodes['#config']={reportValidity:()=>true,values:{goal:'hunt',open:'1',portals:'0',radius:'7',count:'7',teams:'6',seconds:'45',requirePhotos:'on'}}
-  b.context.FormData=class{constructor(form){return Object.entries(form.values)}}
-  await b.run("handleButton('generate')")
-  assert.equal(b.run('s.cfg.open'),true);assert.equal(b.run('s.map.walls.length'),0)
-  assert.equal(b.run('s.cfg.radius'),3);assert.equal(b.run('s.cfg.teams'),2)
-  assert.equal(b.run('s.cfg.count'),3);assert.equal(b.run('s.cfg.seconds'),45)
-  assert.equal(b.run('s.cfg.requirePhotos'),true);assert.equal(b.run('s.cfg.bows'),false)
-  b.nodes['#config'].values.open='0'
-  await b.run("handleButton('generate')")
-  assert.equal(b.run('s.cfg.open'),false);assert(b.run('s.map.walls.length')>0)
-  assert.match(b.nodes['#overlay'].innerHTML,/37 tiles/)
+// A stand-in for the setup form: named fields that FormData reads back.
+function setupForm(b,values){
+  const base=JSON.parse(b.run('JSON.stringify(s.cfg)')),fields={}
+  const set={goal:base.goal,turnOrder:base.turnOrder,open:String(+base.open),portals:base.portals,radius:base.radius,count:base.count,teams:base.teams,seconds:base.seconds,density:base.density,bowRange:base.bowRange,duelSeconds:base.duelSeconds,tacticSeconds:base.tacticSeconds,...values}
+  for(const [k,v] of Object.entries(set))fields[k]={value:String(v)}
+  for(const k of ['bows','boosts','assist','crowd','autoPass'])fields[k]={value:'on'}
+  const form={id:'config',elements:fields}
+  b.nodes['#config']=form;b.nodes['#metrics']={};b.nodes['#saveSetup']={}
+  b.context.FormData=class{constructor(f){return Object.entries(f.elements).map(([k,v])=>[k,v.value])}}
+  const change=(name,value)=>{fields[name].value=String(value);return b.dispatch('change',{target:{name,form,dataset:{},value:String(value)}})}
+  return {form,fields,change,save:()=>b.dispatch('submit',{preventDefault(){},target:form})}
+}
+const shown=b=>b.run('JSON.stringify(draft.map)'),saved=b=>b.run('JSON.stringify(s.map)')
+test('setup shows every change at once and saves exactly the board on screen',async()=>{
+  const b=sandbox();b.run("practice.admin({op:'config',cfg:{teams:2}});receive(practice.view(null,true));settings()")
+  const setup=setupForm(b),before=saved(b)
+  await setup.change('portals',4)
+  assert.equal(b.run('draft.map.portals.length'),4)
+  assert.equal(new Set(b.nodes['#canvas'].innerHTML.match(/data-gate="\w+"/g)).size,4)
+  assert.equal(saved(b),before);assert.match(b.nodes['#pending'].textContent,/not saved/)
+  await setup.change('density',50);await setup.change('radius',6);await setup.change('goal','vault')
+  assert.match(b.nodes['#canvas'].innerHTML,/data-object="chest"/)
+  const board=shown(b)
+  await setup.save()
+  assert.equal(saved(b),board);assert.equal(b.run('s.cfg.radius'),6);assert.equal(b.run('s.mapReady'),true)
 })
-test('setup saves wall edits with settings and protects drafts from maze resizing',async()=>{
+test('setup keeps drawn walls, undoes them, and closing discards the draft',async()=>{
+  const b=sandbox();b.run('settings()')
+  const setup=setupForm(b),before=saved(b),count=b.run('s.map.walls.length')
+  b.run('historyStack.push(new Set(walls))');await b.run('editWalls(new Set([...walls].slice(1)))')
+  assert.equal(b.run('draft.map.walls.length'),count-1)
+  await setup.change('portals',2);assert.equal(b.run('draft.map.walls.length'),count-1)
+  await b.run("handleButton('undo')");assert.equal(b.run('draft.map.walls.length'),count)
+  b.run('closePanel()');assert.equal(saved(b),before);assert.equal(b.run('draft'),null)
+  b.run('settings()');await b.run('editWalls(new Set([...walls].slice(1)))');await setup.save()
+  assert.equal(b.run('s.map.walls.length'),count-1)
+})
+test('setup refuses walls that cut off a tile and shows how many portals fit',async()=>{
+  const b=sandbox();b.run('settings()');const setup=setupForm(b)
+  await b.run("editWalls(new Set(Hex.edges(s.cfg.radius).filter(e=>e.split('|').includes('0,0'))))")
+  assert.match(b.nodes['#pending'].textContent,/cut off/);assert.equal(b.nodes['#saveSetup'].disabled,true)
+  await setup.change('radius',3);await setup.change('portals',12)
+  assert.equal(+setup.fields.portals.value,6);assert.match(b.nodes['#pending'].textContent,/fits 6 portal/)
+  assert.equal(b.nodes['#saveSetup'].disabled,false)
+})
+test('fit to players fills the plan and a wallless board stays wallless',async()=>{
+  const b=sandbox();b.run('practice.p=practice.p.slice(0,4);practice.lobby();receive(practice.view(null,true));settings()')
+  const setup=setupForm(b,{radius:7,count:7,teams:6})
+  await setup.change('open',1);assert.equal(b.run('draft.map.walls.length'),0)
+  await b.run("handleButton('fit')");await setup.save()
+  assert.equal(b.run('s.cfg.radius'),3);assert.equal(b.run('s.cfg.teams'),2);assert.equal(b.run('s.cfg.count'),3)
+  assert.equal(b.run('s.cfg.open'),true);assert.equal(b.run('s.map.walls.length'),0)
+  b.run('changeLanguage("hu");settings()');assert.match(b.nodes['#overlay'].innerHTML,/Falak mennyisége/)
+})
+test('separate language workbooks pair on import and a later language file joins the bank',async()=>{
   const b=sandbox()
-  b.run('settings();walls=new Set(s.map.walls.slice(1))')
-  const radius=b.run('s.cfg.radius')
-  const config={id:'config',values:{goal:'hunt',open:'0',portals:'0',radius:String(radius),count:'3',teams:'2',seconds:'0',requirePhotos:'on',assist:'on',bows:'on',boosts:'on'}}
-  b.nodes['#config']=config
-  b.context.FormData=class{constructor(form){return Object.entries(form.values)}}
-  const before=b.run('s.map.walls.length')
-  await b.dispatch('submit',{preventDefault(){},target:config})
-  assert.equal(b.run('s.map.walls.length'),before-1)
-  assert.equal(b.run('s.cfg.radius'),radius)
-
-  b.run('settings();walls=new Set(s.map.walls.slice(1))')
-  config.values.radius=String(radius+1)
-  await b.dispatch('submit',{preventDefault(){},target:config})
-  assert.equal(b.run('s.cfg.radius'),radius)
-  assert.match(b.nodes['#toast'].textContent,/Save wall edits/)
-  assert.match(b.nodes['#overlay'].innerHTML,/id="config"/)
+  b.run("practice.admin({op:'bank',banks:practice.banks.filter(b=>!b.category)});receive(practice.view(null,true))")
+  b.run(`function file(name,rows,folder=''){
+    const wb=XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Type','Question','Correct answer'],...rows]),'Sheet1')
+    const data=XLSX.write(wb,{type:'array',bookType:'xlsx'})
+    return {name,size:data.byteLength,webkitRelativePath:folder&&folder+'/'+name,arrayBuffer:async()=>data}
+  }
+  const enFile=file('geo-en.xlsx',[['text','Capital?','Rome']],'quizzes'),huFile=file('geo-hu.xlsx',[['text','Főváros?','Róma']],'quizzes')`)
+  const pick=(id,files)=>{b.context.picked={id,type:'file',dataset:{}};b.run(`picked.files=${files}`);return b.dispatch('change',{target:b.context.picked})}
+  await b.run("handleButton('bank')")
+  await pick('readFolder',"[enFile,huFile,{name:'.DS_Store',size:9},{name:'~$geo-en.xlsx',size:9}]")
+  assert.match(b.nodes['#overlay'].innerHTML,/English ✓ · Magyar ✓/)
+  await b.dispatch('input',{target:{name:'importName',value:'Geography',dataset:{item:'0'}}})
+  await b.run("handleButton('addImport')")
+  assert.equal(b.run('libraryDraft[3].name'),'Geography');assert(b.run('libraryDraft[3].category'))
+  assert.equal(b.run('bankDraft[0][3].answer'),'Róma')
+  // One language first, the other from the review screen, then replaced in the editor.
+  await pick('readBank','[huFile]')
+  assert.match(b.nodes['#overlay'].innerHTML,/Add English version/)
+  await b.run("handleButton('language','en.0')").catch(()=>{})
+  b.run("languageTarget='en.0'");await pick('readLanguage','[enFile]')
+  assert.match(b.nodes['#overlay'].innerHTML,/English ✓/)
+  await b.run("handleButton('importMode','mix')")
+  await b.dispatch('change',{target:{name:'importTarget',value:'3',dataset:{}}})
+  await b.run("handleButton('addImport')")
+  assert.equal(b.run('libraryDraft.length'),4);assert.equal(b.run('bankDraft.length'),1)
+  b.run("languageTarget='hu'");await pick('readLanguage',"[file('uj.xlsx',[['text','Mi a főváros?','Róma']])]")
+  assert.equal(b.run('bankDraft[0][1]'),'Capital?');assert.equal(b.run('bankDraft[0][3].prompt'),'Mi a főváros?')
+  await b.run("handleButton('bankMode','mix')");assert.equal(b.run('libraryDraft[3].category'),false)
+  await b.run("handleButton('bankMode','own')")
+  await b.run("handleButton('saveBank')")
+  assert(Object.values(b.run('s.categoryNames')).includes('Geography'))
+})
+test('question order is chosen per bank, saved with the library and shows progress',async()=>{
+  const b=sandbox(),order=value=>b.dispatch('change',{target:{name:'bankOrder',value,dataset:{}}})
+  b.run("practice.restoreAsked(practice.banks[1].bank.slice(0,7).map(q=>q[0]+'|'+q[1]));receive(practice.view(null,true))")
+  await b.run("handleButton('bank')");await b.run("handleButton('selectBank','1')")
+  assert.match(b.nodes['#overlay'].innerHTML,/Asked so far: 7 \/ 100/)
+  await order('random')
+  assert.match(b.nodes['#overlay'].innerHTML,/value="random" selected/);assert.match(b.nodes['#overlay'].innerHTML,/repeats can happen/)
+  await b.run("handleButton('saveBank')")
+  assert.equal(b.run('practice.banks.map(b=>b.order||"cycle").join()'),'cycle,random,cycle,cycle,cycle')
+  await b.run("handleButton('bank')");await b.run("handleButton('selectBank','1')");await order('cycle')
+  await b.run("handleButton('saveBank')");assert.equal(b.run('practice.banks[1].order'),undefined)
+  assert.equal(b.run('practice.asked.size'),7)
 })

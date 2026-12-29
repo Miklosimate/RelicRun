@@ -17,7 +17,7 @@ function run(assist){
     if(diff>0)shorter++
     if(assist&&diff<0)throw Error('Smaller team assigned longer trip')
     game.start()
-    for(let n=0;n<1200&&!game.ended();n++){game.nextBot=0;game.tick()}
+    for(let n=0;n<1200&&!game.ended();n++)game.tick()
     if(!game.ended())unfinished++
     else if(game.winner===small)smallWins++
     else largeWins++

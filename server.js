@@ -26,13 +26,33 @@ function service(port=4173,ips=ipv4(),bankFile=null){
     saved.banks.push(...game.banks.filter(b=>!ids.has(b.id)))
     game.admin({op:'bank',...saved})
   }
+  // The asked list sits beside the library, so questions do not repeat after a restart.
+  const askedFile=bankFile&&path.join(path.dirname(bankFile),'asked-questions.json')
+  if(askedFile&&fs.existsSync(askedFile)){
+    try{game.restoreAsked(JSON.parse(fs.readFileSync(askedFile,'utf8')))}
+    catch(error){console.error('Could not read the list of asked questions, starting a new one: '+error.message)}
+  }
+  let storedAsked=game.asked
+  function storeAsked(){
+    if(!askedFile||game.asked===storedAsked)return
+    storedAsked=game.asked
+    try{
+      fs.writeFileSync(askedFile+'.tmp',JSON.stringify([...game.asked]))
+      fs.renameSync(askedFile+'.tmp',askedFile)
+    }catch(error){console.error('Could not save the list of asked questions: '+error.message)}
+  }
   const sessionId=token().slice(0,12)
+  // Phones ping while open. seen holds the last time a phone was connected, pings the last ping.
+  const seen=new Map(), pings=new Map()
+  let dirty=false
+  const awayAfter=8000, silentAfter=45000
   let rev=0
   const urls=ips.map(ip=>'http://'+ip+':'+port+'/')
   const hostNames=['127.0.0.1:'+port,'localhost:'+port]
   const validHosts=new Set([...hostNames,...urls.map(url=>new URL(url).host)])
   function emit(){
     rev++
+    storeAsked()
     const online=new Set([...listeners].map(x=>x.id))
     for(const c of listeners){
       if(c.id&&!game.who(c.id)){c.res.end('event: removed\ndata: {}\n\n');listeners.delete(c);continue}
@@ -76,6 +96,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
           }
           res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive'})
           const c={host,id,res,photos:new Map()}
+          if(pings.has(id))pings.set(id,Date.now())
           res.on('close',()=>{listeners.delete(c);emit()})
           listeners.add(c);emit();return
         }
@@ -92,17 +113,28 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       if(!m||typeof m.op!=='string')throw Error('Missing action.')
       const id=sessions.get(key)
       let reply={ok:true}
+      if(m.op==='ping'){if(id&&game.who(id))pings.set(id,Date.now());return respond(200,{ok:true})}
       if(game.tick())emit()
       if(m.op==='join'){
         if(id&&game.who(id))throw Error('Already joined.')
         const pid=game.add(m.name,m.avatar,'phone',m.team,m.photo)
         const session=token();sessions.set(session,pid);reply={key:session,id:pid}
+      }else if(m.op==='rejoin'){
+        // Someone who lost their session takes back their own seat while nobody is using it.
+        if(id&&game.who(id))throw Error('Already joined.')
+        const p=game.who(m.id)
+        if(p?.kind!=='phone')throw Error('No such player.')
+        if([...listeners].some(c=>c.id===p.id))throw Error('That seat is in use on another phone.')
+        for(const [k,v] of sessions)if(v===p.id)sessions.delete(k)
+        const session=token();sessions.set(session,p.id);reply={key:session,id:p.id}
+        Object.assign(p,{idle:false,misses:0,away:false});seen.set(p.id,Date.now())
       }else if(local&&key===hostKey){
         if(m.as!==undefined){
           if(game.who(m.as)?.kind!=='local')throw Error('Pick a local seat.')
           game.act(m.as,m)
-        }else {
-          const before=m.op==='bank'?{banks:game.banks,bank:game.bank,cfg:{...game.cfg},draws:game.draws}:null
+        }else if(m.op==='preview')reply.preview=game.preview(m)
+        else {
+          const before=m.op==='bank'?{banks:game.banks,bank:game.bank,cfg:{...game.cfg},asked:game.asked}:null
           game.admin(m)
           if(m.op==='bank'&&bankFile){
             try{
@@ -117,14 +149,37 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       if(local&&key===hostKey&&['config','add','team','remove','takeover','balance','generate','bank'].includes(m.op)){
         reply.snapshot={...game.view(null,true,new Set([...listeners].map(c=>c.id))),urls,rev:rev+1,session:sessionId}
       }
-      emit();respond(200,reply)
+      // Suggestions arrive in bursts from many phones. The clock sends them together.
+      if(m.op==='preview')return respond(200,reply)
+      if(m.op==='tip')dirty=true
+      else emit()
+      respond(200,reply)
     }catch(e){respond(400,{error:e.message||'Invalid action.'})}
   }
-  function timer(){if(game.tick())emit()}
+  function presence(now=Date.now()){
+    let changed=false
+    // A phone that vanished without closing its connection stops pinging.
+    for(const c of listeners)if(c.id&&now-(pings.get(c.id)??now)>silentAfter){
+      listeners.delete(c);c.res.destroy?.();changed=true
+    }
+    const online=new Set([...listeners].map(c=>c.id)),phones=game.p.filter(p=>p.kind==='phone')
+    // If every phone drops at once the network is down, so nobody counts as away.
+    const anyone=phones.some(p=>online.has(p.id))
+    for(const p of phones){
+      if(online.has(p.id)||!seen.has(p.id))seen.set(p.id,now)
+      const away=anyone&&now-seen.get(p.id)>awayAfter
+      if(away!==!!p.away){p.away=away;changed=true}
+    }
+    return changed
+  }
+  function timer(now=Date.now()){
+    const changed=presence(now)
+    if(game.tick()||changed||dirty){dirty=false;emit()}
+  }
   function heartbeat(){for(const c of listeners)c.res.write(': keep-alive\n\n')}
   return {handle,timer,heartbeat,urls,game}
 }
-function start(port=4173,host='0.0.0.0',open=false){
+function start(port=4173,host='0.0.0.0',open=false,bankFile=path.join(__dirname,'quiz','saved-banks.json')){
   let room
   //const server=http.createServer((req,res)=>room.handle(req,res))
   const server=http.createServer((req,res)=>{
@@ -139,11 +194,15 @@ function start(port=4173,host='0.0.0.0',open=false){
   })
   server.listen(port,host,()=>{
     const p=server.address().port
-    room=service(p,host==='127.0.0.1'?['127.0.0.1']:ipv4(),path.join(__dirname,'quiz','saved-banks.json'))
+    room=service(p,host==='127.0.0.1'?['127.0.0.1']:ipv4(),bankFile)
+    // Treasure Run is the crowd favorite, so a new room starts with it, after a minute
+    // to plan. Setup can change both.
+    room.game.admin({op:'config',cfg:{goal:'vault',tacticSeconds:60}})
     const admin='http://127.0.0.1:'+p+'/host'
     //console.log('\nRELIC RUN   •   Keep this window open. Ctrl+C stops the game.\nHost       '+admin+'\nProjector  http://127.0.0.1:'+p+'/board\nPhones     '+(room.urls.join('  ')||'Connect to Wi-Fi and restart.')+'\n')
-    //const clock=setInterval(room.timer,180), beat=setInterval(room.heartbeat,12000)
-    //server.on('close',()=>{clearInterval(clock);clearInterval(beat)})
+    // Bots and expired countdowns only advance on this clock.
+    const clock=setInterval(()=>room.timer(),100), beat=setInterval(room.heartbeat,12000)
+    server.on('close',()=>{clearInterval(clock);clearInterval(beat)})
     //if(open&&process.platform==='darwin')require('node:child_process').execFile('open',[admin])
     console.log('\nRELIC RUN   •   Keep this window open. Ctrl+C stops the game.\nHost       '+admin+'\nBoard \t'+room.urls[0]+'board\nPhones     '+(room.urls.join('  ')||'Connect to Wi-Fi and restart.')+'\n')
 

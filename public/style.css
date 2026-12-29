@@ -443,3 +443,36 @@ html[lang=hu] .phone h2{font-size:22px}
 .ticGrid .ticCell:disabled{opacity:1;cursor:default}
 .ticGrid .ticCell:not(:disabled){background:#205064;border-color:#42e5cb}
 .showContent .ticGrid{max-width:350px}
+
+.modeSwitch{background:#0a1e2d;border:1px solid var(--line);border-radius:14px;padding:4px}
+.importItem{display:flex;flex-direction:column;gap:9px;padding-bottom:16px}
+.importItem .seg{align-items:flex-end}
+
+#density input{width:100%;padding:0;accent-color:#ffce64}
+#density[hidden]{display:none}
+
+/* Team play during duels */
+.tips{display:flex;flex-wrap:wrap;gap:6px}
+.tipChip{border:1px solid #ffffff30;border-radius:999px;padding:4px 11px;font-size:14px;min-height:0;background:#ffffff0d;overflow-wrap:anywhere}
+.readOptions{display:grid;gap:6px}
+.readOptions>div{padding:9px 12px;border-radius:10px;background:#ffffff0d;overflow-wrap:anywhere}
+.readOptions b{color:var(--aqua);margin-right:6px}
+.tipCount{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:2px 8px;border-radius:999px;background:#ffffff24;font-size:13px;flex-shrink:0}
+.duel button.picked{outline:3px solid var(--aqua);outline-offset:-3px}
+.duel.crowd{border-color:#ffce64aa}
+.tipForm{flex-direction:row}
+.tipForm input{flex:1;min-width:0}
+.helperIntro{color:#ffe2a0;font-size:14px}
+.idleNotice,.returning{display:grid;gap:10px;padding:12px;border:1px solid #ffce64aa;border-radius:14px;margin-bottom:12px}
+.crowdBar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px;font-size:clamp(15px,1.4vw,26px)}
+.crowdBar span{display:inline-flex;align-items:center;gap:4px}
+
+/* Tactic time, phone boards and the single setup save bar */
+.phoneBoard svg{display:block;width:100%;height:auto}
+.readyTeams{display:flex;flex-wrap:wrap;gap:8px 14px}
+.readyTeams span{display:inline-flex;align-items:center;gap:5px}
+.readyTeams>span{opacity:.6}
+.readyTeams>span.isReady{opacity:1}
+.setupSave{position:sticky;bottom:-30px;margin-bottom:-30px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0 42px;background:#0d2233;border-top:1px solid #ffffff24}
+.setupSave button{min-width:min(100%,260px)}
+@media(min-width:1000px){.setupMap{position:sticky;top:0}}

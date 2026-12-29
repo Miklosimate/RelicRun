@@ -105,3 +105,9 @@ test('small boards still place seven distinct gems alongside six portal pairs',(
     assert(!m.portals.flat().some(p=>m.sites.includes(p)))
   }
 })
+test('all 30 characters are different animals with a Hungarian name',()=>{
+  const locale=require('node:fs').readFileSync(__dirname+'/../public/locale.js','utf8')
+  assert.equal(H.species.length,H.maxPlayers);assert.equal(new Set(H.species).size,30)
+  assert.equal(new Set(H.species.map((_,i)=>Art.face(i))).size,30)
+  for(const name of H.species){assert.doesNotMatch(name,/ II$/);assert(locale.includes('"'+name+'": "'),name)}
+})

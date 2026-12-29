@@ -106,38 +106,118 @@ const QuizCSV=(()=>{
     }
     const bank=[]
     for(const {en,hu} of groups.values()){
-      if(!en?.bank||!hu?.bank||en.bank.length!==hu.bank.length)throw Error('Pair both languages with equal row counts.')
-      en.bank.forEach(([type,prompt,value],i)=>{
-        const [other,translation,answer]=hu.bank[i]
-        if(type!==other||en.keyColumns[i]!==hu.keyColumns[i]||(typeof value==='number'&&value!==answer))
-          throw Error('Row '+(i+2)+' — Check matching types and answer keys.')
-        const local={prompt:translation}
-        if(type==='text'||type==='quiz')local.answer=answer
-        bank.push([type,prompt,value,local])
-      })
+      if(!en?.bank||!hu?.bank)throw Error('Pair both languages with equal row counts.')
+      bank.push(...merge(en,hu))
     }
     return bank
   }
+  function merge(en,hu){
+    if(en.bank.length!==hu.bank.length)throw Error('Pair both languages with equal row counts.')
+    return en.bank.map(([type,prompt,value],i)=>{
+      const [other,translation,answer]=hu.bank[i]
+      const moved=en.keyColumns&&hu.keyColumns&&en.keyColumns[i]!==hu.keyColumns[i]
+      if(type!==other||moved||(typeof value==='number'&&value!==answer))
+        throw Error('Row '+(i+2)+' — Check matching types and answer keys.')
+      const local={prompt:translation}
+      if(type==='text'||type==='quiz')local.answer=answer
+      return [type,prompt,value,local]
+    })
+  }
+  const languages={en:'en',eng:'en',english:'en',angol:'en',hu:'hu',hun:'hu',hungarian:'hu',magyar:'hu'}
+  const languageOf=name=>Object.hasOwn(languages,name.trim().toLowerCase())?languages[name.trim().toLowerCase()]:undefined
+  // Turn English || Magyar fields into a stored translation.
+  function split(row){
+    const [type,prompt,value,hu]=row
+    if(hu)return row
+    const pair=v=>typeof v==='string'?v.split('||').map(x=>x.trim()):[v]
+    const p=pair(prompt),v=(Array.isArray(value)?value:[value]).map(pair)
+    if(p.length<2&&v.every(x=>x.length<2))return row
+    const first=v.map(x=>x[0]),second=v.map(x=>x[1]||x[0]),many=Array.isArray(value)
+    const local={prompt:p[1]||p[0]}
+    if(type==='text'||type==='quiz')local.answer=many?second:second[0]
+    return [type,p[0],many?first:first[0],local]
+  }
+  const side=(bank,lang)=>bank.map(split).map(([type,prompt,value,hu])=>
+    lang==='hu'&&hu?[type,hu.prompt,hu.answer??value]:[type,prompt,value])
+  // Add or replace one language of a bank. Rows are matched by their order.
+  function translate(item,file,lang){
+    if(file.known&&file.lang!=='both'&&file.lang!==lang)throw Error('This file is marked as the other language.')
+    const added={bank:side(file.bank,lang),keyColumns:file.keyColumns}
+    const kept={bank:side(item.bank,lang==='en'?'hu':'en'),keyColumns:item.keyColumns}
+    return {...item,lang:'both',keyColumns:undefined,bank:lang==='en'?merge(added,kept):merge(kept,added)}
+  }
+  // Read any mix of workbooks and CSV files. Languages come from worksheet names,
+  // file names (geo-en, geo_magyar) or folders (en/geo). Matching names are paired.
+  function read(files,engine){
+    const groups=new Map(),result=[]
+    for(const f of files){
+      const base=f.name.replace(/\.[^.]+$/,'')
+      const tag=/^(?:(.*?)[\s._([-]+)?([a-z]+)[)\]]?$/i.exec(base)
+      let lang=tag&&languageOf(tag[2]),stem=lang?(tag[1]||'').trim():base
+      const folders=(f.path||'').split('/').slice(0,-1)
+      lang??=folders.map(languageOf).find(Boolean)
+      const dirs=folders.filter(d=>!languageOf(d))
+      let parsed
+      try{
+        parsed=f.data?workbook(f.data,engine):parse(f.text)
+        if(!parsed.bank)throw Error('Use the quiz template columns in your workbook.')
+      }catch(error){throw files.length>1?Error(f.name+' — '+error.message):error}
+      const bank=parsed.bank.map(split)
+      lang=bank.some(q=>q[3])?'both':parsed.lang||lang
+      const item={name:stem||dirs.at(-1)||'',lang,known:!!lang,bank,keyColumns:parsed.keyColumns}
+      if(lang==='both'){result.push(item);continue}
+      const key=[...dirs,stem].join('/').toLowerCase()
+      groups.set(key,[...(groups.get(key)||[]),item])
+    }
+    const opposite=(a,b)=>{
+      if(a.known===b.known)return a.known&&a.lang!==b.lang
+      const [set,open]=a.known?[a,b]:[b,a]
+      open.lang=set.lang==='en'?'hu':'en'
+      return true
+    }
+    const join=(a,b)=>({name:a.name,lang:'both',known:true,bank:a.lang==='en'?merge(a,b):merge(b,a)})
+    let single=[]
+    for(const list of groups.values()){
+      if(list.length===1){single.push(list[0]);continue}
+      if(list.length>2||!opposite(...list))throw Error('Two files have the same name and language.')
+      result.push(join(...list))
+    }
+    // One file per language with different names, such as quiz-en and kviz-hu.
+    if(!result.length&&single.length===2&&single.every(x=>x.known)&&opposite(...single)){
+      result.push(join(...single));single=[]
+    }
+    for(const item of single)if(!item.lang){
+      const accented=item.bank.filter(q=>/[áéíóöőúüű]/i.test(q[1])).length
+      item.lang=accented*4>item.bank.length?'hu':'en'
+    }
+    return [...result,...single]
+  }
   function workbook(data,engine){
-    const book=engine.read(data,{type:'array',cellFormula:true,sheetRows:502})
-    const sheets=book.SheetNames
+    const book=engine.read(data,{type:'array',cellFormula:true,sheetRows:5001})
+    // Formatting can extend past the questions, and new workbooks have spare blank sheets.
+    const sheets=book.SheetNames.filter(name=>{
+      const sheet=book.Sheets[name]
+      let r=-1,c=-1
+      for(const [ref,cell] of Object.entries(sheet))if(ref[0]!=='!'&&(cell.f||String(cell.v??'').trim())){
+        const at=engine.utils.decode_cell(ref);r=Math.max(r,at.r);c=Math.max(c,at.c)
+      }
+      if(r>=0)sheet['!ref']=engine.utils.encode_range({s:{r:0,c:0},e:{r,c}})
+      return r>=0
+    })
     if(!sheets.length)throw Error('The workbook contains no worksheets.')
     function csv(name){
-      const sheet=book.Sheets[name]
-      const range=engine.utils.decode_range(sheet['!fullref']||sheet['!ref']||'A1')
+      const sheet=book.Sheets[name],range=engine.utils.decode_range(sheet['!ref'])
       if(range.e.r>500||range.e.c>30)throw Error('Use up to 500 questions and 31 columns per worksheet.')
       if(Object.values(sheet).some(c=>c&&typeof c==='object'&&c.f))throw Error('Use values instead of spreadsheet formulas.')
       return engine.utils.sheet_to_csv(sheet,{blankrows:false})
     }
-    const en=sheets.find(n=>n.toLowerCase()==='en'),hu=sheets.find(n=>n.toLowerCase()==='hu')
-    if(en||hu){
-      if(!en||!hu||sheets.length!==2)throw Error('Use exactly two worksheets named en and hu, or one bilingual worksheet.')
-      return {bank:paired([{name:'book-en.csv',text:csv(en)},{name:'book-hu.csv',text:csv(hu)}])}
-    }
-    if(sheets.length!==1)throw Error('Use exactly two worksheets named en and hu, or one bilingual worksheet.')
-    const parsed=parse(csv(sheets[0]))
+    const en=sheets.find(n=>languageOf(n)==='en'),hu=sheets.find(n=>languageOf(n)==='hu')
+    if(en&&hu)return {lang:'both',bank:paired([{name:'book-en.csv',text:csv(en)},{name:'book-hu.csv',text:csv(hu)}])}
+    const only=en||hu||(sheets.length===1&&sheets[0])
+    if(!only)throw Error('Name the worksheets en and hu, or use a single worksheet.')
+    const parsed=parse(csv(only))
     if(!parsed.bank)throw Error('Use the quiz template columns in your workbook.')
-    return parsed
+    return {...parsed,lang:languageOf(only)}
   }
   function toWorkbook(bank,engine){
     const book=engine.utils.book_new()
@@ -150,6 +230,6 @@ const QuizCSV=(()=>{
     }
     return book
   }
-  return {parse,paired,workbook,toWorkbook,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nmath,\"What is 15% of 240? || Mennyi 240-nek a 15 százaléka?\",36,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\ncharades,\"penguin || pingvin\",,,,,\n"}
+  return {parse,paired,split,read,translate,workbook,toWorkbook,template:"Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,\"Which city is on the Danube? || Melyik város fekszik a Duna partján?\",B,Prague || Prága,Budapest,Kraków || Krakkó,Brno\nquiz,\"How many sides does a hexagon have? || Hány oldala van egy hatszögnek?\",D,Four || Négy,Five || Öt,Seven || Hét,Six || Hat\ntext,\"What is the capital of Portugal? || Mi Portugália fővárosa?\",Lisbon || Lisszabon,,,,\nhistory,\"In what year did the Berlin Wall fall? || Melyik évben omlott le a berlini fal?\",1989,,,,\nestimate,\"How many minutes are in one week? || Hány perc van egy hétben?\",10080,,,,\nmath,\"What is 15% of 240? || Mennyi 240-nek a 15 százaléka?\",36,,,,\nphysical,\"Act out an animal. Host judges the clearest mime. || Utánozz egy állatot! A játékvezető választja ki a legfelismerhetőbb alakítást.\",,,,,\ncharades,\"penguin || pingvin\",,,,,\n"}
 })()
 if(typeof module!=='undefined')module.exports=QuizCSV

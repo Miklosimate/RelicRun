@@ -11,9 +11,13 @@ module.exports=function loadBanks(root=path.join(__dirname,'quiz')){
         const hu=file.replace(/-en\.csv$/i,'-hu.csv')
         const id=path.relative(root,file).replace(/-en\.csv$/i,'').split(path.sep).join('/')
         const bank=CSV.paired([file,hu].map(f=>({name:path.basename(f),text:fs.readFileSync(f,'utf8')})))
-        banks.push({id,name:id==='builtin/builtin'?'Built-in challenges':path.basename(dir)+' / '+entry.name.replace(/-en\.csv$/i,''),enabled:id==='builtin/builtin',bank})
+        // An optional name.json beside the pair sets its name, and whether it starts on or is its own duel.
+        const info=file.replace(/-en\.csv$/i,'.json')
+        const {name,enabled,category}=fs.existsSync(info)?JSON.parse(fs.readFileSync(info,'utf8')):{}
+        banks.push({id,name:name||(id==='builtin/builtin'?'Built-in challenges':path.basename(dir)+' / '+entry.name.replace(/-en\.csv$/i,'')),
+          enabled:enabled??id==='builtin/builtin',...(category?{category:true}:{}),bank})
       }
     }
   }
-  walk(root);return banks.sort((a,b)=>Number(b.enabled)-Number(a.enabled)||a.id.localeCompare(b.id))
+  walk(root);return banks.sort((a,b)=>Number(!!a.category)-Number(!!b.category)||Number(b.enabled)-Number(a.enabled)||a.id.localeCompare(b.id))
 }

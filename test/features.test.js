@@ -39,11 +39,11 @@ test('only defender chooses, private text answers compare after normalization',(
   g.act(2,{op:'answer',value:'Other',duel})
   assert.equal(g.p[1].at,g.map.bases[1]);assert.equal(g.p[0].at,'0,1')
 })
-test('choice clock falls back to RPS and invalidates the previous duel ID',()=>{
+test('choice clock falls back to a question and invalidates the previous duel ID',()=>{
   const g=two({seconds:0}),id=collide(g)
   assert(g.deadline-Date.now()>14000)
   g.tick(g.deadline)
-  assert.equal(g.duel.type,'rps')
+  assert.equal(g.duel.type,'math')
   assert.throws(()=>g.act(2,{op:'choose',duel:id,type:'math'}))
 })
 test('challenge deck draws every prompt once per category before refilling',()=>{
@@ -66,7 +66,7 @@ test('open board works for both objectives, allows a saved drawing and restores 
     config({},[]);assert(g.cfg.open)
     config({open:false});assert(g.map.walls.length>0)
   }
-  for(const portals of [-1,7,2.1])assert.throws(()=>config({portals}))
+  for(const portals of [-1,13,2.1])assert.throws(()=>config({portals}))
 })
 test('portal endpoints are distinct and never cover items, bases, vault or gems',()=>{
   const cfg={radius:4,count:6,bows:true,boosts:true}
@@ -83,7 +83,10 @@ function jump(g,p,to){
   assert(step)
   g.act(p.id,{...step,turn:g.turn})
 }
+// Hands are only offered when no other game is on.
+function handsOnly(g){for(const t of H.contests)g.cfg[t]=t==='rps';g.banks=g.banks.map(b=>b.category?{...b,enabled:false}:b);return g}
 function winDuel(g){
+  handsOnly(g)
   const {id,a,b}=g.duel
   g.act(b,{op:'choose',type:'rps',duel:id})
   g.act(a,{op:'answer',value:0,duel:g.duel.id})
@@ -312,8 +315,8 @@ test('zero, absolute error, tiebreak and timeout reviews respect the answer dead
   assert.equal(g.view(2).result.winner,1)
   assert.equal(g.view().result.correct,0)
 })
-test('equal answers use RPS instead of response order and reject stale submissions',()=>{
-  for(const [type,why] of [['quiz','bothRight'],['math','sameDistance']]){
+test('equal quiz answers use RPS instead of response order and reject stale submissions',()=>{
+  for(const [type,why] of [['quiz','bothRight'],['quiz','bothWrong']]){
     const g=two()
     g.act(2,{op:'choose',duel:collide(g),type})
     const {id:duel,answer}=g.duel
@@ -338,6 +341,7 @@ test('equal answers use RPS instead of response order and reject stale submissio
 test('accuracy, RPS dominance and timeouts outrank speed and explain the verdict',()=>{
   for(const [type,first,last,why] of [['estimate',2,1,'closer'],['math',1,0,'exact'],['rps',2,0,'hands'],['text','typo',null,'correct']]){
     const g=two()
+    if(type==='rps')handsOnly(g)
     g.act(2,{op:'choose',duel:collide(g),type})
     const {id:duel,answer}=g.duel
     g.act(1,{op:'answer',duel,value:['math','estimate'].includes(type)?answer+first:first})
@@ -436,7 +440,7 @@ test('gems, dropped bows and other tile objects stay visible together, with and 
   assert.equal(g.carrier,p.id)
 })
 test('matching RPS hands replay with fresh votes and timer, preserving positions, gear and the contested move',()=>{
-  const g=two();g.act(2,{op:'choose',duel:collide(g),type:'rps'})
+  const g=handsOnly(two());g.act(2,{op:'choose',duel:collide(g),type:'rps'})
   g.p[0].bow=true;g.p[1].boost='x2'
   const before=JSON.stringify({p:g.p,contested:g.contested,turn:g.turn,active:g.active,left:g.left})
   for(const hand of [0,1,2]){

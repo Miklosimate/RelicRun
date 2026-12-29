@@ -3,10 +3,14 @@ const {once}=require('node:events')
 const assert=require('node:assert/strict')
 const http=require('node:http')
 const {start}=require('../server')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const count=Number(process.argv[2]||15)
 if(![5,10,15,30].includes(count))throw Error('Use 5, 10, 15 or 30 seats.')
 async function main(){
-  const server=start(0,'127.0.0.1')
+  // A separate folder keeps this check out of the real list of asked questions.
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'relic-live-'))
+  process.on('exit',()=>fs.rmSync(dir,{recursive:true,force:true}))
+  const server=start(0,'127.0.0.1',false,path.join(dir,'saved-banks.json'))
   const streams=[]
   const timeout=setTimeout(()=>{console.error('Live check timed out');process.exit(1)},20000)
   try{
@@ -32,7 +36,7 @@ async function main(){
     const until=async cond=>{while(!cond())await new Promise(resolve=>setTimeout(resolve,10))}
     const admin=(await (await fetch(base+'/host-key')).json()).key
     const tv=watch(),host=watch(admin)
-    await post(admin,{op:'config',cfg:{portals:2,teams:count===15?3:2}})
+    await post(admin,{op:'config',cfg:{tacticSeconds:0,portals:2,teams:count===15?3:2}})
     const players=await Promise.all(Array.from({length:count},async(_,i)=>{
       const p=await post(null,{op:'join',avatar:i,name:'Test '+i})
       return {...p,stream:watch(p.key)}

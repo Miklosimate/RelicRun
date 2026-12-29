@@ -1,30 +1,83 @@
 # Relic Run Question Bank Builder
 
-A small, local-only Python website for collecting questions for themed game
-nights, groups or communities. Create one named game bank per group (for
-example, **Regnum csapat** or **Plébániai közösség**), add prompts in any of
-Relic Run's question categories, then download a bilingual `.xlsx` workbook.
-The workbook can be imported from **Challenges** in Relic Run.
+A small Python website for collecting questions for themed game nights, groups
+or communities. Create one named game bank per group (for example, **Regnum
+csapat** or **Plébániai közösség**), add questions in English, Hungarian or
+both, then download an `.xlsx` workbook to import from **Challenges** in Relic
+Run. It needs Python 3.8 or later and no other packages.
 
-## Run it
+## Run it on your own network
 
-1. Make sure Python 3.10 or later is installed.
-2. Open a terminal in this folder and run:
+1. On a Mac, open **Start.command**. Elsewhere, run `python3 server.py` in this
+   folder. Keep the terminal window open.
+2. The site opens at <http://localhost:8765>. It shows an address, a QR code
+   and an **access code** for other devices.
+3. On a phone, tablet or another computer on the same Wi-Fi, open the address
+   and enter the access code. Each device stays logged in for 30 days.
+4. Press **Ctrl+C** in the terminal to stop.
 
-   ```sh
-   python3 server.py
-   ```
+If another device cannot connect:
 
-3. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in a browser.
-4. Create a themed game, add questions and click **Download final XLSX**.
-5. In Relic Run's host lobby, open **Challenges → Import XLSX / CSV / JSON**,
-   select the downloaded workbook, and choose **Add as duel category** to keep
-   the themed bank as its own selectable duel.
+- If macOS asks whether Python may accept incoming connections, choose
+  **Allow**. The setting is under **System Settings → Network → Firewall →
+  Options**. Starting with **Start.command** normally avoids the question.
+- Guest Wi-Fi often blocks devices from reaching each other. Use the main one.
 
-The site binds to localhost and requires no account or package installation.
-Question banks are stored in `data/games.json` beside the app. Back up that file
-to keep your collections. Press **Ctrl+C** in the terminal to stop the server.
-Run the app tests from this folder with `python3 -m unittest -v test_server.py`.
+The connection is not encrypted, so use a network you trust. To choose your own
+password, set `RELIC_QUESTION_BANK_ADMIN_PASSWORD`. To allow only this computer,
+run `python3 server.py --local-only`. Use `--port 8766` if the port is taken.
+
+## Put it online with cPanel (EUTarhely and others)
+
+The hosting plan needs **Setup Python App** in cPanel, under **Software**. If
+the icon is missing, ask the provider to enable it for your plan.
+
+1. In this folder, run `python3 server.py --package`. It creates
+   `dist/question-bank-builder-cpanel.zip`, without any of your questions.
+2. In cPanel, open **Setup Python App → Create Application** and set:
+   - **Python version:** the newest offered, 3.8 or later
+   - **Application root:** `question-banks` (not inside `public_html`)
+   - **Application URL:** a subdomain, or a folder such as `kerdesek`
+   - **Application startup file:** `passenger_wsgi.py`
+   - **Application Entry point:** `application`
+3. Under **Environment variables**, add `RELIC_QUESTION_BANK_ADMIN_PASSWORD`
+   with a password of at least 10 characters. Create or save the application.
+4. In **File Manager**, upload the zip to the `question-banks` folder and
+   **Extract** it there, replacing the sample `passenger_wsgi.py`.
+5. Back in **Setup Python App**, press **Restart** and open the URL.
+6. In **Domains**, turn on **Force HTTPS Redirect** so the password is always
+   encrypted.
+
+To update later, extract a new zip over the old files and restart. Questions
+are kept in `question-banks/data`, which the zip never contains. If you see
+**Almost ready**, the password is missing or too short. If the sample “It
+works” page stays, the zip was not extracted over it or the app was not
+restarted.
+
+## Add questions
+
+1. Choose the **language of this question**, English or Hungarian. The next
+   question starts in the same language.
+2. Choose the category and fill in the question and answer.
+3. To enter the translation now, press **+ Add other language**. To do it
+   later, press **+ Add English** or **+ Add Magyar** beside the saved question.
+4. **Edit** changes a saved question, including its language.
+
+If you picked the wrong language, change it: while only one language is shown,
+the text moves with it. The translation may be partly or fully blank; the
+workbook then uses the text from the question's own language. Numeric answers
+and the correct A–D letter are shared by both.
+
+Finally, press **Download final XLSX**. In Relic Run's host lobby, open
+**Challenges → Import XLSX / CSV / JSON** and select the workbook. Keep **Own
+challenge type** selected to make the bank its own duel.
+
+## Back up or move your questions
+
+Everything is in `data/games.json`. Copy that file to back it up. To move local
+questions online, upload it to `question-banks/data` in File Manager; this
+replaces the questions already there. Do not share the other files in `data`,
+which hold the access code and login key.
 
 ## Supported categories
 
@@ -35,10 +88,12 @@ Run the app tests from this folder with `python3 -m unittest -v test_server.py`.
 - **Charades** — one guessable word or short phrase to act out, not an
   instruction.
 
-English prompts are required. Hungarian translations and text/quiz answer
-translations are optional; missing translations fall back to English in the
-workbook. Numeric answer keys stay the same in both sheets. Rock-paper-scissors
+Rock-paper-scissors
 and tic-tac-toe are built-in duels and do not take questions.
 
 The downloaded workbook has matching `en` and `hu` worksheets and the column
 format expected by Relic Run. Each themed game supports up to 500 questions.
+
+## Tests
+
+Run `python3 -m unittest -v test_server.py` in this folder.

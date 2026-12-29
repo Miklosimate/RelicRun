@@ -16,7 +16,9 @@ test('CSV migration preserves the original 73 bilingual questions and adds built
   assert.equal(charades.length,15)
   assert(charades.some(row=>row[1]==='penguin'&&row[3].prompt==='pingvin'))
   assert(charades.every(row=>row[3]?.prompt))
-  assert.deepEqual(g.banks.map(b=>b.bank.length),[88,100,100])
+  assert.deepEqual(g.banks.map(b=>b.bank.length),[88,100,100,76,88])
+  assert.deepEqual(g.banks.slice(3).map(b=>[b.name,b.category,b.enabled]),[['Bible Guess',true,true],['CLC Charter',true,true]])
+  for(const b of g.banks.slice(3))assert(b.bank.every(q=>q[3]?.prompt&&q[3].prompt!==q[1]))
   for(const b of load())assert.deepEqual(CSV.workbook(bytes(CSV.toWorkbook(b.bank,XLSX)),XLSX).bank,b.bank)
 })
 test('banks toggle independently, survive round resets and do not leak to phones',()=>{
@@ -45,7 +47,8 @@ test('XLSX accepts inline bilingual fields, rejects mismatches, formulas and ove
   pair.Sheets.hu.C2.v='B'
   assert.throws(()=>CSV.workbook(bytes(pair),XLSX),/matching/)
   delete pair.Sheets.hu;pair.SheetNames=['en']
-  assert.throws(()=>CSV.workbook(bytes(pair),XLSX),/two worksheets/)
+  const alone=CSV.workbook(bytes(pair),XLSX)
+  assert.equal(alone.lang,'en');assert.equal(alone.bank.length,88)
   const large=XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(large,XLSX.utils.aoa_to_sheet([['Question','Answer'],...Array.from({length:501},()=>['Test','1'])]),'Questions')
   assert.throws(()=>CSV.workbook(bytes(large),XLSX),/500 questions/)
@@ -70,7 +73,39 @@ test('LAN service restores stored banks and switches while adding newly bundled 
     const b={id:'import-test',name:'Geography',enabled:true,bank:[['text','City?','Rome',{prompt:'Város?',answer:'Róma'}]]}
     fs.writeFileSync(file,JSON.stringify({banks:[b],enabled:['text']}))
     const {game}=require('../server').service(4173,[],file)
-    assert.deepEqual(game.banks[0],b);assert.equal(game.banks.length,4)
+    assert.deepEqual(game.banks[0],b);assert.equal(game.banks.length,6)
+    assert(game.available().includes('bank/clc-charter%2Fclc-charter'))
     assert.equal(game.cfg.math,false);assert.equal(game.cfg.text,true)
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})
+test('language files pair by name, folder or a lone file per language, and reject mismatches',()=>{
+  const en='Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,Color?,B,Blue,Red,Green,Pink\nestimate,How many?,5,,,,\n'
+  const hu='Type,Question,Correct answer,Option A,Option B,Option C,Option D\nquiz,Szín?,B,Kék,Piros,Zöld,Rózsaszín\nestimate,Mennyi?,5,,,,\n'
+  const want=[['quiz','Color?',['Red','Blue','Green','Pink'],{prompt:'Szín?',answer:['Piros','Kék','Zöld','Rózsaszín']}],['estimate','How many?',5,{prompt:'Mennyi?'}]]
+  const f=(name,text,path='')=>({name,text,path:path+name})
+  for(const files of [
+    [f('art-hu.csv',hu),f('art-en.csv',en)],
+    [f('art.csv',en),f('art_magyar.csv',hu)],
+    [f('art (en).csv',en),f('art (hu).csv',hu)],
+    [f('art.csv',en,'x/en/'),f('art.csv',hu,'x/hu/')],
+    [f('colors-en.csv',en),f('szinek-hu.csv',hu)]
+  ]){
+    const items=CSV.read(files,XLSX)
+    assert.equal(items.length,1,files[0].path);assert.equal(items[0].lang,'both');assert.deepEqual(items[0].bank,want)
+  }
+  const many=CSV.read([f('a-en.csv',en),f('a-hu.csv',hu),f('b.csv',hu)],XLSX)
+  assert.deepEqual(many.map(x=>[x.name,x.lang]),[['a','both'],['b','hu']])
+  const [english]=CSV.read([f('a-en.csv',en)],XLSX),[magyar]=CSV.read([f('a-hu.csv',hu)],XLSX)
+  assert.deepEqual(CSV.translate(english,magyar,'hu').bank,want)
+  assert.deepEqual(CSV.translate(magyar,english,'en').bank,want)
+  assert.throws(()=>CSV.translate(english,magyar,'en'),/other language/)
+  assert.throws(()=>CSV.read([f('a-en.csv',en),f('a-hu.csv',hu.replace(',B,',',C,'))],XLSX),/Row 2/)
+  assert.throws(()=>CSV.read([f('a-en.csv',en),f('a-hu.csv',hu.replace(/estimate.*\n/,''))],XLSX),/equal row counts/)
+  assert.throws(()=>CSV.read([f('a.csv',en),f('a.tsv',en)],XLSX),/same name/)
+})
+test('blank spare worksheets and formatting below the questions do not block a workbook',()=>{
+  const book=XLSX.utils.book_new(),sheet=XLSX.utils.aoa_to_sheet([['Question','Answer'],['One?','1']])
+  sheet.A900={t:'s',v:''};sheet['!ref']='A1:B900'
+  XLSX.utils.book_append_sheet(book,sheet,'Sheet1');XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([]),'Sheet2')
+  assert.deepEqual(CSV.workbook(bytes(book),XLSX).bank,[['estimate','One?',1]])
 })

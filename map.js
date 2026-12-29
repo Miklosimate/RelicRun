@@ -26,7 +26,8 @@ const Maps = (H => {
       (!warp.size||Object.keys(toGoal('0,0')).length===all.length)
     return {all,adj,land,bfs,toGoal,connected}
   }
-  function maze(R,seed,goal) {
+  // density is the percentage of inner edges to wall off. Connectivity can stop it a little short.
+  function maze(R,seed,goal,density=33) {
     const rand=rng(seed), taken=new Set(), walls=new Set()
     // Leave three gates to the vault, or a six-way crossroads for the hunt.
     if(goal==='vault')for(const d of [1,3,5])walls.add(edge('0,0',next('0,0',d)))
@@ -37,7 +38,7 @@ const Maps = (H => {
       for(let i=0;i<6;i++){
         orbit.push(edge(a,b));taken.add(edge(a,b));a=rotate(a);b=rotate(b)
       }
-      if(!dist(a)||!dist(b)||walls.size>=Math.round(0.33*3*R*(3*R+1)))continue
+      if(!dist(a)||!dist(b)||walls.size>=Math.round(density/100*3*R*(3*R+1)))continue
       for(const w of orbit)walls.add(w)
       const g=graph(R,walls)
       if(!g.connected()||[...g.adj.values()].some(ns=>ns.length<2))for(const w of orbit)walls.delete(w)
@@ -48,6 +49,14 @@ const Maps = (H => {
     let a=key(R,0);const rim=[]
     for(const d of [2,3,4,5,0,1])for(let i=0;i<R;i++){rim.push(a);a=next(a,d)}
     return Array.from({length:n},(_,i)=>rim[Math.round(i*rim.length/n)])
+  }
+  // Each team starts side by side along the rim. Every side gets the same number of tiles.
+  function camps(R,bases,want){
+    const rim=homes(R,6*R),gap=Math.floor(rim.length/bases.length),size=Math.max(1,Math.min(want,5,gap-1))
+    return bases.map(b=>{
+      const i=rim.indexOf(b)
+      return Array.from({length:size},(_,k)=>rim[(i+(k%2?1:-1)*Math.ceil(k/2)+rim.length)%rim.length])
+    })
   }
   // Held-Karp open paths for every subset, then partition those paths across runners.
   function makespan(D,base,sites,runners) {
@@ -74,11 +83,12 @@ const Maps = (H => {
   }
   const spread=a=>Math.max(...a)-Math.min(...a)
   // Reject placements that strand a player, including on hand-drawn maps.
-  function portalSet(g,bases,n,rand,D){
+  function portalSet(g,bases,n,rand,D,home){
     if(!n)return []
-    const pool=g.all.filter(x=>x!=='0,0'&&!bases.includes(x))
+    const pool=g.all.filter(x=>x!=='0,0'&&!home.has(x))
     let best=[],loss=Infinity
-    for(let i=0;i<36;i++){
+    // Crowded boards need more tries before one layout keeps every tile reachable.
+    for(let i=0;i<36||!best.length&&i<400;i++){
       const left=shuffle(pool.slice(),rand),pairs=[]
       while(pairs.length<n){
         const a=left.pop(),j=left.findIndex(b=>D[a][b]>=4)
@@ -96,13 +106,13 @@ const Maps = (H => {
     if(!best.length)throw Error('No safe portal layout found. Try fewer pairs or open more walls.')
     return best
   }
-  function vaultLayout(g,D,bases,sizes,ends,assist){
+  function vaultLayout(g,D,bases,sizes,ends,assist,home){
     let best={tile:'0,0',bases,assisted:false},loss=Infinity
     if(!assist||!spread(sizes))return best
     // Sort starts by graph distance and assign the shortest trips to smaller parties.
     const order=sizes.map((_,i)=>i).sort((a,b)=>sizes[a]-sizes[b])
     for(const tile of g.all){
-      if(bases.includes(tile)||ends.has(tile))continue
+      if(home.has(tile)||ends.has(tile))continue
       const slots=bases.slice().sort((x,y)=>D[x][tile]-D[y][tile])
       const assigned=bases.slice()
       order.forEach((t,i)=>assigned[t]=slots[i])
@@ -119,17 +129,18 @@ const Maps = (H => {
   }
   function build(cfg,sizes,custom) {
     const {radius:R,seed,goal,count}=cfg, rand=rng(seed^0x67812)
-    const walls=cfg.open?[]:custom??maze(R,seed,goal), legal=new Set(edges(R))
+    const walls=cfg.open?[]:custom??maze(R,seed,goal,cfg.density), legal=new Set(edges(R))
     if(!Array.isArray(walls)||walls.length>legal.size||walls.some(w=>!legal.has(w)))throw Error('Invalid wall edge.')
     const g=graph(R,walls)
     if(!g.connected())throw Error('Those walls cut off part of the maze. Open a path to every hex.')
     let bases=homes(R,sizes.length)
+    const rows=camps(R,bases,Math.max(...sizes)),campOf=new Map(bases.map((b,i)=>[b,rows[i]])),home=new Set(rows.flat())
     const distances=graph=>Object.fromEntries(g.all.map(a=>[a,graph.bfs(a)]))
     const physical=distances(g)
-    const portals=portalSet(g,bases,cfg.portals||0,rand,physical)
+    const portals=portalSet(g,bases,Math.min(cfg.portals||0,H.portalLimit(R)),rand,physical,home)
     const ends=new Set(portals.flat())
     const D=portals.length?distances(graph(R,walls,portals)):physical
-    const vault=vaultLayout(g,D,bases,sizes,ends,goal==='vault'&&cfg.assist!==false)
+    const vault=vaultLayout(g,D,bases,sizes,ends,goal==='vault'&&cfg.assist!==false,home)
     bases=vault.bases
     const pool=g.all.filter(a=>dist(a)<R&&dist(a)>0&&!ends.has(a))
     if(pool.length<count)pool.push('0,0')
@@ -159,7 +170,7 @@ const Maps = (H => {
       }
     }
     // Place matched sets of power-ups on rotational orbits away from the homes.
-    const empty=new Set(g.all.filter(a=>a!=='0,0'&&a!==vault.tile&&!ends.has(a)&&!sites.includes(a)&&!bases.includes(a)))
+    const empty=new Set(g.all.filter(a=>a!=='0,0'&&a!==vault.tile&&!ends.has(a)&&!sites.includes(a)&&!home.has(a)))
     const items={},types=[...(cfg.bows?['bow']:[]),...(cfg.boosts?['x2','x3','dash']:[])]
     const n=[2,3,6].includes(sizes.length)?sizes.length:3
     for(const type of types){
@@ -176,7 +187,7 @@ const Maps = (H => {
       }
       if(!Object.values(items).includes(type))for(const x of available.slice(0,n)){items[x]=type;empty.delete(x)}
     }
-    return {walls:[...new Set(walls)],bases,sites,items,costs,first,portals,vault:vault.tile,assisted:vault.assisted}
+    return {walls:[...new Set(walls)],bases,camps:bases.map(b=>campOf.get(b)),sites,items,costs,first,portals,vault:vault.tile,assisted:vault.assisted}
   }
   return {graph,maze,homes,makespan,build}
 })(typeof require==='function'?require('./public/hex'):Hex)

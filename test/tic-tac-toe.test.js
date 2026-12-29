@@ -43,7 +43,7 @@ test('move timeout forfeits to the opponent, and automatic players make legal mo
   g.tick(g.deadline)
   assert.equal(g.outcome.winner,loser===1?2:1);assert.equal(g.outcome.reason,'tttTimeout')
   const h=duel();h.who(h.duel.next).auto=true
-  assert(h.tick(h.nextBot));assert.equal(h.duel.grid.filter(v=>v!==null).length,1)
+  assert(h.tick());assert.equal(h.duel.grid.filter(v=>v!==null).length,1)
 })
 test('tic-tac-toe needs no bank, can be disabled, and rejects imported questions',()=>{
   const g=new Game();g.admin({op:'bank',bank:[],enabled:['ttt']})
