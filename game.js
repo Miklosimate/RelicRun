@@ -1,5 +1,5 @@
 // The only authority for turns, positions, pickups, duels and bot decisions.
-const Game = ((H,M,S)=>{
+const Game = ((H,M,S,K)=>{
   const defaultBanks=typeof require==='function'?require('./quiz-banks')():SampleBanks
   const defaultBank=defaultBanks.find(b=>b.id==='builtin/builtin').bank
   const bots=['Rusty','Sage','Mochi','Pip','Blaze','Ivy','Pebble','Luna','Sky','Olive','Rory','Dash','Ash','Finn','Nova']
@@ -29,7 +29,7 @@ const Game = ((H,M,S)=>{
     })
   }
   function cleanQuestion(q){
-      check(Array.isArray(q)&&H.contests.includes(q[0])&&!['rps','ttt'].includes(q[0])&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=1000,'Check the challenge category and prompt.')
+      check(Array.isArray(q)&&H.contests.includes(q[0])&&!H.builtIn.includes(q[0])&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=1000,'Check the challenge category and prompt.')
       if(q[0]==='quiz'){
         const answers=q[2]
         check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=120)&&
@@ -386,7 +386,7 @@ const Game = ((H,M,S)=>{
       ).filter(q=>q[0]!=='charades'||this.charadesReady(a,b))
     }
     available(){
-      return [...H.contests.filter(t=>this.cfg[t]&&(t==='rps'||t==='ttt'||t==='math'||this.bank.some(q=>q[0]===t))),
+      return [...H.contests.filter(t=>this.cfg[t]&&(H.builtIn.includes(t)||t==='math'||this.bank.some(q=>q[0]===t))),
         ...this.banks.filter(b=>b.category&&b.enabled&&b.bank.length).map(b=>this.categoryKey(b))]
     }
     actsFor(a,b){
@@ -494,6 +494,7 @@ const Game = ((H,M,S)=>{
       const pool=this.questionPool(a,b,type,nonPhysical).filter(q=>q[1]!==excludePrompt)
       let prompt='Choose a hand in secret.',answer,options,promptHU,optionsHU,answerHU
       if(type==='ttt'){prompt='Get three in a row.';promptHU='Legyen három jeled egy sorban!'}
+      else if(type==='penalty'){prompt='Three penalties each. Choose in secret where to shoot and where to dive.';promptHU='Három tizenegyes fejenként. Titokban döntsétek el, hová lőttök és merre vetődtök!'}
       else if(!source&&type==='math'&&!this.bank.some(q=>q[0]==='math')){
         // Narrow settings have few sums, so only the last four are held back.
         do ({prompt,answer,promptHU}=S.generate(this.cfg.sums))
@@ -519,6 +520,8 @@ const Game = ((H,M,S)=>{
       if(speed.includes(type))duel.botAt=duel.started+6000+Math.random()*8000
       if(type==='ttt')Object.assign(duel,{grid:Array(9).fill(null),x:pick([a.id,b.id]),round:1})
       if(type==='ttt')duel.next=duel.x
+      // Three kicks each and no more. A draw goes to rock, paper, scissors like any other tie.
+      if(type==='penalty'){Object.assign(duel,{penalty:new K.Penalty({kicks:3,extra:0}),bots:[new K.Bot(),new K.Bot()]});this.kickClock(duel)}
       const oldId=duelId??this.duels.find(d=>[d.a,d.b].includes(a.id)||[d.a,d.b].includes(b.id))?.id??duel.id
       this.replaceDuel(duel,oldId)
       this.record(a.name+' vs '+b.name+' • Contest started.','duel',a.name+' és '+b.name+' párbaja elkezdődött.')
@@ -651,6 +654,24 @@ const Game = ((H,M,S)=>{
       const oldId=d.id
       this.replaceDuel({...d,id:++this.ticket,deadline:Date.now()+25000},oldId)
     }
+    kickClock(d){d.deadline=d.penalty.at+(d.penalty.phase==='aim'?K.AIM:K.SET);this.refreshDeadline()}
+    // One step of a shootout: a clock that ran out or a stand-in's choice.
+    kickStep(d,auto,now){
+      const g=d.penalty,moved=g.tick(now)
+      const acted=!moved&&[d.a,d.b].some((id,i)=>auto(this.who(id))&&d.bots[i].think(g,i,now))
+      if(!moved&&!acted)return false
+      this.kickClock(d)
+      if(g.phase==='done'){
+        if(g.level)this.tieBreak(d,'draw')
+        else{
+          const winner=g.winner?d.b:d.a
+          this.finish(winner,g.late[1-g.winner]>=3?'tttTimeout':'penalties',d.id)
+        }
+      }
+      // Nobody has touched a phone for a whole round: do not wait for the rest.
+      else if(g.phase==='set'&&g.marks.every(m=>m.length)&&!g.acted.some(Boolean))this.finish(null,'time',d.id)
+      return true
+    }
     vote(p,m){
       const d=this.duelFor(m.duel)
       check(d&&m.duel===d.id&&!this.paused,'This duel is closed.')
@@ -668,6 +689,10 @@ const Game = ((H,M,S)=>{
       }
       check([d.a,d.b].includes(p.id),'This duel is closed.')
       if(d.type==='ttt'){this.ticMove(p,m,d);return}
+      if(d.type==='penalty'){
+        check(m.op==='answer'&&m.value&&typeof m.value==='object'&&d.penalty.act(p.id===d.a?0:1,m.value),'Too late or already chosen. Wait for the next kick.')
+        this.kickClock(d);return
+      }
       if(d.type==='physical'){
         check(m.op==='switch','The host decides this challenge.')
         this.switchGame(d);return
@@ -738,8 +763,13 @@ const Game = ((H,M,S)=>{
         const win=d.votes[winner],lose=d.votes[loser]
         why.hands=[choices[win]+' beats '+choices[lose].toLowerCase()+'.',['A kő legyőzi az ollót.','A papír legyőzi a követ.','Az olló legyőzi a papírt.'][win]]
       }
+      const shootout=d.penalty&&{kicks:d.penalty.kicks,marks:d.penalty.marks}
+      if(reason==='penalties'){
+        const score=[0,1].map(i=>d.penalty.goals(i)).sort((x,y)=>y-x).join('–')
+        why.penalties=['Won the shootout '+score+'.','A tizenegyespárbaj eredménye: '+score+'.']
+      }
       const [text,hu]=why[reason]
-      this.outcome={id:d.id,type:d.type,category:d.category,a:d.a,b:d.b,winner,loser,reason,text,hu,hands,grid:d.grid,x:d.x}
+      this.outcome={id:d.id,type:d.type,category:d.category,a:d.a,b:d.b,winner,loser,reason,text,hu,hands,grid:d.grid,x:d.x,shootout}
       this.outcomes=this.outcomes.filter(o=>![a.id,b.id].includes(o.a)&&![a.id,b.id].includes(o.b))
       this.outcomes.push(this.outcome)
       if(winner){
@@ -807,7 +837,7 @@ const Game = ((H,M,S)=>{
         if(!this.paused){this.paused=true;this.freeze=Date.now()}
         else{
           const elapsed=Date.now()-this.freeze
-          for(const d of this.duels){d.deadline+=elapsed;if(d.botAt)d.botAt+=elapsed}
+          for(const d of this.duels){d.deadline+=elapsed;if(d.botAt)d.botAt+=elapsed;d.penalty?.shift(elapsed)}
           if(this.turnDeadline)this.turnDeadline+=elapsed
           if(this.tactics)this.tactics.deadline+=elapsed
           this.refreshDeadline()
@@ -945,7 +975,10 @@ const Game = ((H,M,S)=>{
         if(now<this.tactics.deadline&&!(teams.length&&teams.every(t=>this.tactics.ready.includes(t))))return false
         this.launch();return true
       }
-      const d=this.duels.filter(d=>d.deadline&&now>=d.deadline).sort((a,b)=>a.deadline-b.deadline)[0]
+      const auto=p=>p.kind==='bot'||p.auto||this.absent(p)
+      // A shootout keeps its own time, so it never ends in the middle of a kick.
+      for(const d of this.duels)if(d.penalty&&this.kickStep(d,auto,now))return true
+      const d=this.duels.filter(d=>!d.penalty&&d.deadline&&now>=d.deadline).sort((a,b)=>a.deadline-b.deadline)[0]
       if(d){
         if(d.type==='ttt')this.finish(d.next===d.a?d.b:d.a,'tttTimeout',d.id)
         else if(d.type==='physical'||d.type==='choose')this.switchGame(d)
@@ -961,13 +994,14 @@ const Game = ((H,M,S)=>{
         return true
       }
       // Bots never wait. Each tick plays one bot action so every step reaches the screens.
-      const auto=p=>p.kind==='bot'||p.auto||this.absent(p)
       if(this.skipAbsent())return true
       for(const d of this.duels){
         if(d.type==='choose'){
           const defender=this.who(d.b)
           if(!auto(defender))continue
-          const options=this.actsFor(this.who(d.a),defender)
+          const all=this.actsFor(this.who(d.a),defender),quick=all.filter(t=>t!=='penalty')
+          // Two bots do not keep everybody waiting for a shootout.
+          const options=auto(this.who(d.a))&&quick.length?quick:all
           if(!options.length)this.finish(null,'skipped',d.id)
           else this.choose(defender,{duel:d.id,type:pick(options)})
           return true
@@ -979,7 +1013,7 @@ const Game = ((H,M,S)=>{
           this.vote(p,{duel:d.id,op:'answer',value:pick(empty)})
           return true
         }
-        if(d.type==='charades'||d.type==='verdict')continue
+        if(['charades','verdict','penalty'].includes(d.type))continue
         const ready=this.p.filter(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
         const team=questions.includes(d.type)
         // Nobody guesses for an absent player. Once the other one has locked, the wait is cut short.
@@ -1015,7 +1049,8 @@ const Game = ((H,M,S)=>{
         return {categories,grid:x.grid,x:x.x,next:x.next,round:x.round,tie:x.tie,retry:x.retry,tiebreak:x.tiebreak,id:x.id,a:x.a,b:x.b,type:x.type,category:x.category,prompt:x.prompt,promptHU:x.promptHU,options:x.options,optionsHU:x.optionsHU,
           ...(x.type==='charades'&&host?{activityWord:x.answer,activityWordHU:x.answerHU??x.answer}:{}),
           ...(x.type==='charades'&&forId&&x.guesses[forId]!==undefined?{activityGuess:x.guesses[forId]}:{}),
-          locked:Object.keys(x.votes).map(Number),ms:Math.max(0,x.deadline-(this.paused?this.freeze:Date.now())),
+          ...(x.penalty?{shootout:x.penalty.view(this.paused?this.freeze:Date.now())}:{}),
+          locked:x.penalty?[x.a,x.b].filter((_,i)=>x.penalty.chosen[i]):Object.keys(x.votes).map(Number),ms:Math.max(0,x.deadline-(this.paused?this.freeze:Date.now())),
           ...(x.tips&&questions.includes(x.type)?{tippedTeams:[...new Set(Object.keys(x.tips).map(id=>this.who(+id)?.team))].filter(t=>t!==undefined&&!this.allied(x,t)),lastCall:!!x.hurried}:{}),
           ...(roles.has(x)?{role:roles.get(x)}:{}),
           ...(roles.get(x)==='crowd'&&questions.includes(x.type)?{tips:Object.entries(x.tips).filter(([id])=>this.who(+id)?.team===seat.team).map(([id,t])=>({id:+id,value:t.value})),teamTip:this.teamAnswer(x,seat.team)?.value}:{}),
@@ -1039,5 +1074,5 @@ const Game = ((H,M,S)=>{
     }
   }
   return Room
-})(typeof require==='function'?require('./public/hex'):Hex,typeof require==='function'?require('./map'):Maps,typeof require==='function'?require('./sums'):Sums)
+})(typeof require==='function'?require('./public/hex'):Hex,typeof require==='function'?require('./map'):Maps,typeof require==='function'?require('./sums'):Sums,typeof require==='function'?require('./penalty/penalty'):Shootout)
 if(typeof module!=='undefined')module.exports=Game

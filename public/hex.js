@@ -18,7 +18,9 @@ const Hex = (() => {
   // Small boards run out of room for portals, so they take fewer pairs.
   const portalLimit=R=>({3:6,4:9})[R]||12
   const gates=['cyan','pink','yellow','green','purple','orange','white','red','blue','gray','brown','olive']
-  const contests=['rps','ttt','math','history','estimate','quiz','text','physical','charades']
+  const contests=['rps','ttt','penalty','math','history','estimate','quiz','text','physical','charades']
+  // Games that need no question bank and are never written into one.
+  const builtIn=['rps','ttt','penalty']
   const sumKinds=['add','sub','mul','div','mixed','brackets','square','power','root','percent']
   const sumLevels=['easy','medium','hard']
   const human=p=>p&&p.kind!=='bot'&&!p.auto
@@ -50,6 +52,6 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {sumKinds,sumLevels,portalLimit,maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {sumKinds,sumLevels,portalLimit,maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex

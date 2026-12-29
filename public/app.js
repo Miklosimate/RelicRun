@@ -6,7 +6,7 @@ const offline=location.protocol==='file:'||window.PRACTICE
 const admin=offline||location.pathname==='/host'
 let projectorOnly=location.pathname==='/board',phone=!admin&&!projectorOnly
 const stage=$('#root'),overlay=$('#overlay')
-const types={verdict:'Another team decides',ttt:'Tic-tac-toe',choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room',charades:'Charades · team race'}
+const types={verdict:'Another team decides',ttt:'Tic-tac-toe',penalty:'Penalty shootout',choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room',charades:'Charades · team race'}
 const esc=x=>String(x??'').replace(/[<>"&']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))
 const art=(t,n=30)=>frame(item(t),n)
 const btn=(a,t,cls='',attrs='')=>`<button type="button" class="${cls}" data-do="${a}" ${attrs}>${t}</button>`
@@ -309,14 +309,18 @@ function fallbackMessage(d){
 function projectedDuel(live=s.duel){
   const d=live||s.outcome
   const side=(id,attacking)=>{
-    const p=player(id),locked=live?.locked.includes(id)
+    const p=player(id),locked=live?.locked.includes(id),done=live?.shootout&&live.shootout.phase!=='aim'
     let state=locked?tr('Locked in'):tr(attacking?'Attacker':'Defender')
+    if(live&&d.shootout){
+      const kicks=d.shootout.kicker===(attacking?0:1)
+      if(d.shootout.phase!=='aim'||!locked)state=kicks?localize('Kicks','Rúg'):localize('Keeps goal','Véd')
+    }
     if(!live)state=d.winner==null?localize('No move','Helyben marad'):d.winner===id?localize('Winner','Győztes'):localize('Back to base','Vissza a rajthoz')
     const hand=d.hands?tr(['Rock','Paper','Scissors'][d.hands[attacking?0:1]]):''
     return `<section class="fighter ${!live&&d.winner===id?'champion':''}" style="--team:${colors[p.team]}">
       <div class="fighterFace">${person(p,196)}</div>
       <h2>${esc(p.name)}</h2>${s.cfg.teams?teamText(p.team):''}
-      <strong class="status ${locked?'locked':''}">${locked?icon('tick',22):''}${state}</strong>${hand?`<b class="hand">${hand}</b>`:''}
+      <strong class="status ${locked&&!done?'locked':''}">${locked&&!done?icon('tick',22):''}${state}</strong>${hand?`<b class="hand">${hand}</b>`:''}
     </section>`
   }
   let center=''
@@ -334,16 +338,17 @@ function projectedDuel(live=s.duel){
     if(d.tippedTeams&&s.cfg.crowd)center+=`<div class="crowdBar">${d.lastCall?`<b>${localize('Last chance for the other teams!','Utolsó esély a többi csapatnak!')}</b>`:localize('Every team can answer!','Minden csapat válaszolhat!')} ${d.tippedTeams.map(t=>`<span>${icon('tick',18)}${teamText(t)}</span>`).join('')}</div>`
     if(d.type==='verdict')center=`${solutionText(d)}<div class="showQuestion">${verdictTitle(d)}</div><div class="showHint">${localize('Votes','Szavazatok')} · ${d.voted} / ${d.judges}</div>`
     if(d.type==='ttt')center=ticBoard(d)
+    if(d.shootout)center=kickBoard(d)
   }else{
     const r=s.result?.id===d.id?s.result:null
     center=`<div class="showQuestion">${d.winner?esc(player(d.winner).name)+' '+tr('wins!'):localize('No winner','Nincs győztes')}</div>
-      <div class="showReason">${esc(eventText(d))}</div>${d.type==='ttt'?ticBoard(d):''}
+      <div class="showReason">${esc(eventText(d))}</div>${d.type==='ttt'?ticBoard(d):''}${d.shootout?kickScore(d):''}
       ${r?`<div class="showSolution"><small>${tr('Correct answer')}</small><strong>${esc(localize(r.correct,r.correctHU))}</strong></div>`:''}
       <div class="showHint">${d.loser?esc(player(d.loser).name)+localize(' returns to base.',' visszakerül a rajthoz.'):localize('Both stay put.','Mindketten a helyükön maradnak.')}</div>`
   }
   return `<main class="showdown" style="--left:${colors[player(d.a).team]};--right:${colors[player(d.b).team]}">
-    <div class="showHeading">${icon('swords',38)}${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}${live?(s.paused?`<b>${tr('Paused')}</b>`:clock(live.ms,live.id)):''}</div>
-    <div class="showStage">${side(d.a,true)}<section class="showContent" role="status">${center}</section>${side(d.b,false)}</div>
+    <div class="showHeading">${icon('swords',38)}${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}${live?(s.paused?`<b>${tr('Paused')}</b>`:`<span class="${live.shootout&&live.shootout.phase!=='aim'?'noClock':''}">${clock(live.ms,live.id)}</span>`):''}</div>
+    <div class="showStage ${live?.shootout?'pitchStage':''}">${side(d.a,true)}<section class="showContent" role="status">${center}</section>${side(d.b,false)}</div>
     ${live?'':`<div class="returnProgress" aria-hidden="true"></div>`}
   </main>`
 }
@@ -356,6 +361,103 @@ function ticBoard(d,p=null){
     <div class="ticGrid" aria-label="${tr('Tic-tac-toe')}">${d.grid.map((v,i)=>btn('tic:'+i,v===null?'':v===d.x?'X':'O','ticCell',`${canPlay&&v===null?'':'disabled'} aria-label="${localize('Row','Sor')} ${Math.floor(i/3)+1}, ${localize('column','oszlop')} ${i%3+1}: ${v===null?localize('empty','üres'):v===d.x?'X':'O'}"`)).join('')}</div></section>`
 }
 
+// ---------- Penalty shootout ----------
+// The server decides; the scene in penalty/public draws. Pages are rebuilt with every packet, so each duel
+// keeps one canvas that moves into the new page.
+const pitches=new Map()
+let swipe=null,kickLoop=false
+function kickScore(d){
+  const g=d.shootout
+  return `<div class="kickScore">${[d.a,d.b].map((id,i)=>{
+    const p=player(id),marks=g.marks[i],n=marks.filter(Boolean).length
+    return `<div class="${g.phase&&g.kicker===i?'kicks':''}" style="--team:${colors[p.team]}" aria-label="${esc(p.name)}: ${n}"><b>${esc(p.name)}</b><span>${Array.from({length:g.kicks},(_,k)=>`<i class="${marks[k]===undefined?'':marks[k]?'in':'out'}"></i>`).join('')}</span><strong>${n}</strong></div>`
+  }).join('')}</div>`
+}
+// p: the player who acts on this screen, if any.
+function kickTip(d,p){
+  const g=d.shootout,both=[d.a,d.b].map(player),kicker=both[g.kicker],keeper=both[1-g.kicker]
+  const name=x=>esc(x.name),duty=()=>localize(`${name(kicker)} kicks, ${name(keeper)} keeps goal`,`${name(kicker)} rúg, ${name(keeper)} véd`)
+  if(s.paused||!['set','aim'].includes(g.phase))return ''
+  if(g.phase==='set')return p&&phone?p===kicker?localize('You kick','Te rúgsz'):localize('You keep goal','Te védesz'):duty()
+  const left=both.filter(x=>!d.locked.includes(x.id)),time=projectorOnly?'':clock(d.ms,d.id) // The projector has it in the heading.
+  if(!p||p.auto||d.locked.includes(p.id))return left.length>1?duty()+' '+time:localize('Waiting for ','Várunk rá: ')+left.map(name).join('')+' '+time
+  const how=p===kicker?localize('Swipe up to shoot','Húzd felfelé, és lőj!'):localize('Swipe to dive','Húzd arra, amerre vetődsz!')
+  if(phone)return `<b>${how}</b> ${time}`
+  const other=p===kicker?keeper:kicker
+  return `<b>${name(p)} · ${how}</b> ${time}${other.kind==='local'&&!other.auto?`<small>${localize(name(other)+', look away!',name(other)+', ne less ide!')}</small>`:''}`
+}
+function kickBoard(d,p=null){
+  const g=d.shootout,words={goal:localize('GOAL!','GÓL!'),save:localize('Saved!','Kivédve!'),post:localize('Off the post!','Kapufa!'),wide:localize('Wide!','Mellé!'),late:localize('Too slow!','Lejárt az idő!')}
+  return `<section class="kickBoard" aria-label="${tr('Penalty shootout')}"><div class="pitch ${p?'mine':''}" data-pitch="${d.id}"></div>${kickScore(d)}
+    <div class="kickWord ${g.result||''}" role="status">${g.phase==='result'?words[g.result]:''}</div><p class="kickTip">${kickTip(d,p)}</p></section>`
+}
+// Puts the canvases into the page that was just built.
+function mountPitches(){
+  const slots=[...document.querySelectorAll('[data-pitch]')],open=new Set(slots.map(n=>+n.dataset.pitch))
+  for(const id of pitches.keys())if(!open.has(id))pitches.delete(id)
+  for(const slot of slots){
+    const id=+slot.dataset.pitch,d=s.duels.find(x=>x.id===id),g=d.shootout,beat=g.phase+g.marks.map(m=>m.length)
+    let it=pitches.get(id)
+    if(!it||it.big!==projectorOnly){
+      const canvas=document.createElement('canvas')
+      it={canvas,scene:Scene(canvas,{big:projectorOnly}),big:projectorOnly,beat};pitches.set(id,it)
+      canvas.addEventListener('pointerdown',e=>swipeStart(e,id,it))
+      canvas.addEventListener('pointermove',swipeMove)
+      for(const type of ['pointerup','pointercancel'])canvas.addEventListener(type,swipeEnd)
+    }
+    slot.append(it.canvas)
+    if(!['aim','run'].includes(g.phase))it.scene.mark(null)
+    it.scene.show(g,[d.a,d.b].map(i=>colors[player(i).team]))
+    if(s.paused)it.scene.draw(performance.now())
+    if(it.beat!==beat){it.beat=beat;kickSound(g)}
+  }
+  if(pitches.size&&!kickLoop){kickLoop=true;requestAnimationFrame(drawPitches)}
+}
+function drawPitches(now){
+  if(!pitches.size){kickLoop=false;return}
+  if(!s.paused)for(const it of pitches.values())it.scene.draw(now)
+  requestAnimationFrame(drawPitches)
+}
+function kickSound(g){
+  if(!audioCtx||muted)return
+  Sound.on(audioCtx)
+  if(g.phase==='aim')Sound.whistle()
+  if(g.phase==='fly')Sound.kick()
+  if(g.phase==='result')Sound[g.result]()
+}
+// Who may swipe on this screen now: the phone's own player, or whoever at the Mac has not chosen yet.
+function swiper(d){
+  if(d?.shootout?.phase!=='aim'||s.paused||projectorOnly)return null
+  const p=phone?player(s.me):duelActor(d)
+  return p&&!p.auto&&[d.a,d.b].includes(p.id)&&!d.locked.includes(p.id)?p:null
+}
+const swipePoint=(e,box)=>({x:e.clientX-box.left,y:e.clientY-box.top,t:e.timeStamp})
+function swipeStart(e,id,it){
+  if(swipe||!swiper(s.duels.find(d=>d.id===id)))return
+  e.preventDefault();try{it.canvas.setPointerCapture(e.pointerId)}catch{}
+  const box=it.canvas.getBoundingClientRect()
+  swipe={id,it,box,pointer:e.pointerId,path:[swipePoint(e,box)]};it.scene.finger(swipe.path)
+}
+function swipeMove(e){
+  if(swipe?.pointer!==e.pointerId)return
+  const all=e.getCoalescedEvents?.()||[]
+  swipe.path.push(...(all.length?all:[e]).map(x=>swipePoint(x,swipe.box)))
+}
+async function swipeEnd(e){
+  if(swipe?.pointer!==e.pointerId)return
+  const {id,it,path}=swipe,d=s.duels.find(x=>x.id===id),p=swiper(d);swipe=null
+  setTimeout(()=>{if(swipe?.it!==it)it.scene.finger(null)},250)
+  if(e.type==='pointercancel'||!p)return
+  const slot=p.id===d.a?0:1,shoots=slot===d.shootout.kicker,choice=Swipe[shoots?'shot':'dive'](path,it.scene.view())
+  if(!choice)return
+  // Two people at one Mac share this picture, so nothing gives the first choice away.
+  const shared=!phone&&[d.a,d.b].map(player).every(x=>x.kind==='local'&&!x.auto)
+  if(!shared)it.scene.mark(choice)
+  selectedDuel=id
+  const sent=await act({op:'answer',value:{op:shoots?'shoot':'dive',...choice}})
+  selectedDuel=null
+  if(!sent)it.scene.mark(null)
+}
 function tieNotice(d){
   if(d.tiebreak&&d.tie===undefined)return `<div class="showSolution" role="status"><b>${d.tiebreak==='bothWrong'?localize('Both answers were wrong','Mindkét válasz hibás'):d.tiebreak==='split'?localize('The judging team could not agree','A döntő csapat nem jutott egyességre'):tr('Tie')}</b><small>${localize('Rock, paper, scissors decides the winner.','Kő, papír, olló dönti el a győztest.')}</small></div>`
   if(d.type!=='rps'||d.tie===undefined)return ''
@@ -367,6 +469,11 @@ function duelBox(p,d=s.duel){
   const a=player(d.a),b=player(d.b),mine=p&&!p.auto&&[d.a,d.b].includes(p.id)
   const head=`<div class="spread"><h3>${icon('swords')} ${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}</h3>${clock(d.ms,d.id)}</div>
     <div class="versus">${[a,b].map(x=>`<div>${person(x,56)}<b>${esc(x.name)}</b>${s.cfg.teams?teamText(x.team):''}<small>${d.locked.includes(x.id)?tr('Locked in'):x===b?tr('Defender'):tr('Attacker')}</small></div>`).join(`<em>VS</em>`)}</div>`
+  if(d.shootout){
+    // On a phone the whole screen is the pitch, so there is room to swipe.
+    if(phone&&mine)return `<div class="duel kickBox full" data-duel="${d.id}">${kickBoard(d,p)}</div>`
+    return `<div class="duel kickBox" data-duel="${d.id}"><h3>${icon('swords')} ${contestName(d.type)}</h3>${kickBoard(d,mine?p:null)}</div>`
+  }
   if(d.type==='ttt')return `<div class="duel" data-duel="${d.id}">${head}${ticBoard(d,p)}</div>`
   if(d.type==='choose'){
     const canPick=mine&&p.id===b.id&&d.categories
@@ -705,6 +812,7 @@ function render(){
     if(old.focus){n.focus();if(old.caret!=null)n.setSelectionRange(old.caret,old.caret);refocused=true}
   }
   if(editing&&!refocused&&!phone)$('#guess input')?.focus()
+  mountPitches()
   updateClock()
 }
 function modal(title,content,cls=''){
@@ -874,7 +982,7 @@ function questionPreview([type,prompt,value,hu]){
 }
 const promptKey=q=>q[1].split('||')[0].trim().toLowerCase()
 function previewImport(bank){
-  if(!Array.isArray(bank)||!bank.length||bank.length>500||bank.some(q=>!Array.isArray(q)||!Hex.contests.includes(q[0])||['rps','ttt'].includes(q[0])||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–500 valid questions.')
+  if(!Array.isArray(bank)||!bank.length||bank.length>500||bank.some(q=>!Array.isArray(q)||!Hex.contests.includes(q[0])||Hex.builtIn.includes(q[0])||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–500 valid questions.')
   const rows=bank.map(QuizCSV.split)
   reviewImport([{name:importName||'',lang:rows.some(q=>q[3])?'both':language,bank:rows}])
 }
@@ -983,13 +1091,13 @@ function sumOptions(){
 function gameSwitches(){
   const active=libraryDraft?libraryDraft.filter(b=>b.enabled&&!b.category).flatMap((b)=>b===libraryDraft[bankIndex]?bankDraft:b.bank):bankDraft
   const count=t=>active.filter(q=>q[0]===t).length
-  const offered=Hex.contests.filter(t=>enabledDraft.has(t)&&(t==='rps'||t==='ttt'||t==='math'||count(t)))
+  const offered=Hex.contests.filter(t=>enabledDraft.has(t)&&(Hex.builtIn.includes(t)||t==='math'||count(t)))
   const categories=(libraryDraft||[]).filter(b=>b.category)
   const customCount=categories.filter(b=>b.enabled&&b.bank.length).length
   return `<div class="spread"><h3>${localize('Duel games','Párbajjátékok')}</h3><span class="gameCount">${offered.length+customCount} / ${Hex.contests.length+categories.length}</span></div>
     <div class="seg presets">${btn('preset:all',localize('All','Mind'))}${btn('preset:knowledge',localize('Knowledge only','Csak tudás'))}${btn('preset:none',localize('Off','Ki'))}</div>
     ${Hex.contests.map(t=>{
-      const n=count(t),note=['rps','ttt'].includes(t)?localize('Built in','Beépített'):t==='math'&&!n?localize('Generated','Generált'):
+      const n=count(t),note=Hex.builtIn.includes(t)?localize('Built in','Beépített'):t==='math'&&!n?localize('Generated','Generált'):
         !n?localize('Add a prompt to use','Nincs feladat'):t==='physical'?n+localize(' · Host judges',' · A játékvezető dönt'):t==='charades'?n+localize(' · Teammates guess',' · Csapattársak tippelnek'):n+localize(' questions',' kérdés')
       return `<label class="check gameSwitch"><span>${tr(types[t])}<small>${note}</small></span><input type="checkbox" role="switch" aria-label="${tr(types[t])}" data-contest="${t}" ${enabledDraft.has(t)?'checked':''}></label>${t==='math'&&!n&&enabledDraft.has(t)?sumOptions():''}`
     }).join('')}
@@ -1022,7 +1130,7 @@ function showBank(){
       <small>${localize('Select the files together or import their folder. Keep the same row order and answer columns in both languages.','Jelöld ki együtt a fájlokat, vagy importáld a mappájukat! A sorok sorrendje és a megoldások oszlopa egyezzen meg a két nyelvben.')}</small>
       <small>${localize('Import any subject, including math. Your math questions replace generated sums while present. Rock, paper, scissors and tic-tac-toe need no question bank.','Bármilyen témát importálhatsz. Saját matekfeladatok esetén ezeket használjuk a generált példák helyett. A kő, papír, olló és az amőba nem igényel feladatokat.')}</small>
       <details class="compose"><summary>${tr('Add challenge')}</summary>
-      <form id="question">${picklist('kind',Hex.contests.filter(t=>!['rps','ttt'].includes(t)).map(t=>[t,tr(types[t])]),'estimate')}
+      <form id="question">${picklist('kind',Hex.contests.filter(t=>!Hex.builtIn.includes(t)).map(t=>[t,tr(types[t])]),'estimate')}
         <small>${localize('Bilingual fields use English || Magyar. Enter a number only once.','Kétnyelvű mezőkben az English || Magyar mintát kövesd. Számot elég egyszer megadni.')}</small>
         <input required name="prompt" maxlength="364" placeholder="${tr('Write a question or task')}">
         <div id="options" hidden>${[tr('Correct answer'),tr('Alternative 1'),tr('Alternative 2'),tr('Alternative 3')].map((txt,i)=>`<input name="option${i}" maxlength="244" placeholder="${txt}">`).join('')}</div>
@@ -1166,7 +1274,7 @@ async function handleButton(name,v){
     case 'bank':libraryDraft=JSON.parse(JSON.stringify(s.banks||[{id:'custom',name:'Custom challenges',enabled:true,bank:s.bank}]));bankIndex=0;bankDraft=libraryDraft[0].bank;enabledDraft=null;sumsDraft=null;showBank();break
     case 'selectBank':libraryDraft[bankIndex].bank=bankDraft;bankIndex=+v;bankDraft=libraryDraft[bankIndex].bank;showBank();break
     case 'preset':
-      enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&!['physical','rps','ttt','charades'].includes(t)))
+      enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&![...Hex.builtIn,'physical','charades'].includes(t)))
       for(const b of libraryDraft.filter(b=>b.category))b.enabled=v==='all'||v==='knowledge'&&b.bank.every(q=>q[0]!=='physical')
       showBank();break
     case 'delete':bankDraft.splice(+v,1);showBank();break
@@ -1226,6 +1334,7 @@ document.addEventListener('click',e=>{
 function release(){
   clearTimeout(pressTimer)
   pressTimer=setTimeout(()=>{
+    if(swipe)return // Lifting the finger comes back here.
     pressing=false
     const waiting=renderPending;renderPending=null
     if(waiting)redraw(waiting.before)

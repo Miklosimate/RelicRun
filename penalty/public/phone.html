@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#081423">
+<title>Penalty</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<body class="phone">
+<canvas id="c"></canvas>
+<header id="score" hidden></header>
+<p id="big" role="status"></p>
+<p id="tip"></p>
+<form id="join" class="card">
+  <h1>Penalty</h1>
+  <p>One kicks, one keeps goal, then you swap. You do both with a swipe.</p>
+  <label for="name">Your name</label>
+  <input id="name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="go" required>
+  <button>Join</button>
+  <p id="note" role="alert"></p>
+</form>
+<section id="lobby" class="card" hidden>
+  <h2 id="say"></h2>
+  <ul>
+    <li><b>Kick:</b> swipe up from the ball to where you want it. Swipe in a curve to bend it.</li>
+    <li><b>Keep goal:</b> swipe to where you think the ball will go. Tap to stay in the middle.</li>
+    <li>You both choose in secret, then it happens at once.</li>
+  </ul>
+  <button type="button" id="ready">Ready</button>
+  <button type="button" id="bot">Play the practice bot</button>
+</section>
+<script src="/pitch.js"></script>
+<script src="/swipe.js"></script>
+<script src="/scene.js"></script>
+<script src="/sound.js"></script>
+<script src="/hud.js"></script>
+<script src="/phone.js"></script>
+</body>
+</html>

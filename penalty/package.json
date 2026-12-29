@@ -1,0 +1,6 @@
+{
+  "name": "penalty-lan", "version": "0.1.0", "private": true,
+  "description": "Penalty shootout: projector screen, one phone kicks and one keeps goal",
+  "engines": {"node": ">=16.17"},
+  "scripts": {"start": "node server.js", "test": "node --test"}
+}

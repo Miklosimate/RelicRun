@@ -495,6 +495,45 @@ html[lang=hu] .phone h2{font-size:22px}
 .applicant{display:flex;align-items:center;gap:9px;min-width:0;overflow-wrap:anywhere}
 .admitTeams{display:flex;flex-wrap:wrap;gap:7px}
 .admitTeams button{flex:1 1 auto;min-height:40px;padding:6px 10px}
+
+/* Penalty shootout */
+.kickBoard{position:relative;width:100%;min-height:0}
+.pitch{height:clamp(300px,52vh,460px);border-radius:12px;overflow:hidden;background:#081423}
+.pitch canvas{display:block;width:100%;height:100%}
+.pitch.mine canvas{touch-action:none;cursor:crosshair}
+.kickBox{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.kickScore{display:grid;gap:3px;width:max-content;max-width:100%;margin:auto;text-align:left}
+.kickScore div{display:grid;grid-template-columns:minmax(4.5em,8.5em) auto 1.3em;align-items:center;gap:.6em;padding:.25em .6em;background:#0c1a2be6;color:#f4f8fb;border-left:.35em solid var(--team)}
+.kickScore .kicks{background:#1d3a59}
+.kickScore b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kickScore strong{text-align:right;font-variant-numeric:tabular-nums}
+.kickScore span{display:flex;gap:.3em}
+.kickScore i{width:.72em;height:.72em;border-radius:50%;border:2px solid #6d849a}
+.kickScore .in{background:#43d675;border-color:#43d675}
+.kickScore .out{border-color:#ff5a4e;background:linear-gradient(45deg,transparent 42%,#ff5a4e 42% 58%,transparent 58%)}
+.kickBoard .kickScore{position:absolute;left:10px;top:10px;font-size:15px;pointer-events:none;max-width:calc(100% - 20px)}
+.kickWord{position:absolute;inset:auto 0 14%;text-align:center;font-weight:850;line-height:1;font-size:44px;color:#fff;pointer-events:none;text-shadow:0 .04em 0 #0c1a2b,0 0 .5em #081423cc}
+.kickWord.goal{color:var(--sun)}
+.kickTip{position:absolute;inset:auto 0 8px;margin:0;padding:0 10px;text-align:center;font-weight:700;color:#fff;pointer-events:none;text-shadow:0 1px 3px #000c}
+.kickTip b{color:var(--sun)}
+.kickTip small{display:block}
+.kickTip .clock{display:inline-flex;vertical-align:middle}
+.noClock{visibility:hidden}
+.panel .kickBox.full{position:fixed;inset:0;z-index:5;padding:0;border:0;border-radius:0;background:#081423;overscroll-behavior:none}
+.full .kickBoard{height:100%}
+.full .pitch{height:100%;border-radius:0}
+.full .kickScore{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));font-size:16px}
+.full .kickWord{inset:19% 0 auto;font-size:min(15vw,90px)}
+.full .kickTip{bottom:max(18px,env(safe-area-inset-bottom));font-size:21px}
+.full .kickTip b{display:block;font-size:min(6.2vw,26px)}
+.pitchStage{padding:1vh 0;margin:0;grid-template-columns:15% minmax(0,1fr) 15%}
+.pitchStage .showContent{align-self:stretch}
+.pitchStage .kickBoard{flex:1;min-height:320px}
+.pitchStage .pitch{position:absolute;inset:0;height:auto}
+.pitchStage .kickBoard .kickScore,.showReason~.kickScore{font-size:clamp(15px,1.5vw,30px)}
+.pitchStage .kickWord{font-size:min(12vh,8vw)}
+.pitchStage .kickTip{bottom:1.6vh;font-size:clamp(16px,1.7vw,34px)}
+.showdowns.dual .pitchStage .kickBoard .kickScore{font-size:clamp(12px,1vw,19px)}
 </style>
 </head>
 <body>
@@ -524,7 +563,9 @@ const Hex = (() => {
   // Small boards run out of room for portals, so they take fewer pairs.
   const portalLimit=R=>({3:6,4:9})[R]||12
   const gates=['cyan','pink','yellow','green','purple','orange','white','red','blue','gray','brown','olive']
-  const contests=['rps','ttt','math','history','estimate','quiz','text','physical','charades']
+  const contests=['rps','ttt','penalty','math','history','estimate','quiz','text','physical','charades']
+  // Games that need no question bank and are never written into one.
+  const builtIn=['rps','ttt','penalty']
   const sumKinds=['add','sub','mul','div','mixed','brackets','square','power','root','percent']
   const sumLevels=['easy','medium','hard']
   const human=p=>p&&p.kind!=='bot'&&!p.auto
@@ -556,7 +597,7 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {sumKinds,sumLevels,portalLimit,maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {sumKinds,sumLevels,portalLimit,maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex
 
@@ -810,8 +851,167 @@ if(typeof module!=='undefined')module.exports=Sums
 
 </script>
 <script>
+// Sizes and movement, shared by the server (who decides) and the screens (which draw).
+// Metres and milliseconds. x: right, y: up, z: from the goal line towards the kicker. Everybody,
+// the goalkeeper too, sees the goal from behind the ball, so left is left on every screen.
+const Pitch=(()=>{
+  const HALF=3.66, BAR=2.44, POST=.06, BALL=.11, SPOT=11
+  const RUN=600                      // Run-up
+  const REACH=3.2                    // Furthest dive
+  const HANDS=1.35                   // A dive this close to the ball saves it, see near()
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+  // How hard the shot was only changes how it looks. A dive always fits inside the flight.
+  const flight=power=>1050-350*power
+  const diving=d=>120+Math.hypot(d.x,d.y-1.1)*150
+  function ball(kick,ms){
+    const u=clamp(ms/flight(kick.power),0,1),arch=4*u*(1-u)
+    const lift=Math.min(.6,kick.y*.35)*(1.2-kick.power)
+    return {x:kick.x*u+kick.curl*1.4*arch,y:BALL+(kick.y-BALL)*u+lift*arch,z:SPOT*(1-u)}
+  }
+  function reach(x,y){
+    x=clamp(x,-9,9);y=clamp(y,.12,2.6)
+    const d=Math.hypot(x,y-1.1),k=d>REACH?REACH/d:1
+    return {x:x*k,y:1.1+(y-1.1)*k}
+  }
+  // Hands, hips and feet, ms after the dive began. No dive: standing in the middle.
+  function keeper(dive,ms=0){
+    const rest={hands:{x:0,y:1.15},hips:{x:0,y:.92},feet:{x:0,y:.05}}
+    if(!dive)return rest
+    const time=diving(dive)
+    const t=clamp(ms/time,0,1),s=1-(1-t)**2
+    // Nobody hangs in the air.
+    const late=Math.max(0,ms-time-150)/1000,drop=4.9*late*late
+    const hands={x:dive.x*s,y:Math.max(.12,1.15+(dive.y-1.15)*s-drop)}
+    const side=Math.min(1,Math.abs(dive.x)/1.6)
+    const hips={x:dive.x*.62*s,y:Math.max(.16,.92+(.92+(dive.y-1.1)*.55-.92)*s-drop)}
+    const dx=hips.x-hands.x,dy=hips.y-hands.y,n=Math.hypot(dx,dy)||1
+    const flat={x:hips.x+dx/n*.85,y:hips.y+dy/n*.85},stand={x:hips.x,y:.05}
+    return {hands,hips,feet:{x:stand.x+(flat.x-stand.x)*side*s,y:Math.max(.05,stand.y+(flat.y-stand.y)*side*s)}}
+  }
+  function gap(p,a,b){
+    const x=b.x-a.x,y=b.y-a.y,n=x*x+y*y,t=n?clamp(((p.x-a.x)*x+(p.y-a.y)*y)/n,0,1):0
+    return Math.hypot(p.x-a.x-x*t,p.y-a.y-y*t)
+  }
+  // The right side matters more than the right height.
+  const near=(kick,dive)=>Math.hypot(kick.x-dive.x,(kick.y-dive.y)*.75)
+  // Only the two places count: where the ball goes and where the goalkeeper went. No dive: standing in the middle.
+  function outcome(kick,dive){
+    const pose=keeper(dive,dive?diving(dive):0)
+    const x=Math.abs(kick.x),y=kick.y
+    if(x>HALF+POST*2+BALL||y>BAR+POST*2+BALL)return 'wide'
+    if(x>HALF-BALL*.5||y>BAR-BALL*.5)return 'post'
+    if(dive&&near(kick,dive)<HANDS)return 'save'
+    if(gap(kick,pose.hands,pose.hips)<.42||gap(kick,pose.hips,pose.feet)<.35||!dive&&gap(kick,{x:-.45,y:1.1},{x:.45,y:1.1})<.45)return 'save'
+    return 'goal'
+  }
+  return {HALF,BAR,POST,BALL,SPOT,RUN,REACH,HANDS,near,clamp,flight,diving,ball,reach,keeper,outcome}
+})()
+if(typeof module!=='undefined')module.exports=Pitch
+
+</script>
+<script>
+// One shootout between two players, 0 and 1. No network, no names and no clock of its own, so any
+// game can run it: call act() when a player swipes, tick() often, and read winner.
+// Both choose in secret. When both have chosen, or time is up, the kick and the dive happen together.
+const Shootout=(P=>{
+const SET=1300, AIM=10000, SHOW=2600, IDLE=3
+const num=(v,a,b)=>Number.isFinite(v)?P.clamp(v,a,b):null
+class Penalty{
+  // kicks: how many each player takes before sudden death. extra: how many more rounds may follow.
+  constructor({kicks=5,extra=Infinity,now=Date.now()}={}){
+    this.kicks=kicks;this.extra=extra;this.acted=[false,false];this.level=false;this.marks=[[],[]];this.late=[0,0];this.winner=null;this.kicker=0;this.set(now)
+  }
+  set(now){Object.assign(this,{phase:'set',at:now,kick:null,dive:null,chosen:[false,false],result:null})}
+  to(phase,at){this.phase=phase;this.at=at}
+  get keeper(){return 1-this.kicker}
+  // m: {op:'shoot',x,y,power,curl} or {op:'dive',x,y}. Returns whether it counted.
+  act(slot,m,now=Date.now()){
+    if(this.phase!=='aim'||this.chosen[slot]!==false)return false
+    if(m.op==='shoot'&&slot===this.kicker){
+      const x=num(m.x,-8,8),y=num(m.y,P.BALL,6),power=num(m.power,0,1),curl=num(m.curl,-1,1)
+      if([x,y,power,curl].includes(null))return false
+      this.kick={x,y,power,curl};this.late[slot]=0
+    }else if(m.op==='dive'&&slot===this.keeper){
+      const x=num(m.x,-9,9),y=num(m.y,0,6)
+      if(x===null||y===null)return false
+      const d=P.reach(x,y)
+      this.dive=Math.hypot(d.x,d.y-1.1)<.4?null:d       // Hardly a dive: stay in the middle.
+    }else return false
+    this.chosen[slot]=this.acted[slot]=true
+    if(this.chosen[0]&&this.chosen[1])this.to('run',now)
+    return true
+  }
+  // Moves on when it is time. Returns whether anything changed.
+  tick(now=Date.now()){
+    const past=now-this.at,before=this.phase
+    if(this.phase==='set'&&past>=SET)this.to('aim',now)
+    else if(this.phase==='aim'&&past>=AIM){
+      // Without a dive the goalkeeper just stands there. Without a shot there is no goal.
+      if(this.kick)this.to('run',now)
+      else{this.late[this.kicker]++;this.score('late',now)}
+    }
+    else if(this.phase==='run'&&past>=P.RUN)this.to('fly',this.at+P.RUN)
+    else if(this.phase==='fly'&&past>=P.flight(this.kick.power)){
+      const at=this.at+P.flight(this.kick.power)
+      this.score(P.outcome(this.kick,this.dive),at)
+    }else if(this.phase==='result'&&past>=SHOW){
+      this.winner=this.decided()
+      this.level=this.winner===null&&this.marks.every(m=>m.length>=this.kicks+this.extra)
+      if(this.winner!==null||this.level)this.to('done',now)
+      else{this.kicker=1-this.kicker;this.set(now)}
+    }
+    return this.phase!==before
+  }
+  // The game around this one stood still for a while.
+  shift(ms){this.at+=ms}
+  score(result,at){this.result=result;this.marks[this.kicker].push(result==='goal');this.to('result',at)}
+  goals(slot){return this.marks[slot].filter(Boolean).length}
+  decided(){
+    const idle=this.late.findIndex(n=>n>=IDLE)
+    if(idle>=0)return 1-idle
+    const [a,b]=[this.goals(0),this.goals(1)],[m,n]=this.marks.map(x=>x.length)
+    if(m>=this.kicks&&n>=this.kicks)return m===n&&a!==b?(a>b?0:1):null
+    if(a>b+this.kicks-n)return 0
+    if(b>a+this.kicks-m)return 1
+    return null
+  }
+  // Where the goalkeeper is seen to go: on a save, right to the ball.
+  get shown(){
+    const {kick:k,dive:d}=this
+    return d&&P.near(k,d)<P.HANDS&&P.outcome(k,d)==='save'?{x:k.x,y:k.y}:d
+  }
+  // For every screen. Until both have chosen, chosen only says who is done. Then nothing can change any more,
+  // so the screens get it all at once and can play it smoothly: fate is what the kick will come to.
+  view(now=Date.now()){
+    const flying=!!this.kick&&['run','fly','result'].includes(this.phase),dive=flying&&this.shown
+    // The hands arrive together with the ball.
+    const struck=flying&&(this.phase==='run'?this.at+P.RUN:this.phase==='fly'?this.at:this.at-P.flight(this.kick.power))
+    return {phase:this.phase,ago:now-this.at,kicker:this.kicker,kicks:this.kicks,marks:this.marks,winner:this.winner,
+      kick:flying?this.kick:null,fate:flying?P.outcome(this.kick,this.dive):null,result:this.result,level:this.level,chosen:this.chosen,
+      dive:dive?{...dive,ago:now-struck-P.flight(this.kick.power)+P.diving(dive)}:null,
+      left:this.phase==='aim'?AIM-(now-this.at):null}
+  }
+}
+// A stand-in player. It guesses, like everybody else.
+class Bot{
+  constructor(){this.turn=null}
+  think(game,slot,now=Date.now()){
+    const turn=game.marks[0].length+game.marks[1].length
+    if(this.turn!==turn)Object.assign(this,{turn,wait:700+Math.random()*1500})
+    if(game.phase!=='aim'||game.chosen[slot]||now-game.at<this.wait)return false
+    const side=Math.random()<.5?-1:1,middle=Math.random()<.12
+    if(slot===game.kicker)return game.act(slot,{op:'shoot',x:middle?0:side*(1.4+Math.random()*2),y:.2+Math.random()*1.9,power:.2+Math.random()*.7,curl:(Math.random()-.5)*1.4},now)
+    return game.act(slot,middle?{op:'dive',x:0,y:1.1}:{op:'dive',x:side*(1.8+Math.random()*1.1),y:.4+Math.random()*1.4},now)
+  }
+}
+return {Penalty,Bot,SET,AIM,SHOW}
+})(typeof require==='function'?require('./public/pitch'):Pitch)
+if(typeof module!=='undefined')module.exports=Shootout
+
+</script>
+<script>
 // The only authority for turns, positions, pickups, duels and bot decisions.
-const Game = ((H,M,S)=>{
+const Game = ((H,M,S,K)=>{
   const defaultBanks=typeof require==='function'?require('./quiz-banks')():SampleBanks
   const defaultBank=defaultBanks.find(b=>b.id==='builtin/builtin').bank
   const bots=['Rusty','Sage','Mochi','Pip','Blaze','Ivy','Pebble','Luna','Sky','Olive','Rory','Dash','Ash','Finn','Nova']
@@ -841,7 +1041,7 @@ const Game = ((H,M,S)=>{
     })
   }
   function cleanQuestion(q){
-      check(Array.isArray(q)&&H.contests.includes(q[0])&&!['rps','ttt'].includes(q[0])&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=1000,'Check the challenge category and prompt.')
+      check(Array.isArray(q)&&H.contests.includes(q[0])&&!H.builtIn.includes(q[0])&&typeof q[1]==='string'&&q[1].trim().length>0&&q[1].length<=1000,'Check the challenge category and prompt.')
       if(q[0]==='quiz'){
         const answers=q[2]
         check(Array.isArray(answers)&&answers.length===4&&answers.every(v=>typeof v==='string'&&v.trim()&&v.length<=120)&&
@@ -1198,7 +1398,7 @@ const Game = ((H,M,S)=>{
       ).filter(q=>q[0]!=='charades'||this.charadesReady(a,b))
     }
     available(){
-      return [...H.contests.filter(t=>this.cfg[t]&&(t==='rps'||t==='ttt'||t==='math'||this.bank.some(q=>q[0]===t))),
+      return [...H.contests.filter(t=>this.cfg[t]&&(H.builtIn.includes(t)||t==='math'||this.bank.some(q=>q[0]===t))),
         ...this.banks.filter(b=>b.category&&b.enabled&&b.bank.length).map(b=>this.categoryKey(b))]
     }
     actsFor(a,b){
@@ -1306,6 +1506,7 @@ const Game = ((H,M,S)=>{
       const pool=this.questionPool(a,b,type,nonPhysical).filter(q=>q[1]!==excludePrompt)
       let prompt='Choose a hand in secret.',answer,options,promptHU,optionsHU,answerHU
       if(type==='ttt'){prompt='Get three in a row.';promptHU='Legyen három jeled egy sorban!'}
+      else if(type==='penalty'){prompt='Three penalties each. Choose in secret where to shoot and where to dive.';promptHU='Három tizenegyes fejenként. Titokban döntsétek el, hová lőttök és merre vetődtök!'}
       else if(!source&&type==='math'&&!this.bank.some(q=>q[0]==='math')){
         // Narrow settings have few sums, so only the last four are held back.
         do ({prompt,answer,promptHU}=S.generate(this.cfg.sums))
@@ -1331,6 +1532,8 @@ const Game = ((H,M,S)=>{
       if(speed.includes(type))duel.botAt=duel.started+6000+Math.random()*8000
       if(type==='ttt')Object.assign(duel,{grid:Array(9).fill(null),x:pick([a.id,b.id]),round:1})
       if(type==='ttt')duel.next=duel.x
+      // Three kicks each and no more. A draw goes to rock, paper, scissors like any other tie.
+      if(type==='penalty'){Object.assign(duel,{penalty:new K.Penalty({kicks:3,extra:0}),bots:[new K.Bot(),new K.Bot()]});this.kickClock(duel)}
       const oldId=duelId??this.duels.find(d=>[d.a,d.b].includes(a.id)||[d.a,d.b].includes(b.id))?.id??duel.id
       this.replaceDuel(duel,oldId)
       this.record(a.name+' vs '+b.name+' • Contest started.','duel',a.name+' és '+b.name+' párbaja elkezdődött.')
@@ -1463,6 +1666,24 @@ const Game = ((H,M,S)=>{
       const oldId=d.id
       this.replaceDuel({...d,id:++this.ticket,deadline:Date.now()+25000},oldId)
     }
+    kickClock(d){d.deadline=d.penalty.at+(d.penalty.phase==='aim'?K.AIM:K.SET);this.refreshDeadline()}
+    // One step of a shootout: a clock that ran out or a stand-in's choice.
+    kickStep(d,auto,now){
+      const g=d.penalty,moved=g.tick(now)
+      const acted=!moved&&[d.a,d.b].some((id,i)=>auto(this.who(id))&&d.bots[i].think(g,i,now))
+      if(!moved&&!acted)return false
+      this.kickClock(d)
+      if(g.phase==='done'){
+        if(g.level)this.tieBreak(d,'draw')
+        else{
+          const winner=g.winner?d.b:d.a
+          this.finish(winner,g.late[1-g.winner]>=3?'tttTimeout':'penalties',d.id)
+        }
+      }
+      // Nobody has touched a phone for a whole round: do not wait for the rest.
+      else if(g.phase==='set'&&g.marks.every(m=>m.length)&&!g.acted.some(Boolean))this.finish(null,'time',d.id)
+      return true
+    }
     vote(p,m){
       const d=this.duelFor(m.duel)
       check(d&&m.duel===d.id&&!this.paused,'This duel is closed.')
@@ -1480,6 +1701,10 @@ const Game = ((H,M,S)=>{
       }
       check([d.a,d.b].includes(p.id),'This duel is closed.')
       if(d.type==='ttt'){this.ticMove(p,m,d);return}
+      if(d.type==='penalty'){
+        check(m.op==='answer'&&m.value&&typeof m.value==='object'&&d.penalty.act(p.id===d.a?0:1,m.value),'Too late or already chosen. Wait for the next kick.')
+        this.kickClock(d);return
+      }
       if(d.type==='physical'){
         check(m.op==='switch','The host decides this challenge.')
         this.switchGame(d);return
@@ -1550,8 +1775,13 @@ const Game = ((H,M,S)=>{
         const win=d.votes[winner],lose=d.votes[loser]
         why.hands=[choices[win]+' beats '+choices[lose].toLowerCase()+'.',['A kő legyőzi az ollót.','A papír legyőzi a követ.','Az olló legyőzi a papírt.'][win]]
       }
+      const shootout=d.penalty&&{kicks:d.penalty.kicks,marks:d.penalty.marks}
+      if(reason==='penalties'){
+        const score=[0,1].map(i=>d.penalty.goals(i)).sort((x,y)=>y-x).join('–')
+        why.penalties=['Won the shootout '+score+'.','A tizenegyespárbaj eredménye: '+score+'.']
+      }
       const [text,hu]=why[reason]
-      this.outcome={id:d.id,type:d.type,category:d.category,a:d.a,b:d.b,winner,loser,reason,text,hu,hands,grid:d.grid,x:d.x}
+      this.outcome={id:d.id,type:d.type,category:d.category,a:d.a,b:d.b,winner,loser,reason,text,hu,hands,grid:d.grid,x:d.x,shootout}
       this.outcomes=this.outcomes.filter(o=>![a.id,b.id].includes(o.a)&&![a.id,b.id].includes(o.b))
       this.outcomes.push(this.outcome)
       if(winner){
@@ -1619,7 +1849,7 @@ const Game = ((H,M,S)=>{
         if(!this.paused){this.paused=true;this.freeze=Date.now()}
         else{
           const elapsed=Date.now()-this.freeze
-          for(const d of this.duels){d.deadline+=elapsed;if(d.botAt)d.botAt+=elapsed}
+          for(const d of this.duels){d.deadline+=elapsed;if(d.botAt)d.botAt+=elapsed;d.penalty?.shift(elapsed)}
           if(this.turnDeadline)this.turnDeadline+=elapsed
           if(this.tactics)this.tactics.deadline+=elapsed
           this.refreshDeadline()
@@ -1757,7 +1987,10 @@ const Game = ((H,M,S)=>{
         if(now<this.tactics.deadline&&!(teams.length&&teams.every(t=>this.tactics.ready.includes(t))))return false
         this.launch();return true
       }
-      const d=this.duels.filter(d=>d.deadline&&now>=d.deadline).sort((a,b)=>a.deadline-b.deadline)[0]
+      const auto=p=>p.kind==='bot'||p.auto||this.absent(p)
+      // A shootout keeps its own time, so it never ends in the middle of a kick.
+      for(const d of this.duels)if(d.penalty&&this.kickStep(d,auto,now))return true
+      const d=this.duels.filter(d=>!d.penalty&&d.deadline&&now>=d.deadline).sort((a,b)=>a.deadline-b.deadline)[0]
       if(d){
         if(d.type==='ttt')this.finish(d.next===d.a?d.b:d.a,'tttTimeout',d.id)
         else if(d.type==='physical'||d.type==='choose')this.switchGame(d)
@@ -1773,13 +2006,14 @@ const Game = ((H,M,S)=>{
         return true
       }
       // Bots never wait. Each tick plays one bot action so every step reaches the screens.
-      const auto=p=>p.kind==='bot'||p.auto||this.absent(p)
       if(this.skipAbsent())return true
       for(const d of this.duels){
         if(d.type==='choose'){
           const defender=this.who(d.b)
           if(!auto(defender))continue
-          const options=this.actsFor(this.who(d.a),defender)
+          const all=this.actsFor(this.who(d.a),defender),quick=all.filter(t=>t!=='penalty')
+          // Two bots do not keep everybody waiting for a shootout.
+          const options=auto(this.who(d.a))&&quick.length?quick:all
           if(!options.length)this.finish(null,'skipped',d.id)
           else this.choose(defender,{duel:d.id,type:pick(options)})
           return true
@@ -1791,7 +2025,7 @@ const Game = ((H,M,S)=>{
           this.vote(p,{duel:d.id,op:'answer',value:pick(empty)})
           return true
         }
-        if(d.type==='charades'||d.type==='verdict')continue
+        if(['charades','verdict','penalty'].includes(d.type))continue
         const ready=this.p.filter(p=>auto(p)&&[d.a,d.b].includes(p.id)&&!(p.id in d.votes))
         const team=questions.includes(d.type)
         // Nobody guesses for an absent player. Once the other one has locked, the wait is cut short.
@@ -1827,7 +2061,8 @@ const Game = ((H,M,S)=>{
         return {categories,grid:x.grid,x:x.x,next:x.next,round:x.round,tie:x.tie,retry:x.retry,tiebreak:x.tiebreak,id:x.id,a:x.a,b:x.b,type:x.type,category:x.category,prompt:x.prompt,promptHU:x.promptHU,options:x.options,optionsHU:x.optionsHU,
           ...(x.type==='charades'&&host?{activityWord:x.answer,activityWordHU:x.answerHU??x.answer}:{}),
           ...(x.type==='charades'&&forId&&x.guesses[forId]!==undefined?{activityGuess:x.guesses[forId]}:{}),
-          locked:Object.keys(x.votes).map(Number),ms:Math.max(0,x.deadline-(this.paused?this.freeze:Date.now())),
+          ...(x.penalty?{shootout:x.penalty.view(this.paused?this.freeze:Date.now())}:{}),
+          locked:x.penalty?[x.a,x.b].filter((_,i)=>x.penalty.chosen[i]):Object.keys(x.votes).map(Number),ms:Math.max(0,x.deadline-(this.paused?this.freeze:Date.now())),
           ...(x.tips&&questions.includes(x.type)?{tippedTeams:[...new Set(Object.keys(x.tips).map(id=>this.who(+id)?.team))].filter(t=>t!==undefined&&!this.allied(x,t)),lastCall:!!x.hurried}:{}),
           ...(roles.has(x)?{role:roles.get(x)}:{}),
           ...(roles.get(x)==='crowd'&&questions.includes(x.type)?{tips:Object.entries(x.tips).filter(([id])=>this.who(+id)?.team===seat.team).map(([id,t])=>({id:+id,value:t.value})),teamTip:this.teamAnswer(x,seat.team)?.value}:{}),
@@ -1851,7 +2086,7 @@ const Game = ((H,M,S)=>{
     }
   }
   return Room
-})(typeof require==='function'?require('./public/hex'):Hex,typeof require==='function'?require('./map'):Maps,typeof require==='function'?require('./sums'):Sums)
+})(typeof require==='function'?require('./public/hex'):Hex,typeof require==='function'?require('./map'):Maps,typeof require==='function'?require('./sums'):Sums,typeof require==='function'?require('./penalty/penalty'):Shootout)
 if(typeof module!=='undefined')module.exports=Game
 
 </script>
@@ -2271,6 +2506,7 @@ const QuizCSV=(()=>{
         const q=row[question],a=row[answer],t=clean(row[type]||'')
         if(!q)error('Missing question.')
         if(['ttt','tictactoe','amoba'].includes(t))error('Tic-tac-toe has no question bank.')
+        if(['penalty','penalties','penaltyshootout','tizenegyes','tizenegyesparbaj'].includes(t))error('Penalty shootout has no question bank.')
         if(['rps','rockpaperscissors','kopapirollo'].includes(t))error('Rock, paper, scissors has no question bank.')
         if(['physical','task','feladat','helysziniproba'].includes(t))return ['physical',q]
         if(['charades','mime','acting','activity','mutogatas'].includes(t))return ['charades',q,undefined]
@@ -2856,6 +3092,9 @@ const Hungarian={
   "Every human player needs a photo before starting.": "Indítás előtt minden játékosnak fényképet kell megadnia.",
   "Tic-tac-toe": "Amőba (3×3)",
   "Tic-tac-toe has no question bank.": "Az amőbához nincs kérdéstár.",
+  "Penalty shootout": "Tizenegyespárbaj",
+  "Penalty shootout has no question bank.": "A tizenegyespárbajhoz nincs kérdéstár.",
+  "Too late or already chosen. Wait for the next kick.": "Elkéstél vagy már választottál. Várd meg a következő rúgást!",
   "Wait for your tic-tac-toe turn.": "Várd meg, amíg te következel az amőbában!",
   "The game has already started.": "A játék már elindult.",
   "Another team decides": "Egy másik csapat dönt",
@@ -2863,6 +3102,264 @@ const Hungarian={
   "Choose one of the two players.": "Válassz a két játékos közül!",
   "Choose an empty square.": "Válassz egy üres mezőt!"
 }
+
+</script>
+<script>
+// Turns a finger's path into a shot or a dive. A path is a list of {x,y,t}: pixels and milliseconds.
+// view: {ball, toGoal(px,py), ground, height} comes from the scene the finger draws on.
+const Swipe=((P)=>{
+  function measure(path){
+    if(!path||path.length<2)return null
+    // Resting the finger before the flick does not make it slower.
+    const first=path[0]
+    let from=path.findIndex(p=>Math.hypot(p.x-first.x,p.y-first.y)>8)
+    if(from<1)return null
+    from--
+    const a=path[from],b=path[path.length-1]
+    let length=0,bow=0
+    const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)
+    if(n<30)return null
+    for(let i=from+1;i<path.length;i++){
+      const p=path[i],q=path[i-1]
+      length+=Math.hypot(p.x-q.x,p.y-q.y)
+      const off=((p.x-a.x)*dy-(p.y-a.y)*dx)/n
+      if(Math.abs(off)>Math.abs(bow))bow=off
+    }
+    return {a,b,dx,dy,n,length,bow,time:Math.max(16,b.t-a.t)}
+  }
+  // The shot goes where the finger went, as if it had started on the ball. Fast is hard, a curved path bends the ball.
+  function shot(path,view){
+    const m=measure(path)
+    if(!m||m.dy>-30)return null
+    let x=view.ball.x+m.dx,y=view.ball.y+m.dy
+    // A short flick: follow its direction along the grass to the goal line.
+    if(y>view.ground){const k=(view.ground-view.ball.y)/m.dy;x=view.ball.x+m.dx*k;y=view.ground}
+    const goal=view.toGoal(x,y),speed=m.length/view.height/(m.time/1000)
+    return {x:P.clamp(goal.x,-8,8),y:P.clamp(goal.y,P.BALL,6),power:P.clamp((speed-.7)/3.3,0,1),
+      // Moving up the screen, a bow to the right is negative here.
+      curl:P.clamp(-m.bow/m.n/.25,-1,1)}
+  }
+  // The goalkeeper's hands go as far as the finger went, from the middle of the goal. A tap means: stay there.
+  function dive(path,view){
+    const m=measure(path)
+    if(!m)return {x:0,y:1.1}
+    const o=view.toGoal(0,0),e=view.toGoal(m.dx,m.dy)
+    return P.reach((e.x-o.x)*1.25,1.1+(e.y-o.y)*1.25)
+  }
+  return {shot,dive}
+})(typeof require==='function'?require('./pitch'):Pitch)
+if(typeof module!=='undefined')module.exports=Swipe
+
+</script>
+<script>
+// Draws the penalty on a canvas. The phones and the projector use the same picture.
+// It holds no rules: the server says what happened, the scene lets it play out.
+function Scene(canvas,{big=false}={}){
+  const NAVY='#0c1a2b'
+  let COLORS=['#ffd23c','#ff5a4e']                              // Shirts, for player 0 and 1
+  const P=Pitch,g=canvas.getContext('2d'),FAR=big?19:15          // Distance from the camera to the goal
+  let W=0,H=0,f=1,ground=0,tall=1,game=null,fate=null,times={},hit=null,crowd=[],trail=null,mark=null,balls=[]
+  function size(){
+    const r=Math.min(2,window.devicePixelRatio||1)
+    W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*r;canvas.height=H*r;g.setTransform(r,0,0,r,0,0)
+    f=Math.min((big?.6:.9)*W/7.5,(big?.36:.3)*H/2.6)*FAR
+    ground=H*(big?.6:.52)
+    // The camera is as high as it takes to put the ball near the bottom of the picture.
+    tall=H*(big?.26:.3)/(f*(1/(FAR-P.SPOT)-1/FAR))
+    crowd=Array.from({length:900},()=>[Math.random(),Math.random(),Math.random()])
+  }
+  const scale=z=>f/(FAR-z)
+  const at=(x,y,z=0)=>{const k=scale(z);return [W/2+x*k,ground-f*tall/FAR+(tall-y)*k]}
+  // What a finger needs to know, see swipe.js.
+  const view=()=>{
+    const [x,y]=at(0,P.BALL,P.SPOT),k=scale(0)
+    return {ball:{x,y},ground:at(0,0)[1],height:H,toGoal:(px,py)=>({x:(px-W/2)/k,y:(ground-py)/k})}
+  }
+  function poly(...points){g.beginPath();points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p))}
+  function line(a,b,width,color){g.strokeStyle=color;g.lineWidth=width;poly(a,b);g.stroke()}
+
+  function stadium(){
+    const horizon=ground-f*tall/FAR,top=Math.min(ground-f*3.6/FAR,at(0,0,-14)[1])
+    const sky=g.createLinearGradient(0,0,0,top);sky.addColorStop(0,'#081423');sky.addColorStop(1,'#17324d')
+    g.fillStyle=sky;g.fillRect(0,0,W,H)
+    // The crowd, a wall of small heads that jumps at a goal.
+    const from=Math.max(0,top-H*.3),party=fate==='goal'?1:0,now=performance.now()/90
+    g.fillStyle='#0f2238';g.fillRect(0,from,W,top-from)
+    const shades=['#37536f','#2a4259','#4d6a86',COLORS[0]+'99',COLORS[1]+'99','#c9d6e2aa'],d=big?W/260:W/120
+    for(const [x,y,c] of crowd){g.fillStyle=shades[c*shades.length|0];g.fillRect(x*W,from+y*(top-from)-party*Math.abs(Math.sin(now+c*40))*d*1.5,d,d)}
+    g.fillStyle='#0a1828';g.fillRect(0,top-H*.03,W,H*.03)
+    // Mown stripes run across the pitch.
+    const grass=(z0,z1,color)=>{const a=z0===null?top:at(0,0,z0)[1],b=Math.min(H,at(0,0,z1)[1]);if(b>a){g.fillStyle=color;g.fillRect(0,a,W,b-a+1)}}
+    grass(null,-3,'#1c7a3e')
+    for(let z=-3,i=0;z<FAR-.6;z+=2,i++)grass(z,Math.min(z+2,FAR-.5),i%2?'#1c7a3e':'#239049')
+    const b=at(0,0,FAR-.5)[1];if(b<H){g.fillStyle='#239049';g.fillRect(0,b,W,H-b)}
+    const w=Math.max(1.5,scale(0)*.09),white='#ffffffd0'
+    line([0,ground],[W,ground],w,white)
+    poly(at(-9.16,0),at(-9.16,0,5.5),at(9.16,0,5.5),at(9.16,0));g.strokeStyle=white;g.lineWidth=w*1.2;g.stroke()
+    const [x,y]=at(0,0,P.SPOT),r=scale(P.SPOT)*.11;g.fillStyle='#ffffffb0';g.beginPath();g.ellipse(x,y,r*1.3,r*.45,0,0,7);g.fill()
+  }
+  function net(){
+    const deep=-1.7,h=P.HALF,t=P.BAR,shake=fate==='goal'&&hit?Math.max(0,1-hit.ms/700):0
+    const bulge=(x,y)=>{if(!shake)return 0;const d=Math.hypot(x-hit.x,y-hit.y);return -Math.exp(-d*d*1.4)*.9*shake}
+    g.strokeStyle='#ffffff48';g.lineWidth=Math.max(.7,scale(0)*.018)
+    const back=(x,y)=>at(x,y,deep*(1-y/t*.45)+bulge(x,y))
+    for(let i=0;i<=22;i++){const x=-h+2*h*i/22;poly(...Array.from({length:9},(_,k)=>back(x,t*k/8)));g.stroke();poly(at(x,t),back(x,t));g.stroke()}
+    for(let k=0;k<=8;k++){
+      const y=t*k/8;poly(...Array.from({length:23},(_,i)=>back(-h+2*h*i/22,y)));g.stroke()
+      for(const x of [-h,h]){poly(at(x,y),back(x,y));g.stroke()}
+    }
+    for(const x of [-h,h])for(let i=1;i<4;i++){const u=i/4;poly(at(x,0,deep*u),at(x,t,deep*.55*u));g.stroke()}
+  }
+  function frame(){
+    const w=scale(0)*P.POST*2,x=P.HALF+P.POST,y=P.BAR+P.POST
+    g.lineCap='round';g.lineJoin='round'
+    poly(at(-x,0),at(-x,y),at(x,y),at(x,0));g.strokeStyle='#b9c6d0';g.lineWidth=w*1.25;g.stroke();g.strokeStyle='#fff';g.lineWidth=w*.85;g.stroke()
+  }
+  function shadow(x,z,r){const [a,b]=at(x,0,z),k=scale(z);g.fillStyle='#00000045';g.beginPath();g.ellipse(a,b,r*k,r*k*.28,0,0,7);g.fill()}
+  // A player from joints, in metres. Arms and legs are thick lines.
+  function person(j,z,shirt,shorts,gloves){
+    const k=scale(z),q=p=>at(p.x,p.y,z)
+    g.lineCap='round';g.lineJoin='round'
+    const limb=(pts,w,color)=>{poly(...pts.map(q));g.strokeStyle=color;g.lineWidth=w*k;g.stroke()}
+    for(const l of j.legs){limb(l,.15,'#e0ac85');limb([l[0],{x:l[0].x+(l[1].x-l[0].x)*.75,y:l[0].y+(l[1].y-l[0].y)*.75}],.21,shorts);limb([{x:(l[1].x+l[2].x)/2,y:(l[1].y+l[2].y)/2},l[2]],.15,shirt);limb([l[2],{x:l[2].x+.05,y:l[2].y}],.13,'#101820')}
+    limb([j.hips,j.chest],.38,shirt)
+    for(const a of j.arms){limb(a,.12,'#e0ac85');limb([a[0],a[1]],.16,shirt);if(gloves){const [x,y]=q(a[2]);g.fillStyle='#fff';g.beginPath();g.arc(x,y,.13*k,0,7);g.fill()}}
+    const [x,y]=q(j.head);g.fillStyle='#e0ac85';g.beginPath();g.arc(x,y,.135*k,0,7);g.fill()
+    g.fillStyle='#3a2417';g.beginPath();g.arc(x,y-.02*k,.14*k,Math.PI*(gloves?1.05:.8),Math.PI*(gloves?1.95:2.2));g.fill()
+  }
+  const mid=(a,b,side,bend)=>{const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)||1;return {x:(a.x+b.x)/2-dy/n*bend*side,y:(a.y+b.y)/2+dx/n*bend*side}}
+  function keeper(now){
+    const dive=game&&game.dive,ms=dive?Math.max(0,now-times.dive):0,p=P.keeper(dive,ms),far=dive?Math.min(1,ms/200):0
+    // Before the dive the goalkeeper bounces on the spot. Only for show.
+    const idle=!far&&game&&game.phase!=='result'?Math.sin(now/170)*.035:0
+    const ax=p.hands.x-p.hips.x,ay=p.hands.y-p.hips.y,n=Math.hypot(ax,ay)
+    const ux=far?ax/(n||1):0,uy=far?ay/(n||1):1,s=(v,d,o)=>({x:p.hips.x+ux*d*far+uy*o,y:v+idle})
+    const chest=far?{x:p.hips.x+ux*.5*far,y:p.hips.y+(uy*far+(1-far))*.5+idle}:s(p.hips.y+.5,0,0)
+    const head=far?{x:p.hips.x+ux*.76*far,y:p.hips.y+(uy*far+(1-far))*.8+idle}:s(p.hips.y+.84,0,0)
+    const spread=1-far
+    const hand=o=>({x:p.hands.x+o*(.52*spread+.1),y:p.hands.y+idle+far*o*.06})
+    const foot=o=>({x:p.feet.x+o*(.26*spread+.1),y:p.feet.y+far*(o>0?.12:0)})
+    const hips={x:p.hips.x,y:p.hips.y+idle}
+    shadow((p.hands.x+p.feet.x)/2,0,.5+far*.5)
+    person({hips,chest,head,
+      legs:[-1,1].map(o=>[{x:hips.x+o*.09,y:hips.y},mid(hips,foot(o),-o,.09),foot(o)]),
+      arms:[-1,1].map(o=>{const a={x:chest.x+o*.2*spread+o*.05,y:chest.y},h=hand(o);return [a,mid(a,h,o*(o>0?-1:-1),.1*spread),h]})},
+      0,COLORS[game?1-game.kicker:1],NAVY,true)
+  }
+  // Only on the projector: on a phone the kicker would stand in the way of the finger.
+  function kicker(now){
+    if(!game)return
+    const running=!!game.kick
+    const u=running?P.clamp((now-times.run)/P.RUN,0,1):0,after=running?P.clamp((now-times.run-P.RUN)/350,0,1):0
+    // Out of the picture once the ball is on its way: everybody wants to see the goal.
+    if(after>=1)return
+    g.save();g.globalAlpha=1-after
+    const x=-3+2.45*u,z=P.SPOT+2.6-2.4*u,step=Math.sin(u*Math.PI*3.4),swing=u>.8?(u-.8)*5:0
+    const hips={x,y:.93+Math.abs(step)*.03},chest={x:x+.05+u*.05,y:1.45},head={x:x+.08+u*.05,y:1.76}
+    const kickFoot={x:x+.12+.3*swing*(1-after)+.25*after,y:.06+(u>.6?.35*(1-swing):Math.max(0,step)*.25)*(1-after)+.5*after*(1-after)*2}
+    shadow(x,z,.4)
+    person({hips,chest,head,
+      legs:[[{x:x-.08,y:hips.y},{x:x-.1,y:.5},{x:x-.12-step*.08*(1-u),y:.05+Math.max(0,-step)*.22*(1-u)}],[{x:x+.08,y:hips.y},{x:(x+.1+kickFoot.x)/2+.05,y:.5+swing*.08},kickFoot]],
+      arms:[[{x:x-.18,y:1.42},{x:x-.4-u*.08,y:1.2},{x:x-.42-u*.2-step*.08,y:.95+u*.3}],[{x:x+.24,y:1.42},{x:x+.4,y:1.18},{x:x+.42+step*.08,y:.93}]]},
+      z,COLORS[game.kicker],NAVY,false)
+    g.restore()
+  }
+  function where(now){
+    if(!game||!game.kick)return {x:0,y:P.BALL,z:P.SPOT,roll:0}
+    const ms=now-times.fly,T=P.flight(game.kick.power),e=ms-T,t=Math.max(0,e)/1000,k=game.kick
+    if(e<=0)return {...P.ball(k,Math.max(0,ms)),roll:Math.max(0,ms)/60}
+    fate=game.fate
+    hit={x:k.x,y:k.y,ms:e}
+    const fall=(v)=>{const y=k.y+v*t-4.9*t*t;return y>P.BALL?y:P.BALL}
+    const roll=T/60+t*5
+    if(fate==='goal')return {x:k.x*(1-.03*Math.min(1,t*4)),y:fall(0),z:-Math.min(1.35,t*13),roll}
+    if(fate==='wide')return {x:k.x*(1+t*.9),y:k.y>P.BAR?k.y+t*2:fall(1),z:-t*13,roll}
+    const side=Math.sign(k.x)||1,back=fate==='post'?1:.55
+    return {x:k.x+(fate==='post'?-side*.8:side*1.3)*Math.min(t,1.6),y:fall(1.4),z:Math.min(8,t*7*back),roll}
+  }
+  function drawBall(b){
+    if(b.z>=FAR-1)return
+    const k=scale(b.z),[x,y]=at(b.x,b.y,b.z),r=Math.max(2.5,P.BALL*k*(big?1.25:1.1))
+    if(b.z>-3)shadow(b.x,b.z,.13)
+    g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.fill()
+    g.save();g.clip();g.fillStyle='#1a2733'
+    for(let i=0;i<6;i++){const a=b.roll*.5+i*1.257,c=i<5?.82:0;g.beginPath();g.arc(x+Math.cos(a)*r*c,y+Math.sin(a)*r*c,r*.27,0,7);g.fill()}
+    g.restore();g.strokeStyle='#0003';g.lineWidth=1;g.beginPath();g.arc(x,y,r,0,7);g.stroke()
+  }
+  function draw(now=performance.now()){
+    if(!W||canvas.clientWidth!==W||canvas.clientHeight!==H)size()
+    if(!W)return
+    hit=fate=null
+    const b=where(now)
+    stadium()
+    net()
+    if(b.z<0)drawBall(b)
+    frame();keeper(now)
+    if(b.z>=0){
+      if(b.z<P.SPOT&&!fate){
+        balls.push(at(b.x,b.y,b.z));if(balls.length>9)balls.shift()
+        balls.forEach((p,i)=>{g.fillStyle=`rgba(255,255,255,${i*.03})`;g.beginPath();g.arc(...p,Math.max(2,P.BALL*scale(b.z)*i/9),0,7);g.fill()})
+      }else balls=[]
+      drawBall(b)
+    }
+    if(big)kicker(now)
+    // A player's own secret choice, only on their own phone.
+    if(mark){
+      const [x,y]=at(mark.x,mark.y),r=scale(0)*.32
+      g.strokeStyle='#fff';g.lineWidth=3;g.setLineDash([7,6]);g.beginPath();g.arc(x,y,r,0,7);g.stroke();g.setLineDash([])
+      g.fillStyle='#ffffff40';g.fill()
+    }
+    if(trail&&trail.length>1){
+      g.lineCap=g.lineJoin='round';g.strokeStyle='#ffffffb0';g.lineWidth=6;poly(...trail.map(p=>[p.x,p.y]));g.stroke()
+    }
+  }
+  // News from the server says how long ago things began, so the clocks need not agree.
+  function show(next,colors){
+    if(colors)COLORS=colors
+    game=next
+    if(!game)return
+    const now=performance.now()
+    // Small differences are only the network. Following them would make the ball stutter.
+    const set=(k,v)=>{if(!(Math.abs(times[k]-v)<120))times[k]=v}
+    if(!game.kick){times={};return}
+    const start=now-game.ago,struck=game.phase==='run'?start+P.RUN:game.phase==='fly'?start:start-P.flight(game.kick.power)
+    set('fly',struck);times.run=times.fly-P.RUN
+    if(game.dive)times.dive=times.fly+P.flight(game.kick.power)-P.diving(game.dive)
+  }
+  return {show,draw,view,finger:t=>{trail=t},mark:m=>{mark=m}}
+}
+
+</script>
+<script>
+'use strict'
+// Small made-up sounds. A page may only make noise after somebody tapped it.
+const Sound=(()=>{
+  let a=null
+  // shared: an audio context the page already has.
+  function on(shared){if(shared){a=shared;return}const A=window.AudioContext||window.webkitAudioContext;if(A&&!a)a=new A();a?.resume()}
+  function noise(len,freq,vol,q=1,attack=0){
+    if(!a)return
+    const n=a.sampleRate*len|0,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0)
+    for(let i=0;i<n;i++){const t=i/n;d[i]=(Math.random()*2-1)*(t<attack?t/attack:(1-(t-attack)/(1-attack))**2)}
+    const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain()
+    s.buffer=b;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=vol
+    s.connect(f);f.connect(g);g.connect(a.destination);s.start()
+  }
+  function tone(type,from,to,len,vol,wait=0){
+    if(!a)return
+    const t=a.currentTime+wait,o=a.createOscillator(),g=a.createGain()
+    o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len)
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len)
+    o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+len)
+  }
+  return {on,
+    whistle(){tone('square',2300,2250,.28,.05);tone('square',2370,2320,.28,.05)},
+    kick(){tone('sine',170,45,.16,.8);noise(.06,1800,.4)},
+    goal(){noise(.35,3200,.25);noise(2.4,900,.9,.6,.12)},
+    save(){tone('sine',120,60,.14,.7);noise(1.4,500,.6,.7,.15)},
+    post(){tone('triangle',620,590,.5,.5);tone('triangle',1410,1380,.35,.2);noise(1.3,450,.5,.7,.2)},
+    wide(){noise(1.4,400,.5,.7,.25)},late(){noise(1.2,400,.4,.7,.25)}}
+})()
 
 </script>
 <script>
@@ -2874,7 +3371,7 @@ const offline=location.protocol==='file:'||window.PRACTICE
 const admin=offline||location.pathname==='/host'
 let projectorOnly=location.pathname==='/board',phone=!admin&&!projectorOnly
 const stage=$('#root'),overlay=$('#overlay')
-const types={verdict:'Another team decides',ttt:'Tic-tac-toe',choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room',charades:'Charades · team race'}
+const types={verdict:'Another team decides',ttt:'Tic-tac-toe',penalty:'Penalty shootout',choose:'Defender’s choice',text:'Short answer',quiz:'Knowledge quiz',rps:'Rock · Paper · Scissors',math:'Mental math',history:'History',estimate:'Closest guess',physical:'In the room',charades:'Charades · team race'}
 const esc=x=>String(x??'').replace(/[<>"&']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))
 const art=(t,n=30)=>frame(item(t),n)
 const btn=(a,t,cls='',attrs='')=>`<button type="button" class="${cls}" data-do="${a}" ${attrs}>${t}</button>`
@@ -3177,14 +3674,18 @@ function fallbackMessage(d){
 function projectedDuel(live=s.duel){
   const d=live||s.outcome
   const side=(id,attacking)=>{
-    const p=player(id),locked=live?.locked.includes(id)
+    const p=player(id),locked=live?.locked.includes(id),done=live?.shootout&&live.shootout.phase!=='aim'
     let state=locked?tr('Locked in'):tr(attacking?'Attacker':'Defender')
+    if(live&&d.shootout){
+      const kicks=d.shootout.kicker===(attacking?0:1)
+      if(d.shootout.phase!=='aim'||!locked)state=kicks?localize('Kicks','Rúg'):localize('Keeps goal','Véd')
+    }
     if(!live)state=d.winner==null?localize('No move','Helyben marad'):d.winner===id?localize('Winner','Győztes'):localize('Back to base','Vissza a rajthoz')
     const hand=d.hands?tr(['Rock','Paper','Scissors'][d.hands[attacking?0:1]]):''
     return `<section class="fighter ${!live&&d.winner===id?'champion':''}" style="--team:${colors[p.team]}">
       <div class="fighterFace">${person(p,196)}</div>
       <h2>${esc(p.name)}</h2>${s.cfg.teams?teamText(p.team):''}
-      <strong class="status ${locked?'locked':''}">${locked?icon('tick',22):''}${state}</strong>${hand?`<b class="hand">${hand}</b>`:''}
+      <strong class="status ${locked&&!done?'locked':''}">${locked&&!done?icon('tick',22):''}${state}</strong>${hand?`<b class="hand">${hand}</b>`:''}
     </section>`
   }
   let center=''
@@ -3202,16 +3703,17 @@ function projectedDuel(live=s.duel){
     if(d.tippedTeams&&s.cfg.crowd)center+=`<div class="crowdBar">${d.lastCall?`<b>${localize('Last chance for the other teams!','Utolsó esély a többi csapatnak!')}</b>`:localize('Every team can answer!','Minden csapat válaszolhat!')} ${d.tippedTeams.map(t=>`<span>${icon('tick',18)}${teamText(t)}</span>`).join('')}</div>`
     if(d.type==='verdict')center=`${solutionText(d)}<div class="showQuestion">${verdictTitle(d)}</div><div class="showHint">${localize('Votes','Szavazatok')} · ${d.voted} / ${d.judges}</div>`
     if(d.type==='ttt')center=ticBoard(d)
+    if(d.shootout)center=kickBoard(d)
   }else{
     const r=s.result?.id===d.id?s.result:null
     center=`<div class="showQuestion">${d.winner?esc(player(d.winner).name)+' '+tr('wins!'):localize('No winner','Nincs győztes')}</div>
-      <div class="showReason">${esc(eventText(d))}</div>${d.type==='ttt'?ticBoard(d):''}
+      <div class="showReason">${esc(eventText(d))}</div>${d.type==='ttt'?ticBoard(d):''}${d.shootout?kickScore(d):''}
       ${r?`<div class="showSolution"><small>${tr('Correct answer')}</small><strong>${esc(localize(r.correct,r.correctHU))}</strong></div>`:''}
       <div class="showHint">${d.loser?esc(player(d.loser).name)+localize(' returns to base.',' visszakerül a rajthoz.'):localize('Both stay put.','Mindketten a helyükön maradnak.')}</div>`
   }
   return `<main class="showdown" style="--left:${colors[player(d.a).team]};--right:${colors[player(d.b).team]}">
-    <div class="showHeading">${icon('swords',38)}${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}${live?(s.paused?`<b>${tr('Paused')}</b>`:clock(live.ms,live.id)):''}</div>
-    <div class="showStage">${side(d.a,true)}<section class="showContent" role="status">${center}</section>${side(d.b,false)}</div>
+    <div class="showHeading">${icon('swords',38)}${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}${live?(s.paused?`<b>${tr('Paused')}</b>`:`<span class="${live.shootout&&live.shootout.phase!=='aim'?'noClock':''}">${clock(live.ms,live.id)}</span>`):''}</div>
+    <div class="showStage ${live?.shootout?'pitchStage':''}">${side(d.a,true)}<section class="showContent" role="status">${center}</section>${side(d.b,false)}</div>
     ${live?'':`<div class="returnProgress" aria-hidden="true"></div>`}
   </main>`
 }
@@ -3224,6 +3726,103 @@ function ticBoard(d,p=null){
     <div class="ticGrid" aria-label="${tr('Tic-tac-toe')}">${d.grid.map((v,i)=>btn('tic:'+i,v===null?'':v===d.x?'X':'O','ticCell',`${canPlay&&v===null?'':'disabled'} aria-label="${localize('Row','Sor')} ${Math.floor(i/3)+1}, ${localize('column','oszlop')} ${i%3+1}: ${v===null?localize('empty','üres'):v===d.x?'X':'O'}"`)).join('')}</div></section>`
 }
 
+// ---------- Penalty shootout ----------
+// The server decides; the scene in penalty/public draws. Pages are rebuilt with every packet, so each duel
+// keeps one canvas that moves into the new page.
+const pitches=new Map()
+let swipe=null,kickLoop=false
+function kickScore(d){
+  const g=d.shootout
+  return `<div class="kickScore">${[d.a,d.b].map((id,i)=>{
+    const p=player(id),marks=g.marks[i],n=marks.filter(Boolean).length
+    return `<div class="${g.phase&&g.kicker===i?'kicks':''}" style="--team:${colors[p.team]}" aria-label="${esc(p.name)}: ${n}"><b>${esc(p.name)}</b><span>${Array.from({length:g.kicks},(_,k)=>`<i class="${marks[k]===undefined?'':marks[k]?'in':'out'}"></i>`).join('')}</span><strong>${n}</strong></div>`
+  }).join('')}</div>`
+}
+// p: the player who acts on this screen, if any.
+function kickTip(d,p){
+  const g=d.shootout,both=[d.a,d.b].map(player),kicker=both[g.kicker],keeper=both[1-g.kicker]
+  const name=x=>esc(x.name),duty=()=>localize(`${name(kicker)} kicks, ${name(keeper)} keeps goal`,`${name(kicker)} rúg, ${name(keeper)} véd`)
+  if(s.paused||!['set','aim'].includes(g.phase))return ''
+  if(g.phase==='set')return p&&phone?p===kicker?localize('You kick','Te rúgsz'):localize('You keep goal','Te védesz'):duty()
+  const left=both.filter(x=>!d.locked.includes(x.id)),time=projectorOnly?'':clock(d.ms,d.id) // The projector has it in the heading.
+  if(!p||p.auto||d.locked.includes(p.id))return left.length>1?duty()+' '+time:localize('Waiting for ','Várunk rá: ')+left.map(name).join('')+' '+time
+  const how=p===kicker?localize('Swipe up to shoot','Húzd felfelé, és lőj!'):localize('Swipe to dive','Húzd arra, amerre vetődsz!')
+  if(phone)return `<b>${how}</b> ${time}`
+  const other=p===kicker?keeper:kicker
+  return `<b>${name(p)} · ${how}</b> ${time}${other.kind==='local'&&!other.auto?`<small>${localize(name(other)+', look away!',name(other)+', ne less ide!')}</small>`:''}`
+}
+function kickBoard(d,p=null){
+  const g=d.shootout,words={goal:localize('GOAL!','GÓL!'),save:localize('Saved!','Kivédve!'),post:localize('Off the post!','Kapufa!'),wide:localize('Wide!','Mellé!'),late:localize('Too slow!','Lejárt az idő!')}
+  return `<section class="kickBoard" aria-label="${tr('Penalty shootout')}"><div class="pitch ${p?'mine':''}" data-pitch="${d.id}"></div>${kickScore(d)}
+    <div class="kickWord ${g.result||''}" role="status">${g.phase==='result'?words[g.result]:''}</div><p class="kickTip">${kickTip(d,p)}</p></section>`
+}
+// Puts the canvases into the page that was just built.
+function mountPitches(){
+  const slots=[...document.querySelectorAll('[data-pitch]')],open=new Set(slots.map(n=>+n.dataset.pitch))
+  for(const id of pitches.keys())if(!open.has(id))pitches.delete(id)
+  for(const slot of slots){
+    const id=+slot.dataset.pitch,d=s.duels.find(x=>x.id===id),g=d.shootout,beat=g.phase+g.marks.map(m=>m.length)
+    let it=pitches.get(id)
+    if(!it||it.big!==projectorOnly){
+      const canvas=document.createElement('canvas')
+      it={canvas,scene:Scene(canvas,{big:projectorOnly}),big:projectorOnly,beat};pitches.set(id,it)
+      canvas.addEventListener('pointerdown',e=>swipeStart(e,id,it))
+      canvas.addEventListener('pointermove',swipeMove)
+      for(const type of ['pointerup','pointercancel'])canvas.addEventListener(type,swipeEnd)
+    }
+    slot.append(it.canvas)
+    if(!['aim','run'].includes(g.phase))it.scene.mark(null)
+    it.scene.show(g,[d.a,d.b].map(i=>colors[player(i).team]))
+    if(s.paused)it.scene.draw(performance.now())
+    if(it.beat!==beat){it.beat=beat;kickSound(g)}
+  }
+  if(pitches.size&&!kickLoop){kickLoop=true;requestAnimationFrame(drawPitches)}
+}
+function drawPitches(now){
+  if(!pitches.size){kickLoop=false;return}
+  if(!s.paused)for(const it of pitches.values())it.scene.draw(now)
+  requestAnimationFrame(drawPitches)
+}
+function kickSound(g){
+  if(!audioCtx||muted)return
+  Sound.on(audioCtx)
+  if(g.phase==='aim')Sound.whistle()
+  if(g.phase==='fly')Sound.kick()
+  if(g.phase==='result')Sound[g.result]()
+}
+// Who may swipe on this screen now: the phone's own player, or whoever at the Mac has not chosen yet.
+function swiper(d){
+  if(d?.shootout?.phase!=='aim'||s.paused||projectorOnly)return null
+  const p=phone?player(s.me):duelActor(d)
+  return p&&!p.auto&&[d.a,d.b].includes(p.id)&&!d.locked.includes(p.id)?p:null
+}
+const swipePoint=(e,box)=>({x:e.clientX-box.left,y:e.clientY-box.top,t:e.timeStamp})
+function swipeStart(e,id,it){
+  if(swipe||!swiper(s.duels.find(d=>d.id===id)))return
+  e.preventDefault();try{it.canvas.setPointerCapture(e.pointerId)}catch{}
+  const box=it.canvas.getBoundingClientRect()
+  swipe={id,it,box,pointer:e.pointerId,path:[swipePoint(e,box)]};it.scene.finger(swipe.path)
+}
+function swipeMove(e){
+  if(swipe?.pointer!==e.pointerId)return
+  const all=e.getCoalescedEvents?.()||[]
+  swipe.path.push(...(all.length?all:[e]).map(x=>swipePoint(x,swipe.box)))
+}
+async function swipeEnd(e){
+  if(swipe?.pointer!==e.pointerId)return
+  const {id,it,path}=swipe,d=s.duels.find(x=>x.id===id),p=swiper(d);swipe=null
+  setTimeout(()=>{if(swipe?.it!==it)it.scene.finger(null)},250)
+  if(e.type==='pointercancel'||!p)return
+  const slot=p.id===d.a?0:1,shoots=slot===d.shootout.kicker,choice=Swipe[shoots?'shot':'dive'](path,it.scene.view())
+  if(!choice)return
+  // Two people at one Mac share this picture, so nothing gives the first choice away.
+  const shared=!phone&&[d.a,d.b].map(player).every(x=>x.kind==='local'&&!x.auto)
+  if(!shared)it.scene.mark(choice)
+  selectedDuel=id
+  const sent=await act({op:'answer',value:{op:shoots?'shoot':'dive',...choice}})
+  selectedDuel=null
+  if(!sent)it.scene.mark(null)
+}
 function tieNotice(d){
   if(d.tiebreak&&d.tie===undefined)return `<div class="showSolution" role="status"><b>${d.tiebreak==='bothWrong'?localize('Both answers were wrong','Mindkét válasz hibás'):d.tiebreak==='split'?localize('The judging team could not agree','A döntő csapat nem jutott egyességre'):tr('Tie')}</b><small>${localize('Rock, paper, scissors decides the winner.','Kő, papír, olló dönti el a győztest.')}</small></div>`
   if(d.type!=='rps'||d.tie===undefined)return ''
@@ -3235,6 +3834,11 @@ function duelBox(p,d=s.duel){
   const a=player(d.a),b=player(d.b),mine=p&&!p.auto&&[d.a,d.b].includes(p.id)
   const head=`<div class="spread"><h3>${icon('swords')} ${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}</h3>${clock(d.ms,d.id)}</div>
     <div class="versus">${[a,b].map(x=>`<div>${person(x,56)}<b>${esc(x.name)}</b>${s.cfg.teams?teamText(x.team):''}<small>${d.locked.includes(x.id)?tr('Locked in'):x===b?tr('Defender'):tr('Attacker')}</small></div>`).join(`<em>VS</em>`)}</div>`
+  if(d.shootout){
+    // On a phone the whole screen is the pitch, so there is room to swipe.
+    if(phone&&mine)return `<div class="duel kickBox full" data-duel="${d.id}">${kickBoard(d,p)}</div>`
+    return `<div class="duel kickBox" data-duel="${d.id}"><h3>${icon('swords')} ${contestName(d.type)}</h3>${kickBoard(d,mine?p:null)}</div>`
+  }
   if(d.type==='ttt')return `<div class="duel" data-duel="${d.id}">${head}${ticBoard(d,p)}</div>`
   if(d.type==='choose'){
     const canPick=mine&&p.id===b.id&&d.categories
@@ -3573,6 +4177,7 @@ function render(){
     if(old.focus){n.focus();if(old.caret!=null)n.setSelectionRange(old.caret,old.caret);refocused=true}
   }
   if(editing&&!refocused&&!phone)$('#guess input')?.focus()
+  mountPitches()
   updateClock()
 }
 function modal(title,content,cls=''){
@@ -3742,7 +4347,7 @@ function questionPreview([type,prompt,value,hu]){
 }
 const promptKey=q=>q[1].split('||')[0].trim().toLowerCase()
 function previewImport(bank){
-  if(!Array.isArray(bank)||!bank.length||bank.length>500||bank.some(q=>!Array.isArray(q)||!Hex.contests.includes(q[0])||['rps','ttt'].includes(q[0])||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–500 valid questions.')
+  if(!Array.isArray(bank)||!bank.length||bank.length>500||bank.some(q=>!Array.isArray(q)||!Hex.contests.includes(q[0])||Hex.builtIn.includes(q[0])||typeof q[1]!=='string'||!q[1].trim()))throw Error('Select 1–500 valid questions.')
   const rows=bank.map(QuizCSV.split)
   reviewImport([{name:importName||'',lang:rows.some(q=>q[3])?'both':language,bank:rows}])
 }
@@ -3851,13 +4456,13 @@ function sumOptions(){
 function gameSwitches(){
   const active=libraryDraft?libraryDraft.filter(b=>b.enabled&&!b.category).flatMap((b)=>b===libraryDraft[bankIndex]?bankDraft:b.bank):bankDraft
   const count=t=>active.filter(q=>q[0]===t).length
-  const offered=Hex.contests.filter(t=>enabledDraft.has(t)&&(t==='rps'||t==='ttt'||t==='math'||count(t)))
+  const offered=Hex.contests.filter(t=>enabledDraft.has(t)&&(Hex.builtIn.includes(t)||t==='math'||count(t)))
   const categories=(libraryDraft||[]).filter(b=>b.category)
   const customCount=categories.filter(b=>b.enabled&&b.bank.length).length
   return `<div class="spread"><h3>${localize('Duel games','Párbajjátékok')}</h3><span class="gameCount">${offered.length+customCount} / ${Hex.contests.length+categories.length}</span></div>
     <div class="seg presets">${btn('preset:all',localize('All','Mind'))}${btn('preset:knowledge',localize('Knowledge only','Csak tudás'))}${btn('preset:none',localize('Off','Ki'))}</div>
     ${Hex.contests.map(t=>{
-      const n=count(t),note=['rps','ttt'].includes(t)?localize('Built in','Beépített'):t==='math'&&!n?localize('Generated','Generált'):
+      const n=count(t),note=Hex.builtIn.includes(t)?localize('Built in','Beépített'):t==='math'&&!n?localize('Generated','Generált'):
         !n?localize('Add a prompt to use','Nincs feladat'):t==='physical'?n+localize(' · Host judges',' · A játékvezető dönt'):t==='charades'?n+localize(' · Teammates guess',' · Csapattársak tippelnek'):n+localize(' questions',' kérdés')
       return `<label class="check gameSwitch"><span>${tr(types[t])}<small>${note}</small></span><input type="checkbox" role="switch" aria-label="${tr(types[t])}" data-contest="${t}" ${enabledDraft.has(t)?'checked':''}></label>${t==='math'&&!n&&enabledDraft.has(t)?sumOptions():''}`
     }).join('')}
@@ -3890,7 +4495,7 @@ function showBank(){
       <small>${localize('Select the files together or import their folder. Keep the same row order and answer columns in both languages.','Jelöld ki együtt a fájlokat, vagy importáld a mappájukat! A sorok sorrendje és a megoldások oszlopa egyezzen meg a két nyelvben.')}</small>
       <small>${localize('Import any subject, including math. Your math questions replace generated sums while present. Rock, paper, scissors and tic-tac-toe need no question bank.','Bármilyen témát importálhatsz. Saját matekfeladatok esetén ezeket használjuk a generált példák helyett. A kő, papír, olló és az amőba nem igényel feladatokat.')}</small>
       <details class="compose"><summary>${tr('Add challenge')}</summary>
-      <form id="question">${picklist('kind',Hex.contests.filter(t=>!['rps','ttt'].includes(t)).map(t=>[t,tr(types[t])]),'estimate')}
+      <form id="question">${picklist('kind',Hex.contests.filter(t=>!Hex.builtIn.includes(t)).map(t=>[t,tr(types[t])]),'estimate')}
         <small>${localize('Bilingual fields use English || Magyar. Enter a number only once.','Kétnyelvű mezőkben az English || Magyar mintát kövesd. Számot elég egyszer megadni.')}</small>
         <input required name="prompt" maxlength="364" placeholder="${tr('Write a question or task')}">
         <div id="options" hidden>${[tr('Correct answer'),tr('Alternative 1'),tr('Alternative 2'),tr('Alternative 3')].map((txt,i)=>`<input name="option${i}" maxlength="244" placeholder="${txt}">`).join('')}</div>
@@ -4034,7 +4639,7 @@ async function handleButton(name,v){
     case 'bank':libraryDraft=JSON.parse(JSON.stringify(s.banks||[{id:'custom',name:'Custom challenges',enabled:true,bank:s.bank}]));bankIndex=0;bankDraft=libraryDraft[0].bank;enabledDraft=null;sumsDraft=null;showBank();break
     case 'selectBank':libraryDraft[bankIndex].bank=bankDraft;bankIndex=+v;bankDraft=libraryDraft[bankIndex].bank;showBank();break
     case 'preset':
-      enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&!['physical','rps','ttt','charades'].includes(t)))
+      enabledDraft=new Set(Hex.contests.filter(t=>v==='all'||v==='knowledge'&&![...Hex.builtIn,'physical','charades'].includes(t)))
       for(const b of libraryDraft.filter(b=>b.category))b.enabled=v==='all'||v==='knowledge'&&b.bank.every(q=>q[0]!=='physical')
       showBank();break
     case 'delete':bankDraft.splice(+v,1);showBank();break
@@ -4094,6 +4699,7 @@ document.addEventListener('click',e=>{
 function release(){
   clearTimeout(pressTimer)
   pressTimer=setTimeout(()=>{
+    if(swipe)return // Lifting the finger comes back here.
     pressing=false
     const waiting=renderPending;renderPending=null
     if(waiting)redraw(waiting.before)

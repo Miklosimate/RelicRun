@@ -18,6 +18,8 @@ function qrSVG(text){
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><path fill="white" d="M-4 -4H'+(n+4)+'V'+(n+4)+'H-4Z"/><path fill="#071829" d="'+d+'"/></svg>'
 }
 const staticFiles=new Map(['index.html','app.js','hex.js','art.js','csv.js','xlsx.full.min.js','locale.js','style.css'].map(f=>['/'+f,()=>fs.readFileSync(path.join(__dirname,'public',f))]))
+// The penalty shootout has its own folder and can also be played alone.
+for(const f of ['pitch.js','swipe.js','scene.js','sound.js'])staticFiles.set('/'+f,()=>fs.readFileSync(path.join(__dirname,'penalty','public',f)))
 function service(port=4173,ips=ipv4(),bankFile=null){
   const game=new Game(), hostKey=token(), sessions=new Map(), applicants=new Map(), listeners=new Set()
   if(bankFile&&fs.existsSync(bankFile)){

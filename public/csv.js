@@ -49,6 +49,7 @@ const QuizCSV=(()=>{
         const q=row[question],a=row[answer],t=clean(row[type]||'')
         if(!q)error('Missing question.')
         if(['ttt','tictactoe','amoba'].includes(t))error('Tic-tac-toe has no question bank.')
+        if(['penalty','penalties','penaltyshootout','tizenegyes','tizenegyesparbaj'].includes(t))error('Penalty shootout has no question bank.')
         if(['rps','rockpaperscissors','kopapirollo'].includes(t))error('Rock, paper, scissors has no question bank.')
         if(['physical','task','feladat','helysziniproba'].includes(t))return ['physical',q]
         if(['charades','mime','acting','activity','mutogatas'].includes(t))return ['charades',q,undefined]

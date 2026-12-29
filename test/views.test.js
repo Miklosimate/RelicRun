@@ -15,7 +15,7 @@ function sandbox(){
   return {nodes,run,context,dispatch:async(type,event)=>{for(const fn of listeners[type]||[])await fn(event)},main:()=>nodes['#root'].innerHTML}
 }
 test('lobby hides the map until setup and practice includes current sources and play controls',async()=>{
-  for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','sums.js','public/xlsx.full.min.js']){
+  for(const f of ['public/app.js','public/hex.js','public/csv.js','public/art.js','public/style.css','public/locale.js','game.js','map.js','sums.js','public/xlsx.full.min.js','penalty/penalty.js','penalty/public/pitch.js','penalty/public/swipe.js','penalty/public/scene.js','penalty/public/sound.js']){
     assert(html.includes(fs.readFileSync(__dirname+'/../'+f,'utf8')),'Rebuild practice file after changing '+f)
   }
   const b=sandbox()
@@ -356,7 +356,7 @@ test('host can save a knowledge-only preset and turn all games off from the chal
   const b=sandbox()
   b.run("practice.admin({op:'bank',banks:practice.banks.filter(b=>!b.category)});receive(practice.view(null,true))")
   await b.run("handleButton('bank')")
-  assert.equal((b.nodes['#overlay'].innerHTML.match(/data-contest=/g)||[]).length,9)
+  assert.equal((b.nodes['#overlay'].innerHTML.match(/data-contest=/g)||[]).length,10)
   assert.match(b.nodes['#overlay'].innerHTML,/readBank" multiple/)
   await b.run("handleButton('preset','knowledge')")
   await b.run("handleButton('saveBank')")
@@ -604,4 +604,15 @@ test('a bot step during a press waits for the release, so the host never loses a
   assert.doesNotMatch(b.main(),/admit:/)
   await b.dispatch('pointerup',{target});timers.at(-1)()
   assert.match(b.main(),/admit:/);assert.equal(b.run('pressing'),false)
+})
+test('penalty shootout gives a phone the whole screen, says who does what, and translates the projector',()=>{
+  const b=sandbox()
+  b.run(`practice.start();practice.duel=null;const [A,B]=[practice.p[0],practice.p[1]];A.team=0;B.team=1
+    practice.cfg.penalty=true;practice.contest(A,B,B.at);practice.challenge(A,B,'penalty',null,false,practice.duel.id);practice.duel.penalty.to('aim',Date.now())
+    s=practice.view(1);phone=true;render()`)
+  assert.match(b.main(),/kickBox full/);assert.match(b.main(),/Swipe up to shoot/);assert.match(b.main(),/data-pitch=/)
+  assert.equal((b.main().match(/<i class=""/g)||[]).length,6)
+  b.run('s=practice.view(2);render()');assert.match(b.main(),/Swipe to dive|Waiting for/)
+  b.run('phone=false;projectorOnly=true;s=practice.view();changeLanguage("hu")')
+  assert.match(b.main(),/Tizenegyespárbaj/);assert.match(b.main(),/rúg/)
 })

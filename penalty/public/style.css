@@ -1,0 +1,56 @@
+*{box-sizing:border-box}
+:root{--ink:#f4f8fb;--navy:#0c1a2b;--one:#ffd23c;--two:#ff5a4e;--dim:#b4c4d2;color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#081423;color:var(--ink);font:500 18px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;cursor:pointer;color:var(--navy);background:var(--one)}
+p{margin:0}
+
+/* Scoreboard, like the one in the corner of a match on TV */
+#score{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:grid;gap:3px;pointer-events:none}
+#score div{display:grid;grid-template-columns:minmax(4.5em,8.5em) auto 1.3em;align-items:center;gap:.6em;padding:.25em .6em;background:var(--navy);border-left:.35em solid var(--one)}
+#score .s1{border-color:var(--two)}
+#score .kicks{background:#1d3a59}
+#score b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#score strong{text-align:right;font-variant-numeric:tabular-nums}
+#score span{display:flex;gap:.3em;color:var(--dim)}
+#score i{width:.72em;height:.72em;border-radius:50%;border:2px solid #6d849a}
+#score .in{background:#43d675;border-color:#43d675}
+#score .out{border-color:var(--two);background:linear-gradient(45deg,transparent 42%,var(--two) 42% 58%,transparent 58%)}
+
+#big{position:fixed;left:0;right:0;text-align:center;font-weight:800;line-height:1;pointer-events:none;text-shadow:0 .04em 0 var(--navy),0 0 .5em #081423cc}
+#big.goal{color:var(--one)}
+#tip{position:fixed;left:0;right:0;text-align:center;font-weight:700;pointer-events:none;text-shadow:0 1px 3px #000a}
+
+/* Projector */
+.board #score{left:2.5vw;top:3vh;font-size:clamp(18px,1.9vw,38px)}
+.board #big{top:66vh;font-size:min(15vh,11vw)}
+.board #tip{bottom:3vh;font-size:clamp(20px,2.2vw,42px)}
+#code{position:fixed;right:2.5vw;top:3vh;display:grid;justify-items:center;gap:4px;padding:14px;background:var(--navy);border-radius:12px;text-align:center}
+#qr{width:min(25vh,15vw);display:block;border-radius:6px}
+#url{font-size:clamp(14px,1.25vw,26px)}
+#code span{color:var(--dim);font-size:clamp(13px,1vw,20px);max-width:15vw}
+.board:not([data-phase=lobby]) #code{padding:6px}
+.board:not([data-phase=lobby]) #qr{width:11vh}
+.board:not([data-phase=lobby]) :is(#url,#code span){display:none}
+#line{position:fixed;left:2.5vw;bottom:3vh;max-width:28vw;font-size:clamp(16px,1.3vw,24px);text-shadow:0 1px 3px #000a}
+#sound{position:fixed;right:2.5vw;bottom:3vh;padding:.45em .9em;background:var(--navy);color:var(--ink)}
+
+/* Phone */
+.phone{position:fixed;inset:0;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.phone canvas{touch-action:none}
+.phone #score{font-size:16px}
+.phone #big{top:19%;font-size:min(15vw,90px)}
+.phone #tip{bottom:max(18px,env(safe-area-inset-bottom));font-size:20px}
+.phone #tip.now{font-size:28px;color:var(--one)}
+.card{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 28px));max-height:calc(100% - 32px);overflow:auto;display:grid;gap:12px;padding:20px;background:var(--navy);border-radius:16px}
+.card h1,.card h2{margin:0;line-height:1.1}
+.card h1{font-size:40px}
+.card h2{font-size:24px}
+.card ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;color:var(--dim);font-size:16px}
+.card ul b{color:var(--ink)}
+.card input{font:inherit;font-size:20px;padding:13px;border-radius:10px;border:2px solid #3a5a78;background:#081423;color:var(--ink);user-select:text;-webkit-user-select:text}
+.card button{padding:15px;font-size:20px}
+#bot{background:#24435f;color:var(--ink)}
+#note{color:#ffb199}
+#note:empty{display:none}

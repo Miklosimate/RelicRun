@@ -101,8 +101,14 @@ Players who are offline or miss two turns in a row are skipped until they return
   sums to use (the four operations, multiply then add, brackets, squares, higher
   powers, square roots, percentages) and a difficulty. Every answer is a whole
   number. Imported math questions replace the generated ones.
+- **Penalty shootout:** Three penalties each, taken in turns. One player swipes up on the
+  phone to shoot while the other swipes to dive. Both choose in secret, then the kick
+  and the dive happen together on every screen. The goalkeeper saves the ball by going
+  to the right place, however fast or curved the shot was. Each choice has 10 seconds:
+  no shot counts as a miss, no dive leaves the goalkeeper in the middle. The shootout
+  stops early once one player can no longer be caught.
 - **Ties:** Any other tie—including matching answers, equally close estimates, a drawn
-  tic-tac-toe board or the host's tie decision for a physical challenge—is
+  tic-tac-toe board, a level penalty shootout or the host's tie decision for a physical challenge—is
   settled with rock-paper-scissors. If both hands match, play again until
   there is a winner. A duel with only one response before time runs out goes
   to that player; if neither responds, both stay where they are.
