@@ -177,9 +177,13 @@ loss = 10 × gap(C) + 3 × gap(N)
 
 The weights are playtest choices. The first two terms penalize unequal finishing and opening distances. The others discourage clumps, adjacent giveaways and unusually short or long routes. The dynamic programs are exact for the stated assumptions. Candidate selection is a limited search. Every team may collect the same relic once, so an opponent cannot remove a required objective.
 
-### Number of bows
+### Number of bows, chariots and speed tiles
 
 `bowCount` is `null` for the automatic number (one ring: one bow per side for two, three or six sides, otherwise three) or 1–20. Zero switches `bows` off. Above the automatic number the builder adds whole rotational rings. For the rest it compares 240 random layouts that keep bows apart, and takes the one with the most equal trip to the nearest bow and the most equal share of bows near each base. Fewer bows than a ring, and all bows for four, five or more than six sides, are placed that way. If a small board has no free tile left, it holds fewer, and Setup shows the number that fits.
+
+`chariotCount` follows the same rules as `bowCount`: `null` for one ring, 1–20, or zero to switch `chariots` off.
+
+`boostCount` works the same way for speed tiles: `null` for three rings (×2, ×3 and dash), 1–40 for a chosen number, zero to switch `boosts` off. Rings take turns between the three types and use the widest gap that fits. Speed tiles are placed last, so they never take the room of the bows and chariots. Above 20 the builder compares 60 random layouts instead of 240. They stay on the board after a pickup.
 
 ### Portals and the vault handicap
 
@@ -210,7 +214,7 @@ This is a soft target. The shortest paths can tie on constrained boards. The eng
 
 Defender choice gives the defender a decision after the attacker chooses when and where to engage. A specialist can still favor one subject. Each bank has a question order. `cycle` (default, omitted from saved data) draws at random from the questions not asked yet and starts over once all have been asked; `"order":"random"` gives every question an equal chance on every draw. When several `cycle` banks feed one category, they finish the round together. The default bank contains 25 four-choice questions, 18 historical dates, 19 estimates, five text answers, six in-room tasks and 15 bilingual Charades words. A supplied math deck replaces generated arithmetic until its final question is removed from the bank. The asked list survives new matches, bank edits and restarts. The LAN server keeps it in `quiz/asked-questions.json`, offline practice in browser storage. Private choices stay hidden while the duel is open. Local seats share one screen, so phones are preferable for secrecy.
 
-A bow consumes an action and stops at walls or the first occupant within five cells. Safe flags block attacks. A shot leaves the weapon at the target. A defeated player drops carried equipment and the chest, loses a speed charge and respawns at home. If the attacker enters the vacated tile they can immediately recover the dropped items. A normal attack against stacked defenders targets the carrier first, then the earliest remaining seat. The attacker advances only when the tile is clear. A boost is consumed by a walk, including a walking attack. A walk ending on a portal uses the boost. A shot or pass preserves it.
+A bow consumes an action and stops at walls or the first occupant within five cells. Safe flags block attacks. A shot leaves the weapon at the target. A defeated player drops carried equipment and the chest, loses a speed charge and respawns at home. If the attacker enters the vacated tile they can immediately recover the dropped items. A normal attack against stacked defenders targets the carrier first, then the earliest remaining seat. The attacker advances only when the tile is clear. A boost is consumed by a walk, including a walking attack. A walk ending on a portal uses the boost. A shot or pass preserves it. A chariot adds one step to every walk, on top of a boost, and is not used up. It leaves its tile when picked up, one per player, and drops where its owner is defeated (`chariotDrops`), like a bow.
 
 ### Bilingual bank format
 

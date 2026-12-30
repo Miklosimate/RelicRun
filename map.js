@@ -129,34 +129,36 @@ const Maps = (H => {
   }
   // Tiles between two hexes in a straight line, ignoring walls.
   const hops=(a,b)=>{const [q,r]=a.split(','),[u,v]=b.split(',');return dist(key(q-u,r-v))}
-  // The host's own number of bows. Whole rings keep two, three or six sides equal. Other
-  // bows are spread over the board with the nearest one about as far from every base.
-  function setBows(items,empty,want,n,bases,D,rand){
-    let bows=Object.keys(items).filter(x=>items[x]==='bow')
-    const put=x=>{items[x]='bow';empty.delete(x);bows.push(x)}
+  // The host's own number of bows, chariots or speed tiles. Whole rings keep two, three or six sides
+  // equal. The rest is spread over the board with the nearest one about as far from every
+  // base. Rings use the widest gap that still fits; types take turns.
+  function setItems(items,empty,want,types,gaps,n,bases,D,rand){
+    let set=Object.keys(items).filter(x=>types.includes(items[x])),turn=0
+    const put=x=>{items[x]=types[turn%types.length];empty.delete(x);set.push(x)}
     const even=bases.length===n
-    if(bows.length>want||!even){for(const x of bows){delete items[x];empty.add(x)};bows=[]}
-    for(const a of shuffle([...empty],rand)){
-      if(!even||want-bows.length<n)break
+    if(set.length>want||!even){for(const x of set){delete items[x];empty.add(x)};set=[]}
+    for(const gap of gaps)for(const a of shuffle([...empty],rand)){
+      if(!even||want-set.length<n)break
       const ring=Array.from({length:n},(_,i)=>{let x=a;for(let j=0;j<i*6/n;j++)x=rotate(x);return x})
-      if(ring.every(x=>empty.has(x))&&ring.every(x=>bows.every(b=>hops(x,b)>1)))ring.forEach(put)
+      if(ring.every(x=>empty.has(x))&&ring.every(x=>set.every(b=>hops(x,b)>=gap))){ring.forEach(put);turn++}
     }
-    if(bows.length>=want)return
-    // Compare random layouts that keep bows apart: equal trips first, then equal shares of the board.
+    if(set.length>=want)return
+    // Compare random layouts that keep them apart: equal trips first, then equal shares of the board.
     let best=[],loss=Infinity
-    for(let t=0;t<240;t++){
-      const pool=shuffle([...empty],rand),set=bows.slice()
-      for(const apart of [4,3,2,1])for(const x of pool)if(set.length<want&&set.every(b=>hops(x,b)>=apart))set.push(x)
+    // Many tiles leave little to choose between layouts, so fewer are enough.
+    for(let t=0;t<(want>20?60:240);t++){
+      const pool=shuffle([...empty],rand),next=set.slice()
+      for(const apart of [4,3,2,1])for(const x of pool)if(next.length<want&&next.every(b=>hops(x,b)>=apart))next.push(x)
       const share=bases.map(()=>0)
-      for(const x of set){
+      for(const x of next){
         const trips=bases.map(b=>D[b][x]),low=Math.min(...trips),owners=trips.filter(d=>d===low).length
         trips.forEach((d,k)=>{if(d===low)share[k]+=1/owners})
       }
-      const near=bases.map(b=>Math.min(...set.map(x=>D[b][x])))
-      const score=4*spread(near)+2*spread(share)+3*Math.max(0,2-Math.min(...near))+5*(want-set.length)
-      if(score<loss){loss=score;best=set}
+      const near=bases.map(b=>Math.min(...next.map(x=>D[b][x])))
+      const score=4*spread(near)+2*spread(share)+3*Math.max(0,2-Math.min(...near))+5*(want-next.length)
+      if(score<loss){loss=score;best=next}
     }
-    for(const x of best)if(!bows.includes(x))put(x)
+    for(const x of best)if(!set.includes(x)){put(x);turn++}
   }
   function build(cfg,sizes,custom) {
     const {radius:R,seed,goal,count}=cfg, rand=rng(seed^0x67812)
@@ -202,7 +204,7 @@ const Maps = (H => {
     }
     // Place matched sets of power-ups on rotational orbits away from the homes.
     const empty=new Set(g.all.filter(a=>a!=='0,0'&&a!==vault.tile&&!ends.has(a)&&!sites.includes(a)&&!home.has(a)))
-    const items={},types=[...(cfg.bows?['bow']:[]),...(cfg.boosts?['x2','x3','dash']:[])]
+    const items={},types=[...(cfg.bows?['bow']:[]),...(cfg.boosts&&cfg.boostCount==null?H.speeds:[]),...(cfg.chariots&&cfg.chariotCount==null?['chariot']:[])]
     const n=[2,3,6].includes(sizes.length)?sizes.length:3
     for(const type of types){
       let available=shuffle([...empty],rand)
@@ -218,7 +220,10 @@ const Maps = (H => {
       }
       if(!Object.values(items).includes(type))for(const x of available.slice(0,n)){items[x]=type;empty.delete(x)}
     }
-    if(cfg.bows&&cfg.bowCount!=null)setBows(items,empty,cfg.bowCount,n,bases,D,rand)
+    if(cfg.bows&&cfg.bowCount!=null)setItems(items,empty,cfg.bowCount,['bow'],[2],n,bases,D,rand)
+    if(cfg.chariots&&cfg.chariotCount!=null)setItems(items,empty,cfg.chariotCount,['chariot'],[2],n,bases,D,rand)
+    // Last, so a high number never takes the room of the bows and chariots.
+    if(cfg.boosts&&cfg.boostCount!=null)setItems(items,empty,cfg.boostCount,H.speeds,[3,2,1],n,bases,D,rand)
     return {walls:[...new Set(walls)],bases,camps:bases.map(b=>campOf.get(b)),sites,items,costs,first,portals,vault:vault.tile,assisted:vault.assisted}
   }
   return {graph,maze,homes,makespan,build}

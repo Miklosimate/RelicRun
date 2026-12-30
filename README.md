@@ -123,6 +123,9 @@ Players who are offline or miss two turns in a row are skipped until they return
   defend the exit.
 - **Boosts:** A boost powers your next walk. Pick a direction and then choose
   how many steps to travel. You can change direction before confirming.
+- **Chariot of fire:** Elijah's ride (2 Kings 2:11). Yours until you are defeated. Every move can go one step
+  further, and it adds to a boost: ×2 becomes 3 steps. It drops where you fall,
+  so whoever beats you can take it.
 - **Charades:** When enabled, the contestant acts out one word or short phrase
   without speaking. Teammates type guesses on their phones. The first team to
   guess correctly wins. The word is shown only on the host's computer, never on
@@ -170,7 +173,7 @@ you press **Save this board**; closing the window discards the changes. **Fit to
 players** fills in teams, board size and gems for everyone who joined.
 
 **Setup** also has the tactic time, the turn timer, the time to discuss a question, the number of
-bows (0–20, empty = automatic), the arrow range (1–15, about 10 suits the largest board), the number of portal pairs
+bows (0–20, empty = automatic), the number of chariots of fire (0–20, empty = automatic), the number of speed tiles (0–40, empty = automatic), the arrow range (1–15, about 10 suits the largest board), the number of portal pairs
 (empty = by map size, 3 on the smallest board to 7 on the largest; at most 12, or 6 on 37 tiles and 9 on 61), and switches for other teams answering and for skipping absent players. The two
 timers can also be changed during a match with the gear button.
 

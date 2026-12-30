@@ -19,6 +19,8 @@ let language=storage.get(languageKey)==='hu'?'hu':'en',dismissed=null
 const localize=(en,hu)=>language==='hu'?hu??en:en
 const tr=k=>language==='hu'&&Object.hasOwn(Hungarian,k)?Hungarian[k]:k
 const gateHint=i=>localize(' via '+Hex.gates[i]+' portal',' · kapu · '+Hex.gatesHU[i])
+// These players choose how far to go.
+const fast=p=>!!(p?.boost||p?.chariot)
 const boostName=v=>v==='dash'?localize('Dash','Roham'):v
 const eventText=e=>localize(e?.text,e?.hu)
 function message(text){
@@ -267,7 +269,7 @@ function rosterRow(p,edit=false){
     <div class="name"><b>${esc(p.name)}</b><small>${s.cfg.requirePhotos&&p.kind!=='bot'&&!p.photo?tr('Photo required'):p.kind==='bot'?tr('Bot'):p.kind==='local'?tr('On this Mac'):p.auto?tr('Auto'):p.online?tr('Connected'):tr('Offline')}</small></div>
     ${edit&&s.cfg.teams?`<select aria-label="${tr('Team for')} ${esc(p.name)}" data-team="${p.id}" style="color:${colors[p.team]}">${s.map.bases.map((_,i)=>opt(i,team(i),p.team)).join('')}</select>`:s.cfg.teams?teamText(p.team):''}
     ${edit&&p.kind==='local'?ib('profile:'+p.id,'edit',tr('Edit profile for')+' '+esc(p.name),'quiet'):''}
-    ${edit?ib('remove:'+p.id,'close',tr('Remove')+' '+esc(p.name),'quiet'):p.bow?art('bow',28):p.boost?`<b>${boostName(p.boost)}</b>`:turn&&p.done?icon('tick'):''}</div>`
+    ${edit?ib('remove:'+p.id,'close',tr('Remove')+' '+esc(p.name),'quiet'):p.bow||fast(p)?(p.chariot?art('chariot',28):'')+(p.bow?art('bow',28):p.boost?`<b>${boostName(p.boost)}</b>`:''):turn&&p.done?icon('tick'):''}</div>`
 }
 function lobbyTeam(t){
   const members=s.p.filter(p=>p.team===t)
@@ -302,7 +304,7 @@ function scoreboard(){
       const ps=s.p.filter(p=>p.team===t)
       return `<section style="--team:${colors[t]}" class="${s.active===t?'current':''}"><div class="spread"><b>${teamText(t)}</b>${bag(t)}</div>
         <div class="members">${ps.map(p=>{
-          const content=`${person(p,34)}<span>${esc(p.name)}${!p.online?localize(' • off',' • offline'):''}</span>${p.bow?art('bow',24):p.boost?' '+boostName(p.boost):''}`
+          const content=`${person(p,34)}<span>${esc(p.name)}${!p.online?localize(' • off',' • offline'):''}</span>${p.chariot?art('chariot',24):''}${p.bow?art('bow',24):p.boost?' '+boostName(p.boost):''}`
           return pin&&s.cfg.teams&&s.active===t&&!p.done?btn('pin:'+p.id,content,'member'+(inspect===p.id?' pinned':''),`aria-pressed="${inspect===p.id}"`):`<div class="${p.done?'spent':''}">${content}${p.done?icon('tick',15):''}</div>`
         }).join('')}</div></section>`
     }).join('')}</div>`
@@ -619,7 +621,7 @@ function landingIcon(to){
   if(pair>=0)return frame(Art.portal(pair+1),22)
   const gem=s.map.sites.indexOf(to)
   if(gem>=0)return art(gem,22)
-  const item=s.drops[to]?'bow':s.map.items[to]
+  const item=s.drops[to]?'bow':s.chariotDrops[to]?'chariot':s.map.items[to]
   return item?art(item,22):''
 }
 function directionButton(p,moves,n,d){
@@ -656,7 +658,7 @@ function controller(p){
   return `<div class="controller">
     <div class="me">${person(p,54)}<div><b>${esc(p.name)}</b>${s.cfg.teams?`<small>${teamText(p.team)}</small>`:''}</div><div class="inventory">${row}${bag(p.team)}</div></div>
     ${phone&&needed.length?`<small>${tr('Still needed')} · ${needed.join(' · ')}</small>`:''}
-    ${p.bow||p.boost?`<div class="gear">${p.bow?art('bow',26)+' '+tr('Bow'):''} ${p.boost?' · '+(p.boost==='dash'?tr('Dash to a wall'):p.boost+' '+tr('movement')):''}</div>`:''}
+    ${p.bow||fast(p)?`<div class="gear">${[p.bow&&art('bow',26)+' '+tr('Bow'),p.chariot&&art('chariot',26)+' '+tr('Chariot of fire')+' · '+localize('+1 step','+1 lépés'),p.boost&&(p.boost==='dash'?tr('Dash to a wall'):p.boost+' '+tr('movement'))].filter(Boolean).join(' · ')}</div>`:''}
     ${!active?`<p>${p.auto?tr('The host enabled auto-play.'):p.done?tr('Move complete.'):activeLabel()+' '+tr('to move')+'.'}</p>`:
     `<div class="spread">${local.length>1&&admin?`<div class="seg">${local.map(x=>btn('seat:'+x.id,esc(x.name),p===x?'on':'')).join('')}</div>`:`<b>${mode==='move'?tr('Your move'):tr('Fire an arrow')}</b>`}${duelRunning?'':clock()}</div>
     ${canFire?`<div class="seg">${btn('walk',tr('Walk'),mode==='move'?'on':'')}${btn('aim',art('bow',25)+' '+tr('Shoot'),mode==='shoot'?'on':'')}</div>`:''}
@@ -699,7 +701,7 @@ function legend(){
     <span>${Art.cue('walk',20)} ${tr('Move')}</span><span>${Art.cue('duel',22)} ${tr('Duel')}</span>
     <span style="color:#ffb963">${art('base')} ${tr('Base')}</span>
     <span>${s.cfg.goal==='hunt'?art(0)+' '+tr('Relic'):art('chest')+' '+tr('Treasure')}</span>
-    ${s.cfg.bows?`<span>`+art('bow')+' '+tr('Bow')+'</span>':''}${s.cfg.boosts?`<span>`+art('dash')+' '+tr('Boost')+'</span>':''}
+    ${s.cfg.bows?`<span>`+art('bow')+' '+tr('Bow')+'</span>':''}${s.cfg.chariots?`<span>`+art('chariot')+' '+tr('Chariot of fire')+'</span>':''}${s.cfg.boosts?`<span>`+art('dash')+' '+tr('Boost')+'</span>':''}
     ${s.map.portals.length?`<span>`+frame(Art.portal(1),28)+' '+tr('Portal')+'</span>':''}</div>`
 }
 
@@ -806,7 +808,7 @@ const fighting=p=>(s.duels||[]).some(d=>[d.a,d.b].includes(p.id))
 // Teammates of a player in a duel keep the map open, so they can move in the meantime.
 const teamDuel=p=>!fighting(p)&&(s.duels||[]).some(d=>[d.a,d.b].some(id=>player(id)?.team===p.team))
 function phoneBoard(p){
-  return Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,lane:!!p.boost&&mode==='move',possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]})
+  return Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,lane:fast(p)&&mode==='move',possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]})
 }
 // A fighter sees only their own duel. Everyone else sees each one they can help with.
 function phonePlay(p){
@@ -877,7 +879,7 @@ function render(){
     const options=inspect?[]:(s.actions[p?.id]||[]).filter(a=>a.op===mode&&(laneDir==null||a.d===laneDir))
     stage.innerHTML=`<div class="shell ${projectorOnly?'project':''}">${header()}<main class="main">
       <section class="arena">
-      <div class="boardFrame">${Art.board(s,{possible:options,previous,lane:!!p?.boost&&mode==='move'&&!inspect,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
+      <div class="boardFrame">${Art.board(s,{possible:options,previous,lane:fast(p)&&mode==='move'&&!inspect,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
       ${legend()}</section>
       <aside class="panel">${joinRequests()}${gamePanel(p)}</aside></main></div>`
   }
@@ -912,18 +914,24 @@ function settingsValues(data){
   const cfg={goal:data.goal,turnOrder:data.turnOrder,open:data.open==='1',portals:data.portals===''?null:Number(data.portals)}
   for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
   for(const k of ['bowRange','duelSeconds','tacticSeconds'])if(data[k]!==undefined)cfg[k]=+data[k]
-  if(data.bowCount!==undefined){cfg.bowCount=data.bowCount===''?null:+data.bowCount;cfg.bows=cfg.bowCount!==0}
+  for(const {on,field} of counted)if(data[field]!==undefined){cfg[field]=data[field]===''?null:+data[field];cfg[on]=cfg[field]!==0}
   if(data.lateJoin)cfg.lateJoin=data.lateJoin
   if(data.density)cfg.density=+data.density
-  for(const k of ['boosts','assist','requirePhotos','crowd','autoPass'])cfg[k]=!!data[k]
+  for(const k of ['assist','requirePhotos','crowd','autoPass'])cfg[k]=!!data[k]
   return cfg
 }
 // The setup dialog works on a draft. Every change asks the engine for the board it
 // would give, so the picture is always the one that Save locks in.
 let draft=null,draftTimer,draftAsk=0
-const bowsOn=map=>Object.values(map.items).filter(t=>t==='bow').length
+// Everything the host can set a number for: 0 turns it off, empty follows the teams.
+const counted=[
+  {on:'bows',field:'bowCount',max:Hex.maxBows,types:['bow'],unit:['bows','íj'],label:['Bows (0 = none, empty = automatic)','Íjak száma (0 = nincs, üres = automatikus)']},
+  {on:'chariots',field:'chariotCount',max:Hex.maxChariots,types:['chariot'],unit:['chariots of fire','tüzes szekér'],label:['Chariots of fire · one extra step until defeated (0 = none, empty = automatic)','Tüzes szekerek · plusz egy lépés, amíg le nem győznek (0 = nincs, üres = automatikus)']},
+  {on:'boosts',field:'boostCount',max:Hex.maxBoosts,types:Hex.speeds,unit:['speed tiles','gyorsító'],label:['Speed tiles · ×2, ×3, dash (0 = none, empty = automatic)','Gyorsítók · ×2, ×3, roham (0 = nincs, üres = automatikus)']}]
+const onBoard=(map,kind)=>Object.values(map.items).filter(t=>kind.types.includes(t)).length
+const countField=(kind,c)=>`<label>${localize(...kind.label)}<input name="${kind.field}" type="number" min="0" max="${kind.max}" step="1" placeholder="${autoCount(c[kind.on]&&c[kind.field]===null?onBoard(draft.map,kind):0)}" value="${c[kind.on]?c[kind.field]??'':0}"></label>`
 const autoGates=radius=>localize('Automatic','Automatikus')+' · '+Hex.autoPortals(radius)
-const autoBows=map=>localize('Automatic','Automatikus')+(bowsOn(map)?' · '+bowsOn(map):'')
+const autoCount=n=>localize('Automatic','Automatikus')+(n?' · '+n:'')
 const rosterKey=x=>x.cfg.teams+':'+x.p.map(p=>p.id+'.'+p.team).join()
 async function askPreview(m){
   if(offline)return JSON.parse(JSON.stringify(practice.preview(m)))
@@ -958,13 +966,15 @@ async function refreshDraft(){
       draft.note=localize('This board size fits '+draft.cfg.portals+' portal pairs.','Erre a táblára '+draft.cfg.portals+' kapupár fér.')
     }else draft.note=''
     if(form?.elements?.portals)form.elements.portals.placeholder=autoGates(cfg.radius)
-    const bows=bowsOn(result.map),bowField=form?.elements?.bowCount
-    if(cfg.bowCount>bows){
-      draft.cfg.bowCount=bows
-      if(bowField)bowField.value=bows
-      draft.note+=(draft.note?' ':'')+localize('This board fits '+bows+' bows.','Erre a táblára '+bows+' íj fér.')
+    for(const kind of counted){
+      const {on,field,unit}=kind,n=onBoard(result.map,kind),input=form?.elements?.[field]
+      if(cfg[field]>n){
+        draft.cfg[field]=n
+        if(input)input.value=n
+        draft.note+=(draft.note?' ':'')+localize('This board fits '+n+' '+unit[0]+'.','Erre a táblára '+n+' '+unit[1]+' fér.')
+      }
+      if(input&&cfg[on]&&cfg[field]===null)input.placeholder=autoCount(n)
     }
-    if(bowField&&cfg.bows&&cfg.bowCount===null)bowField.placeholder=autoBows(result.map)
     walls=new Set(draft.map.walls)
   }catch(e){
     if(!draft||ask!==draftAsk)return false
@@ -1037,11 +1047,11 @@ function settings(from=null){
     <label>${tr('Maze size')} ${picklist('radius',[3,4,5,6,7].map(r=>[r,Hex.cells(r).length+localize(' tiles',' mező')]),c.radius)}</label>
     ${timingFields(c)}
     <label>${localize('Tactic discussion at the start, seconds (0 = off)','Taktikai megbeszélés a játék elején, másodpercben (0 = nincs)')}<input name="tacticSeconds" type="number" min="0" max="900" step="1" required value="${c.tacticSeconds}"></label>
-    <label>${localize('Bows (0 = none, empty = automatic)','Íjak száma (0 = nincs, üres = automatikus)')}<input name="bowCount" type="number" min="0" max="${Hex.maxBows}" step="1" placeholder="${c.bows&&c.bowCount===null?autoBows(draft.map):localize('Automatic','Automatikus')}" value="${c.bows?c.bowCount??'':0}"></label>
+    ${counted.map(kind=>countField(kind,c)).join('')}
     <label>${localize('Arrow range (tiles)','Nyíl hatótávja (mező)')}<input name="bowRange" type="number" min="1" max="15" step="1" required value="${c.bowRange}"></label>
     <label>${localize('Turn order','Körsorrend')} ${picklist('turnOrder',[['fixed',localize('Same circle every round','Minden körben ugyanaz')],['rotate',localize('Same circle, next team starts each round','Ugyanaz a kör, mindig a következő csapat kezd')],['shuffle',localize('Random shuffle every round','Minden körben újrakeverve')]],c.turnOrder)}</label>
     <label>${localize('Joining after the game has started (team games)','Belépés a játék kezdete után (csapatjátékban)')} ${picklist('lateJoin',[['ask',localize('Ask the host first','A játékvezető engedélyével')],['open',localize('Anyone can join','Bárki beléphet')],['no',localize('Not allowed','Nem lehet')]],c.lateJoin)}</label></div>
-    ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['crowd',localize('Other teams answer duels too, and choose the winner if they beat both players','A többi csapat is válaszol a párbajokban, és ha jobbak, ők döntenek')],['autoPass',localize('Skip players who are offline or missed two turns','Az offline vagy két kört kihagyó játékosok automatikus passza')],['boosts',tr('Speed tiles · ×2, ×3 and dash')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
+    ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['crowd',localize('Other teams answer duels too, and choose the winner if they beat both players','A többi csapat is válaszol a párbajokban, és ha jobbak, ők döntenek')],['autoPass',localize('Skip players who are offline or missed two turns','Az offline vagy két kört kihagyó játékosok automatikus passza')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
     <small>${localize('Changing the number of teams reassigns seats. Use Challenges to choose duel games.','A csapatszám módosítása újraosztja a helyeket. A párbajjátékokat a Kihívások menüben választhatod ki.')}</small>
     </form></div><div class="setupSave"><small id="pending" role="status"></small><button id="saveSetup" class="primary" form="config">${icon('tick')} ${localize('Save this board','Tábla mentése')}</button></div>`,'editor setupDialog')
   drawEditor()
@@ -1268,7 +1278,8 @@ function help(){
     <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. In mental math and closest guess, the faster player wins if both are exactly right. Every other tied result, including two wrong answers, switches to rock-paper-scissors. Matching rock-paper-scissors hands start another RPS round. The loser returns to base. With no available game, players may share the tile.')}</p><small>${tr('You can have two duels at once.')}</small>
     <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a colored tile to jump immediately to the matching tile: same color, solid or dashed edge. Passing over a portal skips the jump. Rivals can defend either end.')}</p>
     <h3>${art('bow')} ${tr('Bow')}</h3><p>${localize('Shoot once in a straight line, up to '+(s?.cfg.bowRange??5)+' clear tiles. The first player blocks the shot. Recover the bow where it lands.','Lőj egyenes vonalban legfeljebb '+(s?.cfg.bowRange??5)+' mezőre! Az első játékos megállítja a nyilat. Az íj a találat helyén marad.')}</p>
-    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p></div>`)
+    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p>
+    <h3>${art('chariot')} ${tr('Chariot of fire')}</h3><p>${localize('Like Elijah’s in the Bible (2 Kings 2:11). Yours until you are defeated. Every move can go one step further, and it adds to speed tiles: ×2 becomes 3 steps. It drops where you fall, so whoever beats you can take it.','Mint Illés próféta szekere a Bibliában (2Kir 2,11). A tiéd, amíg le nem győznek. Minden lépésnél eggyel messzebb juthatsz, és a gyorsítókhoz is hozzáadódik: a ×2-ből 3 lépés lesz. Ott marad, ahol legyőztek, így az ellenfeled elviheti.')}</p></div>`)
 }
 
 
@@ -1518,7 +1529,7 @@ document.addEventListener('change',async e=>{
     if(n.id==='readMap'){
       const data=JSON.parse(raw)
       if(!data.cfg||!Array.isArray(data.walls))throw Error('Pick a maze export.')
-      const cfg={...draft.cfg,open:false,assist:true,portals:0,bowCount:null,...data.cfg}
+      const cfg={...draft.cfg,open:false,assist:true,portals:0,bowCount:null,boostCount:null,chariotCount:null,...data.cfg}
       const result=await askPreview({cfg,walls:data.walls})
       historyStack=[];settings({...result,walls:data.walls,dirty:true,error:null})
     }

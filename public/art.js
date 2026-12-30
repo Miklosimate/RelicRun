@@ -140,11 +140,19 @@ const Art=(H=>{
   const gold='<g data-gold=""><radialGradient id="treasureGlow"><stop stop-color="#fff0a0" stop-opacity=".85"/><stop offset=".55" stop-color="#ffd34d" stop-opacity=".5"/><stop offset="1" stop-color="#ffc233" stop-opacity="0"/></radialGradient>'+
     '<circle class="shine" r="33" fill="url(#treasureGlow)"/></g>'
   const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
+  // Elijah's chariot of fire: a red car with a gold wheel and flames behind it.
+  const wheel=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#5a1420" stroke="#2b0d14" stroke-width="7"/><path d="M'+(x-r)+' '+y+'h'+2*r+'M'+x+' '+(y-r)+'v'+2*r+'" stroke="#ffd75a" stroke-width="2.2"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="#ffd75a" stroke-width="3.6"/><circle cx="'+x+'" cy="'+y+'" r="2.4" fill="#fff3b0"/>'
+  const chariot='<g transform="translate(1.5 1.5) scale(.77)" stroke-linejoin="round" stroke-linecap="round"><path d="M2 14Q-20 20-31 9-26 9-25 5-34-1-30-13-26-6-21-7-24-18-14-27-14-16-7-12-6-20 0-24 2-10 8-4Z" fill="#ff7a1f" stroke="#2b0d14" stroke-width="2.6"/><path d="M0 11Q-16 14-22 5-18 5-17 1-22-5-18-10-12-3-7-3-7-9-4-12 0-4 4 0Z" fill="#ffe25a"/>'+
+    '<path d="M12 8 30 3" stroke="#2b0d14" stroke-width="7"/><path d="M12 8 30 3" stroke="#ffd75a" stroke-width="3"/><path d="M-12 10V-3Q6-2 9-21 18-24 23-19 17-8 20 10Z" fill="#c8202f" stroke="#2b0d14" stroke-width="2.8"/><path d="M-11-2Q8-2 10-20 17-22 22-18" fill="none" stroke="#ffd75a" stroke-width="3.4"/>'+wheel(3,13,9)+'</g>'
+  // The rider sits in the car: its low front covers only the bottom of the picture.
+  const riding='<g data-rider="" stroke-linejoin="round" stroke-linecap="round"><path d="M-12 24Q-27 28-34 18-29 18-28 14-35 8-31-2-27 5-22 5-21 11-14 13Z" fill="#ff7a1f" stroke="#2b0d14" stroke-width="2"/><path d="M-14 21Q-24 23-28 17-24 16-25 10-20 14-14 15Z" fill="#ffe25a"/>'+
+    '<path d="M-19 9Q0 17 21 7L18 23H-16Z" fill="#c8202f" stroke="#2b0d14" stroke-width="2.4"/><path d="M-18 10Q0 18 20 8" fill="none" stroke="#ffd75a" stroke-width="2.8"/>'+wheel(-8,23,5.5)+wheel(10,23,5.5)+'</g>'
   const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
   const flag='<path d="M-12 19v-40" stroke="#fff3cd" stroke-width="5" stroke-linecap="round"/><path d="M-10-20H19L11-9 19 1H-10Z" fill="currentColor" stroke="#152336" stroke-width="2"/>'
   function item(t){
     if(typeof t==='number')return jewel(t)
     if(t==='bow')return bow
+    if(t==='chariot')return chariot
     if(t==='chest')return chest
     if(t==='base')return flag
     return '<g stroke="#9dbaff" stroke-linejoin="round" fill="none" stroke-width="6"><path d="M-18 8-8-2-18-12M-6 8 4-2-6-12M6 8 16-2 6-12"/></g>'+
@@ -257,6 +265,7 @@ const Art=(H=>{
       if(s.chest===a)objects.push({kind:'chest',draw:item('chest'),name:magyar()?'Kincs':'Treasure'})
       if(s.map.items[a])objects.push({kind:s.map.items[a],draw:item(s.map.items[a]),name:s.map.items[a]})
       if(s.drops[a]&&!objects.some(o=>o.kind==='bow'))objects.push({kind:'bow',draw:bow,name:magyar()?'Íj':'Bow'})
+      if(s.chariotDrops[a]&&!objects.some(o=>o.kind==='chariot'))objects.push({kind:'chariot',draw:chariot,name:magyar()?'Tüzes szekér':'Chariot of fire'})
       // Every object gets a separate slot. Players use the upper part of an
       // occupied tile; its persistent objects remain visible along the bottom.
       function drawObjects(occupied=false){
@@ -303,6 +312,7 @@ const Art=(H=>{
           (p.photo?'<circle r="22" fill="'+team+'" stroke="'+ink+'" stroke-width="1.5"/><circle r="'+(26*size+.8)+'" fill="'+ink+'"/>':
             '<circle r="21" fill="'+team+'" stroke="'+ink+'" stroke-width="2.5"/>')+
           '<g transform="scale('+size+')">'+(p.photo?portrait(p.photo):face(p.avatar))+'</g>'+
+          (ps.some(x=>x.chariot)?riding:'')+
           (ps.some(x=>x.bow)?'<g transform="translate(-12 -12) scale(.39)">'+bow+'</g>':'')+
           (carrier?'<g transform="translate(11 -12) scale(.5)">'+chest+'</g>':'')+'</g></g>'
       })

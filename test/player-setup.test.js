@@ -71,7 +71,7 @@ test('generation applies current wallless and other settings atomically, while s
   const g=new Game()
   for(let i=0;i<4;i++)g.add('P'+i,i)
   assert(g.map.walls.length)
-  g.admin({op:'generate',cfg:{open:true,goal:'vault',seconds:60,portals:2,bows:false,boosts:false,requirePhotos:true,radius:7,count:7,teams:6}})
+  g.admin({op:'generate',cfg:{open:true,goal:'vault',seconds:60,portals:2,bows:false,chariots:false,boosts:false,requirePhotos:true,radius:7,count:7,teams:6}})
   assert.equal(g.cfg.radius,3);assert.equal(g.graph.all.length,37)
   assert.equal(g.cfg.teams,2);assert.equal(g.cfg.count,3)
   assert.deepEqual(g.map.walls,[]);assert.equal(g.cfg.goal,'vault');assert.equal(g.cfg.seconds,60)

@@ -581,7 +581,8 @@ const Hex = (() => {
   const names = ['E','SE','SW','W','NW','NE']
   const species=['Fox','Frog','Owl','Bear','Rabbit','Cat','Panda','Wolf','Penguin','Bat','Koala','Tiger','Mouse','Otter','Lynx','Hen']
   species.push('Lion','Elephant','Pig','Monkey','Cow','Sheep','Unicorn','Deer','Hedgehog','Duck','Octopus','Dragon','Bee','Shark')
-  const maxPlayers=30,maxBows=20
+  const maxPlayers=30,maxBows=20,maxBoosts=40,maxChariots=20
+  const speeds=['x2','x3','dash']
   function playerPlan(n){
     if(!Number.isInteger(n)||n<2||n>maxPlayers)throw Error('Use 2–30 joined players.')
     const maxTeams=Math.min(6,Math.max(2,Math.floor(n/2)))
@@ -634,7 +635,7 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {sumKinds,sumLevels,portalLimit,autoPortals,maxPlayers,maxBows,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {sumKinds,sumLevels,portalLimit,autoPortals,maxPlayers,maxBows,maxBoosts,maxChariots,speeds,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex
 
@@ -771,34 +772,36 @@ const Maps = (H => {
   }
   // Tiles between two hexes in a straight line, ignoring walls.
   const hops=(a,b)=>{const [q,r]=a.split(','),[u,v]=b.split(',');return dist(key(q-u,r-v))}
-  // The host's own number of bows. Whole rings keep two, three or six sides equal. Other
-  // bows are spread over the board with the nearest one about as far from every base.
-  function setBows(items,empty,want,n,bases,D,rand){
-    let bows=Object.keys(items).filter(x=>items[x]==='bow')
-    const put=x=>{items[x]='bow';empty.delete(x);bows.push(x)}
+  // The host's own number of bows, chariots or speed tiles. Whole rings keep two, three or six sides
+  // equal. The rest is spread over the board with the nearest one about as far from every
+  // base. Rings use the widest gap that still fits; types take turns.
+  function setItems(items,empty,want,types,gaps,n,bases,D,rand){
+    let set=Object.keys(items).filter(x=>types.includes(items[x])),turn=0
+    const put=x=>{items[x]=types[turn%types.length];empty.delete(x);set.push(x)}
     const even=bases.length===n
-    if(bows.length>want||!even){for(const x of bows){delete items[x];empty.add(x)};bows=[]}
-    for(const a of shuffle([...empty],rand)){
-      if(!even||want-bows.length<n)break
+    if(set.length>want||!even){for(const x of set){delete items[x];empty.add(x)};set=[]}
+    for(const gap of gaps)for(const a of shuffle([...empty],rand)){
+      if(!even||want-set.length<n)break
       const ring=Array.from({length:n},(_,i)=>{let x=a;for(let j=0;j<i*6/n;j++)x=rotate(x);return x})
-      if(ring.every(x=>empty.has(x))&&ring.every(x=>bows.every(b=>hops(x,b)>1)))ring.forEach(put)
+      if(ring.every(x=>empty.has(x))&&ring.every(x=>set.every(b=>hops(x,b)>=gap))){ring.forEach(put);turn++}
     }
-    if(bows.length>=want)return
-    // Compare random layouts that keep bows apart: equal trips first, then equal shares of the board.
+    if(set.length>=want)return
+    // Compare random layouts that keep them apart: equal trips first, then equal shares of the board.
     let best=[],loss=Infinity
-    for(let t=0;t<240;t++){
-      const pool=shuffle([...empty],rand),set=bows.slice()
-      for(const apart of [4,3,2,1])for(const x of pool)if(set.length<want&&set.every(b=>hops(x,b)>=apart))set.push(x)
+    // Many tiles leave little to choose between layouts, so fewer are enough.
+    for(let t=0;t<(want>20?60:240);t++){
+      const pool=shuffle([...empty],rand),next=set.slice()
+      for(const apart of [4,3,2,1])for(const x of pool)if(next.length<want&&next.every(b=>hops(x,b)>=apart))next.push(x)
       const share=bases.map(()=>0)
-      for(const x of set){
+      for(const x of next){
         const trips=bases.map(b=>D[b][x]),low=Math.min(...trips),owners=trips.filter(d=>d===low).length
         trips.forEach((d,k)=>{if(d===low)share[k]+=1/owners})
       }
-      const near=bases.map(b=>Math.min(...set.map(x=>D[b][x])))
-      const score=4*spread(near)+2*spread(share)+3*Math.max(0,2-Math.min(...near))+5*(want-set.length)
-      if(score<loss){loss=score;best=set}
+      const near=bases.map(b=>Math.min(...next.map(x=>D[b][x])))
+      const score=4*spread(near)+2*spread(share)+3*Math.max(0,2-Math.min(...near))+5*(want-next.length)
+      if(score<loss){loss=score;best=next}
     }
-    for(const x of best)if(!bows.includes(x))put(x)
+    for(const x of best)if(!set.includes(x)){put(x);turn++}
   }
   function build(cfg,sizes,custom) {
     const {radius:R,seed,goal,count}=cfg, rand=rng(seed^0x67812)
@@ -844,7 +847,7 @@ const Maps = (H => {
     }
     // Place matched sets of power-ups on rotational orbits away from the homes.
     const empty=new Set(g.all.filter(a=>a!=='0,0'&&a!==vault.tile&&!ends.has(a)&&!sites.includes(a)&&!home.has(a)))
-    const items={},types=[...(cfg.bows?['bow']:[]),...(cfg.boosts?['x2','x3','dash']:[])]
+    const items={},types=[...(cfg.bows?['bow']:[]),...(cfg.boosts&&cfg.boostCount==null?H.speeds:[]),...(cfg.chariots&&cfg.chariotCount==null?['chariot']:[])]
     const n=[2,3,6].includes(sizes.length)?sizes.length:3
     for(const type of types){
       let available=shuffle([...empty],rand)
@@ -860,7 +863,10 @@ const Maps = (H => {
       }
       if(!Object.values(items).includes(type))for(const x of available.slice(0,n)){items[x]=type;empty.delete(x)}
     }
-    if(cfg.bows&&cfg.bowCount!=null)setBows(items,empty,cfg.bowCount,n,bases,D,rand)
+    if(cfg.bows&&cfg.bowCount!=null)setItems(items,empty,cfg.bowCount,['bow'],[2],n,bases,D,rand)
+    if(cfg.chariots&&cfg.chariotCount!=null)setItems(items,empty,cfg.chariotCount,['chariot'],[2],n,bases,D,rand)
+    // Last, so a high number never takes the room of the bows and chariots.
+    if(cfg.boosts&&cfg.boostCount!=null)setItems(items,empty,cfg.boostCount,H.speeds,[3,2,1],n,bases,D,rand)
     return {walls:[...new Set(walls)],bases,camps:bases.map(b=>campOf.get(b)),sites,items,costs,first,portals,vault:vault.tile,assisted:vault.assisted}
   }
   return {graph,maze,homes,makespan,build}
@@ -1174,7 +1180,7 @@ const Game = ((H,M,S,K)=>{
     }
     dueling(id){return this.duels.some(d=>d.a===id||d.b===id)}
     constructor(){
-      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,bowCount:null,boosts:true,open:false,density:33,assist:true,portals:null,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,bowCount:null,boosts:true,boostCount:null,chariots:true,chariotCount:null,open:false,density:33,assist:true,portals:null,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
         ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
       this.p=[];this.banks=cleanBanks(defaultBanks);this.bank=this.banks.filter(b=>b.enabled&&!b.category).flatMap(b=>b.bank);this.seq=0;this.ticket=0;this.serial=0;this.asked=new Set();this.recentSums=[];this.requests=[]
       this.revealMs=REVEAL // Simulations set this to 0.
@@ -1194,9 +1200,9 @@ const Game = ((H,M,S,K)=>{
       this.cfg=cfg;this.custom=custom
       this.graph=M.graph(cfg.radius,this.map.walls,this.map.portals)
       this.bags=this.map.bases.map(()=>[])
-      this.chest=cfg.goal==='vault'?this.map.vault:null;this.carrier=null;this.drops={}
+      this.chest=cfg.goal==='vault'?this.map.vault:null;this.carrier=null;this.drops={};this.chariotDrops={}
       const starts=Room.starts(this.map,this.p.map(p=>p.team))
-      for(const [i,p] of this.p.entries())Object.assign(p,{at:starts[i],start:starts[i],warp:null,bow:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0})
+      for(const [i,p] of this.p.entries())Object.assign(p,{at:starts[i],start:starts[i],warp:null,bow:false,chariot:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0})
     }
     blueprint(cfg,custom,teams){
       const size=cfg.teams||Math.max(2,teams.length)
@@ -1301,7 +1307,7 @@ const Game = ((H,M,S,K)=>{
         }
         const crowd=tile=>this.p.filter(p=>p.start===tile).length
         const start=this.map.camps[team].slice().sort((a,b)=>crowd(a)-crowd(b))[0]
-        const p={id:++this.seq,name,team,kind,...look,photoRev:0,at:start,start,warp:null,bow:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0}
+        const p={id:++this.seq,name,team,kind,...look,photoRev:0,at:start,start,warp:null,bow:false,chariot:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0}
         this.p.push(p)
         this.record(name+' joined '+this.label(team)+'.','move',name+' csatlakozott · '+this.label(team,true))
         return p.id
@@ -1408,7 +1414,8 @@ const Game = ((H,M,S,K)=>{
       const out=[],available=this.available()
       for(let d=0;d<6;d++){
         let a=p.at, canShoot=p.bow
-        const reach=({x2:2,x3:3,dash:30})[p.boost]||1
+        // A chariot adds a step to every move, also to a boosted one.
+        const reach=(({x2:2,x3:3,dash:30})[p.boost]||1)+(p.chariot?1:0)
         for(let i=1;i<=Math.max(reach,p.bow?this.cfg.bowRange:1);i++){
           const to=H.next(a,d)
           if(!this.graph.adj.get(a).includes(to))break
@@ -1445,10 +1452,16 @@ const Game = ((H,M,S,K)=>{
         else delete this.map.items[a]
         found.push('a bow')
       }
-      if(type&&type!=='bow'){p.boost=type;found.push(type==='dash'?'a dash':type+' speed')}
+      if(!p.chariot&&(type==='chariot'||this.chariotDrops[a])){
+        p.chariot=true
+        if(this.chariotDrops[a])this.chariotDrops[a]--
+        else delete this.map.items[a]
+        found.push('a chariot of fire')
+      }
+      if(H.speeds.includes(type)){p.boost=type;found.push(type==='dash'?'a dash':type+' speed')}
       if(this.chest===a){this.carrier=p.id;this.chest=null;found.push('the treasure')}
       if(found.length){
-        const itemHU={'a bow':'íj','the treasure':'kincs','a dash':'roham','x2 speed':'dupla lépés','x3 speed':'tripla lépés'}
+        const itemHU={'a bow':'íj','a chariot of fire':'tüzes szekér','the treasure':'kincs','a dash':'roham','x2 speed':'dupla lépés','x3 speed':'tripla lépés'}
         const loot=found.map(x=>itemHU[x]||['gyémánt','csillag','szív','háromszög','hold','kereszt'][i])
         this.record(p.name+' picked up '+found.join(' and ')+'.','pickup',p.name+' szerzeménye · '+loot.join(', '))
       }
@@ -1457,8 +1470,9 @@ const Game = ((H,M,S,K)=>{
     }
     resetPlayer(p){
       if(p.bow)this.drops[p.at]=(this.drops[p.at]||0)+1
+      if(p.chariot)this.chariotDrops[p.at]=(this.chariotDrops[p.at]||0)+1
       if(this.carrier===p.id){this.chest=p.at;this.carrier=null}
-      p.at=p.start;p.warp=null;p.boost='';p.bow=false
+      p.at=p.start;p.warp=null;p.boost='';p.bow=false;p.chariot=false
     }
     categoryKey(bank){return 'bank/'+encodeURIComponent(bank.id)}
     categoryBank(key){return this.banks.find(b=>b.category&&b.enabled&&this.categoryKey(b)===key)}
@@ -1894,11 +1908,13 @@ const Game = ((H,M,S,K)=>{
       const c={...this.cfg}
       for(const k of Object.keys(c))if(Object.hasOwn(changes,k))c[k]=changes[k]
       c.sums=S.clean(c.sums)
-      // An empty count follows the number of teams. Zero turns bows off.
+      // An empty count follows the number of teams. Zero turns them off.
       if(c.bowCount===0){c.bows=false;c.bowCount=null}
-      check((c.bowCount===null||valid(c.bowCount,1,H.maxBows))&&valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
+      if(c.boostCount===0){c.boosts=false;c.boostCount=null}
+      if(c.chariotCount===0){c.chariots=false;c.chariotCount=null}
+      check((c.bowCount===null||valid(c.bowCount,1,H.maxBows))&&(c.boostCount===null||valid(c.boostCount,1,H.maxBoosts))&&(c.chariotCount===null||valid(c.chariotCount,1,H.maxChariots))&&valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
         [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
-        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&(c.portals===null||valid(c.portals,0,H.gates.length))&&valid(c.density,10,55)&&['bows','boosts','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
+        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&(c.portals===null||valid(c.portals,0,H.gates.length))&&valid(c.density,10,55)&&['bows','boosts','chariots','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
       return c
     }
     // What a setup change would give, without touching the room.
@@ -2170,7 +2186,7 @@ const Game = ((H,M,S,K)=>{
       const recentOutcome=personalOutcome??(waitingInDuel?null:this.outcome)
       return {phase:this.phase,cfg:this.cfg,map:this.map,custom:!!this.custom,turn:this.turn,round:this.round,autoTeams:this.autoTeams,
         p:this.p.map(p=>({...p,online:p.kind!=='phone'||!online||online.has(p.id)})),actions,
-        bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,paused:this.paused,
+        bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,chariotDrops:this.chariotDrops,paused:this.paused,
         winner:this.winner,active:this.active,tactics:this.tactics&&{ready:this.tactics.ready,teams:this.tacticTeams()},order:this.order,log:this.log,
         ms:activeClock?Math.max(0,activeClock-(this.paused?this.freeze:Date.now())):null,
         categoryNames:Object.fromEntries(this.banks.filter(b=>b.category).map(b=>[this.categoryKey(b),b.name])),categoryTypes:this.categoryTypes(),
@@ -2329,11 +2345,19 @@ const Art=(H=>{
   const gold='<g data-gold=""><radialGradient id="treasureGlow"><stop stop-color="#fff0a0" stop-opacity=".85"/><stop offset=".55" stop-color="#ffd34d" stop-opacity=".5"/><stop offset="1" stop-color="#ffc233" stop-opacity="0"/></radialGradient>'+
     '<circle class="shine" r="33" fill="url(#treasureGlow)"/></g>'
   const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
+  // Elijah's chariot of fire: a red car with a gold wheel and flames behind it.
+  const wheel=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#5a1420" stroke="#2b0d14" stroke-width="7"/><path d="M'+(x-r)+' '+y+'h'+2*r+'M'+x+' '+(y-r)+'v'+2*r+'" stroke="#ffd75a" stroke-width="2.2"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="#ffd75a" stroke-width="3.6"/><circle cx="'+x+'" cy="'+y+'" r="2.4" fill="#fff3b0"/>'
+  const chariot='<g transform="translate(1.5 1.5) scale(.77)" stroke-linejoin="round" stroke-linecap="round"><path d="M2 14Q-20 20-31 9-26 9-25 5-34-1-30-13-26-6-21-7-24-18-14-27-14-16-7-12-6-20 0-24 2-10 8-4Z" fill="#ff7a1f" stroke="#2b0d14" stroke-width="2.6"/><path d="M0 11Q-16 14-22 5-18 5-17 1-22-5-18-10-12-3-7-3-7-9-4-12 0-4 4 0Z" fill="#ffe25a"/>'+
+    '<path d="M12 8 30 3" stroke="#2b0d14" stroke-width="7"/><path d="M12 8 30 3" stroke="#ffd75a" stroke-width="3"/><path d="M-12 10V-3Q6-2 9-21 18-24 23-19 17-8 20 10Z" fill="#c8202f" stroke="#2b0d14" stroke-width="2.8"/><path d="M-11-2Q8-2 10-20 17-22 22-18" fill="none" stroke="#ffd75a" stroke-width="3.4"/>'+wheel(3,13,9)+'</g>'
+  // The rider sits in the car: its low front covers only the bottom of the picture.
+  const riding='<g data-rider="" stroke-linejoin="round" stroke-linecap="round"><path d="M-12 24Q-27 28-34 18-29 18-28 14-35 8-31-2-27 5-22 5-21 11-14 13Z" fill="#ff7a1f" stroke="#2b0d14" stroke-width="2"/><path d="M-14 21Q-24 23-28 17-24 16-25 10-20 14-14 15Z" fill="#ffe25a"/>'+
+    '<path d="M-19 9Q0 17 21 7L18 23H-16Z" fill="#c8202f" stroke="#2b0d14" stroke-width="2.4"/><path d="M-18 10Q0 18 20 8" fill="none" stroke="#ffd75a" stroke-width="2.8"/>'+wheel(-8,23,5.5)+wheel(10,23,5.5)+'</g>'
   const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
   const flag='<path d="M-12 19v-40" stroke="#fff3cd" stroke-width="5" stroke-linecap="round"/><path d="M-10-20H19L11-9 19 1H-10Z" fill="currentColor" stroke="#152336" stroke-width="2"/>'
   function item(t){
     if(typeof t==='number')return jewel(t)
     if(t==='bow')return bow
+    if(t==='chariot')return chariot
     if(t==='chest')return chest
     if(t==='base')return flag
     return '<g stroke="#9dbaff" stroke-linejoin="round" fill="none" stroke-width="6"><path d="M-18 8-8-2-18-12M-6 8 4-2-6-12M6 8 16-2 6-12"/></g>'+
@@ -2446,6 +2470,7 @@ const Art=(H=>{
       if(s.chest===a)objects.push({kind:'chest',draw:item('chest'),name:magyar()?'Kincs':'Treasure'})
       if(s.map.items[a])objects.push({kind:s.map.items[a],draw:item(s.map.items[a]),name:s.map.items[a]})
       if(s.drops[a]&&!objects.some(o=>o.kind==='bow'))objects.push({kind:'bow',draw:bow,name:magyar()?'Íj':'Bow'})
+      if(s.chariotDrops[a]&&!objects.some(o=>o.kind==='chariot'))objects.push({kind:'chariot',draw:chariot,name:magyar()?'Tüzes szekér':'Chariot of fire'})
       // Every object gets a separate slot. Players use the upper part of an
       // occupied tile; its persistent objects remain visible along the bottom.
       function drawObjects(occupied=false){
@@ -2492,6 +2517,7 @@ const Art=(H=>{
           (p.photo?'<circle r="22" fill="'+team+'" stroke="'+ink+'" stroke-width="1.5"/><circle r="'+(26*size+.8)+'" fill="'+ink+'"/>':
             '<circle r="21" fill="'+team+'" stroke="'+ink+'" stroke-width="2.5"/>')+
           '<g transform="scale('+size+')">'+(p.photo?portrait(p.photo):face(p.avatar))+'</g>'+
+          (ps.some(x=>x.chariot)?riding:'')+
           (ps.some(x=>x.bow)?'<g transform="translate(-12 -12) scale(.39)">'+bow+'</g>':'')+
           (carrier?'<g transform="translate(11 -12) scale(.5)">'+chest+'</g>':'')+'</g></g>'
       })
@@ -2928,6 +2954,7 @@ const Hungarian={
   "Relics": "Ereklyék",
   "Still needed": "Még hiányzik",
   "Bow": "Íj",
+  "Chariot of fire": "Tüzes szekér",
   "Dash to a wall": "Roham a falig",
   "movement": "lépés",
   "The host enabled auto-play.": "A játékvezető bekapcsolta az automatikus játékot.",
@@ -3003,7 +3030,6 @@ const Hungarian={
   "Turn timer": "Lépésidő",
   "Treasure Run · shorter routes for smaller teams": "Kincsrablás · rövidebb út a kisebb csapatoknak",
   "Bows · shoot up to five tiles": "Íjak · lövés legfeljebb öt mezőre",
-  "Speed tiles · ×2, ×3 and dash": "Gyorsítók · ×2, ×3 és roham",
   "Host-judged contests between humans": "A játékvezető által eldöntött próbák emberek között",
   "Save settings": "Beállítások mentése",
   "Add your first player.": "Add hozzá az első játékost!",
@@ -3508,6 +3534,8 @@ let language=storage.get(languageKey)==='hu'?'hu':'en',dismissed=null
 const localize=(en,hu)=>language==='hu'?hu??en:en
 const tr=k=>language==='hu'&&Object.hasOwn(Hungarian,k)?Hungarian[k]:k
 const gateHint=i=>localize(' via '+Hex.gates[i]+' portal',' · kapu · '+Hex.gatesHU[i])
+// These players choose how far to go.
+const fast=p=>!!(p?.boost||p?.chariot)
 const boostName=v=>v==='dash'?localize('Dash','Roham'):v
 const eventText=e=>localize(e?.text,e?.hu)
 function message(text){
@@ -3756,7 +3784,7 @@ function rosterRow(p,edit=false){
     <div class="name"><b>${esc(p.name)}</b><small>${s.cfg.requirePhotos&&p.kind!=='bot'&&!p.photo?tr('Photo required'):p.kind==='bot'?tr('Bot'):p.kind==='local'?tr('On this Mac'):p.auto?tr('Auto'):p.online?tr('Connected'):tr('Offline')}</small></div>
     ${edit&&s.cfg.teams?`<select aria-label="${tr('Team for')} ${esc(p.name)}" data-team="${p.id}" style="color:${colors[p.team]}">${s.map.bases.map((_,i)=>opt(i,team(i),p.team)).join('')}</select>`:s.cfg.teams?teamText(p.team):''}
     ${edit&&p.kind==='local'?ib('profile:'+p.id,'edit',tr('Edit profile for')+' '+esc(p.name),'quiet'):''}
-    ${edit?ib('remove:'+p.id,'close',tr('Remove')+' '+esc(p.name),'quiet'):p.bow?art('bow',28):p.boost?`<b>${boostName(p.boost)}</b>`:turn&&p.done?icon('tick'):''}</div>`
+    ${edit?ib('remove:'+p.id,'close',tr('Remove')+' '+esc(p.name),'quiet'):p.bow||fast(p)?(p.chariot?art('chariot',28):'')+(p.bow?art('bow',28):p.boost?`<b>${boostName(p.boost)}</b>`:''):turn&&p.done?icon('tick'):''}</div>`
 }
 function lobbyTeam(t){
   const members=s.p.filter(p=>p.team===t)
@@ -3791,7 +3819,7 @@ function scoreboard(){
       const ps=s.p.filter(p=>p.team===t)
       return `<section style="--team:${colors[t]}" class="${s.active===t?'current':''}"><div class="spread"><b>${teamText(t)}</b>${bag(t)}</div>
         <div class="members">${ps.map(p=>{
-          const content=`${person(p,34)}<span>${esc(p.name)}${!p.online?localize(' • off',' • offline'):''}</span>${p.bow?art('bow',24):p.boost?' '+boostName(p.boost):''}`
+          const content=`${person(p,34)}<span>${esc(p.name)}${!p.online?localize(' • off',' • offline'):''}</span>${p.chariot?art('chariot',24):''}${p.bow?art('bow',24):p.boost?' '+boostName(p.boost):''}`
           return pin&&s.cfg.teams&&s.active===t&&!p.done?btn('pin:'+p.id,content,'member'+(inspect===p.id?' pinned':''),`aria-pressed="${inspect===p.id}"`):`<div class="${p.done?'spent':''}">${content}${p.done?icon('tick',15):''}</div>`
         }).join('')}</div></section>`
     }).join('')}</div>`
@@ -4108,7 +4136,7 @@ function landingIcon(to){
   if(pair>=0)return frame(Art.portal(pair+1),22)
   const gem=s.map.sites.indexOf(to)
   if(gem>=0)return art(gem,22)
-  const item=s.drops[to]?'bow':s.map.items[to]
+  const item=s.drops[to]?'bow':s.chariotDrops[to]?'chariot':s.map.items[to]
   return item?art(item,22):''
 }
 function directionButton(p,moves,n,d){
@@ -4145,7 +4173,7 @@ function controller(p){
   return `<div class="controller">
     <div class="me">${person(p,54)}<div><b>${esc(p.name)}</b>${s.cfg.teams?`<small>${teamText(p.team)}</small>`:''}</div><div class="inventory">${row}${bag(p.team)}</div></div>
     ${phone&&needed.length?`<small>${tr('Still needed')} · ${needed.join(' · ')}</small>`:''}
-    ${p.bow||p.boost?`<div class="gear">${p.bow?art('bow',26)+' '+tr('Bow'):''} ${p.boost?' · '+(p.boost==='dash'?tr('Dash to a wall'):p.boost+' '+tr('movement')):''}</div>`:''}
+    ${p.bow||fast(p)?`<div class="gear">${[p.bow&&art('bow',26)+' '+tr('Bow'),p.chariot&&art('chariot',26)+' '+tr('Chariot of fire')+' · '+localize('+1 step','+1 lépés'),p.boost&&(p.boost==='dash'?tr('Dash to a wall'):p.boost+' '+tr('movement'))].filter(Boolean).join(' · ')}</div>`:''}
     ${!active?`<p>${p.auto?tr('The host enabled auto-play.'):p.done?tr('Move complete.'):activeLabel()+' '+tr('to move')+'.'}</p>`:
     `<div class="spread">${local.length>1&&admin?`<div class="seg">${local.map(x=>btn('seat:'+x.id,esc(x.name),p===x?'on':'')).join('')}</div>`:`<b>${mode==='move'?tr('Your move'):tr('Fire an arrow')}</b>`}${duelRunning?'':clock()}</div>
     ${canFire?`<div class="seg">${btn('walk',tr('Walk'),mode==='move'?'on':'')}${btn('aim',art('bow',25)+' '+tr('Shoot'),mode==='shoot'?'on':'')}</div>`:''}
@@ -4188,7 +4216,7 @@ function legend(){
     <span>${Art.cue('walk',20)} ${tr('Move')}</span><span>${Art.cue('duel',22)} ${tr('Duel')}</span>
     <span style="color:#ffb963">${art('base')} ${tr('Base')}</span>
     <span>${s.cfg.goal==='hunt'?art(0)+' '+tr('Relic'):art('chest')+' '+tr('Treasure')}</span>
-    ${s.cfg.bows?`<span>`+art('bow')+' '+tr('Bow')+'</span>':''}${s.cfg.boosts?`<span>`+art('dash')+' '+tr('Boost')+'</span>':''}
+    ${s.cfg.bows?`<span>`+art('bow')+' '+tr('Bow')+'</span>':''}${s.cfg.chariots?`<span>`+art('chariot')+' '+tr('Chariot of fire')+'</span>':''}${s.cfg.boosts?`<span>`+art('dash')+' '+tr('Boost')+'</span>':''}
     ${s.map.portals.length?`<span>`+frame(Art.portal(1),28)+' '+tr('Portal')+'</span>':''}</div>`
 }
 
@@ -4295,7 +4323,7 @@ const fighting=p=>(s.duels||[]).some(d=>[d.a,d.b].includes(p.id))
 // Teammates of a player in a duel keep the map open, so they can move in the meantime.
 const teamDuel=p=>!fighting(p)&&(s.duels||[]).some(d=>[d.a,d.b].some(id=>player(id)?.team===p.team))
 function phoneBoard(p){
-  return Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,lane:!!p.boost&&mode==='move',possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]})
+  return Art.board(s,{viewer:p.id,aim:mode!=='move',focus:p.team,lane:fast(p)&&mode==='move',possible:s.actions[p.id]?.filter(a=>a.op===mode)||[]})
 }
 // A fighter sees only their own duel. Everyone else sees each one they can help with.
 function phonePlay(p){
@@ -4366,7 +4394,7 @@ function render(){
     const options=inspect?[]:(s.actions[p?.id]||[]).filter(a=>a.op===mode&&(laneDir==null||a.d===laneDir))
     stage.innerHTML=`<div class="shell ${projectorOnly?'project':''}">${header()}<main class="main">
       <section class="arena">
-      <div class="boardFrame">${Art.board(s,{possible:options,previous,lane:!!p?.boost&&mode==='move'&&!inspect,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
+      <div class="boardFrame">${Art.board(s,{possible:options,previous,lane:fast(p)&&mode==='move'&&!inspect,focus:inspect?s.active:p?.team??s.active,selected,viewer:inspect?null:p?.id,inspect,aim:mode!=='move'&&!inspect})}</div>
       ${legend()}</section>
       <aside class="panel">${joinRequests()}${gamePanel(p)}</aside></main></div>`
   }
@@ -4401,18 +4429,24 @@ function settingsValues(data){
   const cfg={goal:data.goal,turnOrder:data.turnOrder,open:data.open==='1',portals:data.portals===''?null:Number(data.portals)}
   for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
   for(const k of ['bowRange','duelSeconds','tacticSeconds'])if(data[k]!==undefined)cfg[k]=+data[k]
-  if(data.bowCount!==undefined){cfg.bowCount=data.bowCount===''?null:+data.bowCount;cfg.bows=cfg.bowCount!==0}
+  for(const {on,field} of counted)if(data[field]!==undefined){cfg[field]=data[field]===''?null:+data[field];cfg[on]=cfg[field]!==0}
   if(data.lateJoin)cfg.lateJoin=data.lateJoin
   if(data.density)cfg.density=+data.density
-  for(const k of ['boosts','assist','requirePhotos','crowd','autoPass'])cfg[k]=!!data[k]
+  for(const k of ['assist','requirePhotos','crowd','autoPass'])cfg[k]=!!data[k]
   return cfg
 }
 // The setup dialog works on a draft. Every change asks the engine for the board it
 // would give, so the picture is always the one that Save locks in.
 let draft=null,draftTimer,draftAsk=0
-const bowsOn=map=>Object.values(map.items).filter(t=>t==='bow').length
+// Everything the host can set a number for: 0 turns it off, empty follows the teams.
+const counted=[
+  {on:'bows',field:'bowCount',max:Hex.maxBows,types:['bow'],unit:['bows','íj'],label:['Bows (0 = none, empty = automatic)','Íjak száma (0 = nincs, üres = automatikus)']},
+  {on:'chariots',field:'chariotCount',max:Hex.maxChariots,types:['chariot'],unit:['chariots of fire','tüzes szekér'],label:['Chariots of fire · one extra step until defeated (0 = none, empty = automatic)','Tüzes szekerek · plusz egy lépés, amíg le nem győznek (0 = nincs, üres = automatikus)']},
+  {on:'boosts',field:'boostCount',max:Hex.maxBoosts,types:Hex.speeds,unit:['speed tiles','gyorsító'],label:['Speed tiles · ×2, ×3, dash (0 = none, empty = automatic)','Gyorsítók · ×2, ×3, roham (0 = nincs, üres = automatikus)']}]
+const onBoard=(map,kind)=>Object.values(map.items).filter(t=>kind.types.includes(t)).length
+const countField=(kind,c)=>`<label>${localize(...kind.label)}<input name="${kind.field}" type="number" min="0" max="${kind.max}" step="1" placeholder="${autoCount(c[kind.on]&&c[kind.field]===null?onBoard(draft.map,kind):0)}" value="${c[kind.on]?c[kind.field]??'':0}"></label>`
 const autoGates=radius=>localize('Automatic','Automatikus')+' · '+Hex.autoPortals(radius)
-const autoBows=map=>localize('Automatic','Automatikus')+(bowsOn(map)?' · '+bowsOn(map):'')
+const autoCount=n=>localize('Automatic','Automatikus')+(n?' · '+n:'')
 const rosterKey=x=>x.cfg.teams+':'+x.p.map(p=>p.id+'.'+p.team).join()
 async function askPreview(m){
   if(offline)return JSON.parse(JSON.stringify(practice.preview(m)))
@@ -4447,13 +4481,15 @@ async function refreshDraft(){
       draft.note=localize('This board size fits '+draft.cfg.portals+' portal pairs.','Erre a táblára '+draft.cfg.portals+' kapupár fér.')
     }else draft.note=''
     if(form?.elements?.portals)form.elements.portals.placeholder=autoGates(cfg.radius)
-    const bows=bowsOn(result.map),bowField=form?.elements?.bowCount
-    if(cfg.bowCount>bows){
-      draft.cfg.bowCount=bows
-      if(bowField)bowField.value=bows
-      draft.note+=(draft.note?' ':'')+localize('This board fits '+bows+' bows.','Erre a táblára '+bows+' íj fér.')
+    for(const kind of counted){
+      const {on,field,unit}=kind,n=onBoard(result.map,kind),input=form?.elements?.[field]
+      if(cfg[field]>n){
+        draft.cfg[field]=n
+        if(input)input.value=n
+        draft.note+=(draft.note?' ':'')+localize('This board fits '+n+' '+unit[0]+'.','Erre a táblára '+n+' '+unit[1]+' fér.')
+      }
+      if(input&&cfg[on]&&cfg[field]===null)input.placeholder=autoCount(n)
     }
-    if(bowField&&cfg.bows&&cfg.bowCount===null)bowField.placeholder=autoBows(result.map)
     walls=new Set(draft.map.walls)
   }catch(e){
     if(!draft||ask!==draftAsk)return false
@@ -4526,11 +4562,11 @@ function settings(from=null){
     <label>${tr('Maze size')} ${picklist('radius',[3,4,5,6,7].map(r=>[r,Hex.cells(r).length+localize(' tiles',' mező')]),c.radius)}</label>
     ${timingFields(c)}
     <label>${localize('Tactic discussion at the start, seconds (0 = off)','Taktikai megbeszélés a játék elején, másodpercben (0 = nincs)')}<input name="tacticSeconds" type="number" min="0" max="900" step="1" required value="${c.tacticSeconds}"></label>
-    <label>${localize('Bows (0 = none, empty = automatic)','Íjak száma (0 = nincs, üres = automatikus)')}<input name="bowCount" type="number" min="0" max="${Hex.maxBows}" step="1" placeholder="${c.bows&&c.bowCount===null?autoBows(draft.map):localize('Automatic','Automatikus')}" value="${c.bows?c.bowCount??'':0}"></label>
+    ${counted.map(kind=>countField(kind,c)).join('')}
     <label>${localize('Arrow range (tiles)','Nyíl hatótávja (mező)')}<input name="bowRange" type="number" min="1" max="15" step="1" required value="${c.bowRange}"></label>
     <label>${localize('Turn order','Körsorrend')} ${picklist('turnOrder',[['fixed',localize('Same circle every round','Minden körben ugyanaz')],['rotate',localize('Same circle, next team starts each round','Ugyanaz a kör, mindig a következő csapat kezd')],['shuffle',localize('Random shuffle every round','Minden körben újrakeverve')]],c.turnOrder)}</label>
     <label>${localize('Joining after the game has started (team games)','Belépés a játék kezdete után (csapatjátékban)')} ${picklist('lateJoin',[['ask',localize('Ask the host first','A játékvezető engedélyével')],['open',localize('Anyone can join','Bárki beléphet')],['no',localize('Not allowed','Nem lehet')]],c.lateJoin)}</label></div>
-    ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['crowd',localize('Other teams answer duels too, and choose the winner if they beat both players','A többi csapat is válaszol a párbajokban, és ha jobbak, ők döntenek')],['autoPass',localize('Skip players who are offline or missed two turns','Az offline vagy két kört kihagyó játékosok automatikus passza')],['boosts',tr('Speed tiles · ×2, ×3 and dash')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
+    ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['crowd',localize('Other teams answer duels too, and choose the winner if they beat both players','A többi csapat is válaszol a párbajokban, és ha jobbak, ők döntenek')],['autoPass',localize('Skip players who are offline or missed two turns','Az offline vagy két kört kihagyó játékosok automatikus passza')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
     <small>${localize('Changing the number of teams reassigns seats. Use Challenges to choose duel games.','A csapatszám módosítása újraosztja a helyeket. A párbajjátékokat a Kihívások menüben választhatod ki.')}</small>
     </form></div><div class="setupSave"><small id="pending" role="status"></small><button id="saveSetup" class="primary" form="config">${icon('tick')} ${localize('Save this board','Tábla mentése')}</button></div>`,'editor setupDialog')
   drawEditor()
@@ -4757,7 +4793,8 @@ function help(){
     <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. In mental math and closest guess, the faster player wins if both are exactly right. Every other tied result, including two wrong answers, switches to rock-paper-scissors. Matching rock-paper-scissors hands start another RPS round. The loser returns to base. With no available game, players may share the tile.')}</p><small>${tr('You can have two duels at once.')}</small>
     <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a colored tile to jump immediately to the matching tile: same color, solid or dashed edge. Passing over a portal skips the jump. Rivals can defend either end.')}</p>
     <h3>${art('bow')} ${tr('Bow')}</h3><p>${localize('Shoot once in a straight line, up to '+(s?.cfg.bowRange??5)+' clear tiles. The first player blocks the shot. Recover the bow where it lands.','Lőj egyenes vonalban legfeljebb '+(s?.cfg.bowRange??5)+' mezőre! Az első játékos megállítja a nyilat. Az íj a találat helyén marad.')}</p>
-    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p></div>`)
+    <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p>
+    <h3>${art('chariot')} ${tr('Chariot of fire')}</h3><p>${localize('Like Elijah’s in the Bible (2 Kings 2:11). Yours until you are defeated. Every move can go one step further, and it adds to speed tiles: ×2 becomes 3 steps. It drops where you fall, so whoever beats you can take it.','Mint Illés próféta szekere a Bibliában (2Kir 2,11). A tiéd, amíg le nem győznek. Minden lépésnél eggyel messzebb juthatsz, és a gyorsítókhoz is hozzáadódik: a ×2-ből 3 lépés lesz. Ott marad, ahol legyőztek, így az ellenfeled elviheti.')}</p></div>`)
 }
 
 
@@ -5007,7 +5044,7 @@ document.addEventListener('change',async e=>{
     if(n.id==='readMap'){
       const data=JSON.parse(raw)
       if(!data.cfg||!Array.isArray(data.walls))throw Error('Pick a maze export.')
-      const cfg={...draft.cfg,open:false,assist:true,portals:0,bowCount:null,...data.cfg}
+      const cfg={...draft.cfg,open:false,assist:true,portals:0,bowCount:null,boostCount:null,chariotCount:null,...data.cfg}
       const result=await askPreview({cfg,walls:data.walls})
       historyStack=[];settings({...result,walls:data.walls,dirty:true,error:null})
     }

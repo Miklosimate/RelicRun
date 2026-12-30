@@ -93,7 +93,7 @@ const Game = ((H,M,S,K)=>{
     }
     dueling(id){return this.duels.some(d=>d.a===id||d.b===id)}
     constructor(){
-      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,bowCount:null,boosts:true,open:false,density:33,assist:true,portals:null,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,bowCount:null,boosts:true,boostCount:null,chariots:true,chariotCount:null,open:false,density:33,assist:true,portals:null,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
         ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
       this.p=[];this.banks=cleanBanks(defaultBanks);this.bank=this.banks.filter(b=>b.enabled&&!b.category).flatMap(b=>b.bank);this.seq=0;this.ticket=0;this.serial=0;this.asked=new Set();this.recentSums=[];this.requests=[]
       this.revealMs=REVEAL // Simulations set this to 0.
@@ -113,9 +113,9 @@ const Game = ((H,M,S,K)=>{
       this.cfg=cfg;this.custom=custom
       this.graph=M.graph(cfg.radius,this.map.walls,this.map.portals)
       this.bags=this.map.bases.map(()=>[])
-      this.chest=cfg.goal==='vault'?this.map.vault:null;this.carrier=null;this.drops={}
+      this.chest=cfg.goal==='vault'?this.map.vault:null;this.carrier=null;this.drops={};this.chariotDrops={}
       const starts=Room.starts(this.map,this.p.map(p=>p.team))
-      for(const [i,p] of this.p.entries())Object.assign(p,{at:starts[i],start:starts[i],warp:null,bow:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0})
+      for(const [i,p] of this.p.entries())Object.assign(p,{at:starts[i],start:starts[i],warp:null,bow:false,chariot:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0})
     }
     blueprint(cfg,custom,teams){
       const size=cfg.teams||Math.max(2,teams.length)
@@ -220,7 +220,7 @@ const Game = ((H,M,S,K)=>{
         }
         const crowd=tile=>this.p.filter(p=>p.start===tile).length
         const start=this.map.camps[team].slice().sort((a,b)=>crowd(a)-crowd(b))[0]
-        const p={id:++this.seq,name,team,kind,...look,photoRev:0,at:start,start,warp:null,bow:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0}
+        const p={id:++this.seq,name,team,kind,...look,photoRev:0,at:start,start,warp:null,bow:false,chariot:false,boost:'',done:false,found:[],auto:false,idle:false,misses:0}
         this.p.push(p)
         this.record(name+' joined '+this.label(team)+'.','move',name+' csatlakozott · '+this.label(team,true))
         return p.id
@@ -327,7 +327,8 @@ const Game = ((H,M,S,K)=>{
       const out=[],available=this.available()
       for(let d=0;d<6;d++){
         let a=p.at, canShoot=p.bow
-        const reach=({x2:2,x3:3,dash:30})[p.boost]||1
+        // A chariot adds a step to every move, also to a boosted one.
+        const reach=(({x2:2,x3:3,dash:30})[p.boost]||1)+(p.chariot?1:0)
         for(let i=1;i<=Math.max(reach,p.bow?this.cfg.bowRange:1);i++){
           const to=H.next(a,d)
           if(!this.graph.adj.get(a).includes(to))break
@@ -364,10 +365,16 @@ const Game = ((H,M,S,K)=>{
         else delete this.map.items[a]
         found.push('a bow')
       }
-      if(type&&type!=='bow'){p.boost=type;found.push(type==='dash'?'a dash':type+' speed')}
+      if(!p.chariot&&(type==='chariot'||this.chariotDrops[a])){
+        p.chariot=true
+        if(this.chariotDrops[a])this.chariotDrops[a]--
+        else delete this.map.items[a]
+        found.push('a chariot of fire')
+      }
+      if(H.speeds.includes(type)){p.boost=type;found.push(type==='dash'?'a dash':type+' speed')}
       if(this.chest===a){this.carrier=p.id;this.chest=null;found.push('the treasure')}
       if(found.length){
-        const itemHU={'a bow':'íj','the treasure':'kincs','a dash':'roham','x2 speed':'dupla lépés','x3 speed':'tripla lépés'}
+        const itemHU={'a bow':'íj','a chariot of fire':'tüzes szekér','the treasure':'kincs','a dash':'roham','x2 speed':'dupla lépés','x3 speed':'tripla lépés'}
         const loot=found.map(x=>itemHU[x]||['gyémánt','csillag','szív','háromszög','hold','kereszt'][i])
         this.record(p.name+' picked up '+found.join(' and ')+'.','pickup',p.name+' szerzeménye · '+loot.join(', '))
       }
@@ -376,8 +383,9 @@ const Game = ((H,M,S,K)=>{
     }
     resetPlayer(p){
       if(p.bow)this.drops[p.at]=(this.drops[p.at]||0)+1
+      if(p.chariot)this.chariotDrops[p.at]=(this.chariotDrops[p.at]||0)+1
       if(this.carrier===p.id){this.chest=p.at;this.carrier=null}
-      p.at=p.start;p.warp=null;p.boost='';p.bow=false
+      p.at=p.start;p.warp=null;p.boost='';p.bow=false;p.chariot=false
     }
     categoryKey(bank){return 'bank/'+encodeURIComponent(bank.id)}
     categoryBank(key){return this.banks.find(b=>b.category&&b.enabled&&this.categoryKey(b)===key)}
@@ -813,11 +821,13 @@ const Game = ((H,M,S,K)=>{
       const c={...this.cfg}
       for(const k of Object.keys(c))if(Object.hasOwn(changes,k))c[k]=changes[k]
       c.sums=S.clean(c.sums)
-      // An empty count follows the number of teams. Zero turns bows off.
+      // An empty count follows the number of teams. Zero turns them off.
       if(c.bowCount===0){c.bows=false;c.bowCount=null}
-      check((c.bowCount===null||valid(c.bowCount,1,H.maxBows))&&valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
+      if(c.boostCount===0){c.boosts=false;c.boostCount=null}
+      if(c.chariotCount===0){c.chariots=false;c.chariotCount=null}
+      check((c.bowCount===null||valid(c.bowCount,1,H.maxBows))&&(c.boostCount===null||valid(c.boostCount,1,H.maxBoosts))&&(c.chariotCount===null||valid(c.chariotCount,1,H.maxChariots))&&valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
         [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
-        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&(c.portals===null||valid(c.portals,0,H.gates.length))&&valid(c.density,10,55)&&['bows','boosts','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
+        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&(c.portals===null||valid(c.portals,0,H.gates.length))&&valid(c.density,10,55)&&['bows','boosts','chariots','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
       return c
     }
     // What a setup change would give, without touching the room.
@@ -1089,7 +1099,7 @@ const Game = ((H,M,S,K)=>{
       const recentOutcome=personalOutcome??(waitingInDuel?null:this.outcome)
       return {phase:this.phase,cfg:this.cfg,map:this.map,custom:!!this.custom,turn:this.turn,round:this.round,autoTeams:this.autoTeams,
         p:this.p.map(p=>({...p,online:p.kind!=='phone'||!online||online.has(p.id)})),actions,
-        bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,paused:this.paused,
+        bags:this.bags,chest:this.chest,carrier:this.carrier,drops:this.drops,chariotDrops:this.chariotDrops,paused:this.paused,
         winner:this.winner,active:this.active,tactics:this.tactics&&{ready:this.tactics.ready,teams:this.tacticTeams()},order:this.order,log:this.log,
         ms:activeClock?Math.max(0,activeClock-(this.paused?this.freeze:Date.now())):null,
         categoryNames:Object.fromEntries(this.banks.filter(b=>b.category).map(b=>[this.categoryKey(b),b.name])),categoryTypes:this.categoryTypes(),

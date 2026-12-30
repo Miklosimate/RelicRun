@@ -473,9 +473,9 @@ test('import as category adds a selectable bank and safely renders its mixed-for
 // A stand-in for the setup form: named fields that FormData reads back.
 function setupForm(b,values){
   const base=JSON.parse(b.run('JSON.stringify(s.cfg)')),fields={}
-  const set={goal:base.goal,turnOrder:base.turnOrder,open:String(+base.open),portals:base.portals??'',radius:base.radius,count:base.count,teams:base.teams,seconds:base.seconds,density:base.density,bowCount:base.bows?base.bowCount??'':0,bowRange:base.bowRange,duelSeconds:base.duelSeconds,tacticSeconds:base.tacticSeconds,...values}
+  const set={goal:base.goal,turnOrder:base.turnOrder,open:String(+base.open),portals:base.portals??'',radius:base.radius,count:base.count,teams:base.teams,seconds:base.seconds,density:base.density,bowCount:base.bows?base.bowCount??'':0,chariotCount:base.chariots?base.chariotCount??'':0,boostCount:base.boosts?base.boostCount??'':0,bowRange:base.bowRange,duelSeconds:base.duelSeconds,tacticSeconds:base.tacticSeconds,...values}
   for(const [k,v] of Object.entries(set))fields[k]={value:String(v)}
-  for(const k of ['boosts','assist','crowd','autoPass'])fields[k]={value:'on'}
+  for(const k of ['assist','crowd','autoPass'])fields[k]={value:'on'}
   const form={id:'config',elements:fields}
   b.nodes['#config']=form;b.nodes['#metrics']={};b.nodes['#saveSetup']={}
   b.context.FormData=class{constructor(f){return Object.entries(f.elements).map(([k,v])=>[k,v.value])}}
@@ -508,6 +508,27 @@ test('the number of bows is set in the setup form, from none to more than fit',a
   await setup.change('bowCount','');assert.equal(bows(),3)
   await setup.change('radius',3);await setup.change('teams',6);await setup.change('bowCount',20)
   assert.equal(+setup.fields.bowCount.value,bows());assert(bows()<20);assert.match(b.run('draft.note'),/This board fits \d+ bows/)
+})
+test('the number of speed tiles is set in the setup form, from none to more than fit',async()=>{
+  const b=sandbox();b.run("practice.admin({op:'config',cfg:{teams:3}});receive(practice.view(null,true));settings()")
+  assert.match(b.nodes['#overlay'].innerHTML,/name="boostCount"[^>]*placeholder="Automatic · 9" value=""/)
+  const setup=setupForm(b),speeds=()=>(b.nodes['#canvas'].innerHTML.match(/data-object="(x2|x3|dash)"/g)||[]).length
+  for(const n of [24,1,0]){await setup.change('boostCount',n);assert.equal(speeds(),n)}
+  await setup.save();assert.equal(b.run('s.cfg.boosts'),false)
+  b.run('settings()');assert.match(b.nodes['#overlay'].innerHTML,/name="boostCount"[^>]*value="0"/)
+  await setup.change('boostCount','');assert.equal(speeds(),9)
+  await setup.change('radius',3);await setup.change('teams',6);await setup.change('boostCount',40)
+  assert.equal(+setup.fields.boostCount.value,speeds());assert(speeds()<40);assert.match(b.run('draft.note'),/This board fits \d+ speed tiles/)
+})
+test('chariots have their own number in setup, and a rider picks a distance on the phone',async()=>{
+  const b=sandbox();b.run("practice.admin({op:'config',cfg:{teams:3}});receive(practice.view(null,true));settings()")
+  assert.match(b.nodes['#overlay'].innerHTML,/name="chariotCount"[^>]*placeholder="Automatic · 3" value=""/)
+  const setup=setupForm(b),chariots=()=>(b.nodes['#canvas'].innerHTML.match(/data-object="chariot"/g)||[]).length
+  for(const n of [8,1,0]){await setup.change('chariotCount',n);assert.equal(chariots(),n)}
+  await setup.save();assert.equal(b.run('s.cfg.chariots'),false)
+  b.run(`closePanel();phone=true;practice.admin({op:'config',cfg:{open:true,teams:2,portals:0}});practice.start();practice.order=[0,1];practice.begin(0)
+    practice.p[0].chariot=true;practice.p[0].at='0,0';s=practice.view(practice.p[0].id);render()`)
+  assert.match(b.main(),/Chariot of fire · \+1 step/);assert.match(b.main(),/Up to 2/)
 })
 test('setup keeps drawn walls, undoes them, and closing discards the draft',async()=>{
   const b=sandbox();b.run('settings()')

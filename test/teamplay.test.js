@@ -7,7 +7,7 @@ const bank=[['quiz','Q?',['right','w1','w2','w3']],['estimate','E?',100],['text'
 // Nine phones, three per team. Player 1 attacks player 2.
 function room(type,cfg={}){
   const g=new Game()
-  g.admin({op:'config',cfg:{teams:3,boosts:false,bows:false,portals:0,rps:false,ttt:false,...cfg},walls:[]})
+  g.admin({op:'config',cfg:{teams:3,boosts:false,bows:false,chariots:false,portals:0,rps:false,ttt:false,...cfg},walls:[]})
   g.admin({op:'bank',bank})
   for(let i=0;i<9;i++)g.add('P'+(i+1),i,'phone',i%3)
   g.start();g.order=[0,1,2];g.begin(0)

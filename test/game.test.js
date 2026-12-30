@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const H=require('../public/hex'),M=require('../map'),Game=require('../game')
 function playing(n=2,cfg={},bank){
   const g=new Game()
-  g.admin({op:'config',cfg:{teams:2,boosts:false,bows:false,portals:0,...cfg},walls:[]})
+  g.admin({op:'config',cfg:{teams:2,boosts:false,bows:false,chariots:false,portals:0,...cfg},walls:[]})
   if(bank)g.admin({op:'bank',bank})
   for(let i=0;i<n;i++)g.add('P'+i,i)
   g.start();g.order=[0,1];g.begin(0)

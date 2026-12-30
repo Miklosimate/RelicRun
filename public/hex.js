@@ -4,7 +4,8 @@ const Hex = (() => {
   const names = ['E','SE','SW','W','NW','NE']
   const species=['Fox','Frog','Owl','Bear','Rabbit','Cat','Panda','Wolf','Penguin','Bat','Koala','Tiger','Mouse','Otter','Lynx','Hen']
   species.push('Lion','Elephant','Pig','Monkey','Cow','Sheep','Unicorn','Deer','Hedgehog','Duck','Octopus','Dragon','Bee','Shark')
-  const maxPlayers=30,maxBows=20
+  const maxPlayers=30,maxBows=20,maxBoosts=40,maxChariots=20
+  const speeds=['x2','x3','dash']
   function playerPlan(n){
     if(!Number.isInteger(n)||n<2||n>maxPlayers)throw Error('Use 2–30 joined players.')
     const maxTeams=Math.min(6,Math.max(2,Math.floor(n/2)))
@@ -57,6 +58,6 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {sumKinds,sumLevels,portalLimit,autoPortals,maxPlayers,maxBows,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {sumKinds,sumLevels,portalLimit,autoPortals,maxPlayers,maxBows,maxBoosts,maxChariots,speeds,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex

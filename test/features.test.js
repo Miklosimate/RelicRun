@@ -5,7 +5,7 @@ const Game=require('../game'),H=require('../public/hex'),M=require('../map')
 const Art=require('../public/art'),CSV=require('../public/csv')
 function two(extra={}){
   const g=new Game()
-  g.admin({op:'config',cfg:{teams:2,radius:4,open:true,bows:false,boosts:false,...extra}})
+  g.admin({op:'config',cfg:{teams:2,radius:4,open:true,bows:false,chariots:false,boosts:false,...extra}})
   g.add('West',0);g.add('East',1)
   g.start();g.order=[0,1];g.begin(0)
   return g
@@ -186,6 +186,50 @@ test('the host sets the number of bows, spread fairly and off every other object
   g.lobby();for(const bad of [-1,21,2.5,'3'])assert.throws(()=>g.admin({op:'config',cfg:{bowCount:bad}}))
   g.admin({op:'config',cfg:{bowCount:9}});assert.equal(count(g.map),9)
   g.admin({op:'config',cfg:{bowCount:0}});assert.equal(count(g.map),0);assert.equal(g.cfg.bows,false)
+})
+test('the host sets the number of speed tiles, mixed fairly and without displacing bows',()=>{
+  const speeds=m=>Object.values(m.items).filter(t=>t!=='bow')
+  for(const teams of [2,3,4,6])for(const goal of ['hunt','vault'])for(const boostCount of [1,3,10,18,30]){
+    const cfg={radius:5,count:4,goal,seed:70+teams,portals:3,density:33,bows:true,bowCount:5,boosts:true,boostCount,assist:true}
+    const m=M.build(cfg,Array(teams).fill(3)),list=speeds(m)
+    assert.equal(list.length,boostCount);assert.deepEqual(m.items,M.build(cfg,Array(teams).fill(3)).items)
+    assert.equal(Object.values(m.items).filter(t=>t==='bow').length,5)
+    const taken=new Set([...m.camps.flat(),...m.portals.flat(),...m.sites,...(goal==='vault'?[m.vault]:[])])
+    assert(!Object.keys(m.items).some(x=>taken.has(x)))
+    const each=['x2','x3','dash'].map(t=>list.filter(x=>x===t).length)
+    assert(Math.max(...each)-Math.min(...each)<=(teams===4?1:teams),'One speed crowds out the others')
+  }
+  // Automatic boards keep their layout, and a small board keeps the bows it was given.
+  const g=two({boosts:true});assert.equal(speeds(g.map).length,6)
+  g.lobby();for(const bad of [-1,41,2.5,'3'])assert.throws(()=>g.admin({op:'config',cfg:{boostCount:bad}}))
+  g.admin({op:'config',cfg:{boostCount:25}});assert.equal(speeds(g.map).length,25)
+  g.admin({op:'config',cfg:{radius:3,bows:true,bowCount:6,boostCount:40}});assert.equal(Object.values(g.map.items).filter(t=>t==='bow').length,6)
+  g.admin({op:'config',cfg:{boostCount:0}});assert.equal(speeds(g.map).length,0);assert.equal(g.cfg.boosts,false)
+})
+test('a chariot of fire adds a step to every move until its owner is defeated',()=>{
+  const g=two({portals:0}),[a,b]=g.p,far=()=>Math.max(...g.actions(a).filter(m=>m.op==='move').map(m=>m.i))
+  const go=(p,to)=>{g.begin(g.order.indexOf(p.team));g.act(p.id,{...g.actions(p).find(m=>m.to===to&&m.op==='move'),turn:g.turn})}
+  g.map.sites=[];g.map.items={'0,0':'chariot','1,0':'chariot','3,0':'x2'};a.at='-1,0';b.at='0,3'
+  assert.equal(far(),1);go(a,'0,0')
+  assert.equal(a.chariot,true);assert(!('0,0' in g.map.items));assert(Art.board(g.view()).includes('data-rider'))
+  // It is not used up, a second one stays on its tile, and it adds to a speed tile.
+  go(a,'1,0');assert.equal(g.map.items['1,0'],'chariot')
+  g.begin(g.order.indexOf(a.team));assert.equal(far(),2)
+  go(a,'3,0');assert.equal(a.boost,'x2');g.begin(g.order.indexOf(a.team));assert.equal(far(),3)
+  go(a,'0,0');assert.equal(a.chariot,true);assert.equal(a.boost,'')
+  // The loser leaves it behind and the winner moves in and takes it.
+  b.at='0,1';g.begin(g.order.indexOf(b.team));g.act(b.id,{...g.actions(b).find(m=>m.target===a.id),turn:g.turn})
+  g.finish(b.id,'judge',g.duel.id)
+  assert.equal(a.chariot,false);assert.equal(a.at,a.start);assert.equal(b.at,'0,0');assert.equal(b.chariot,true);assert(!g.chariotDrops['0,0'])
+  // An arrow leaves it on the tile for anyone.
+  a.at='-1,0';a.bow=true;g.begin(g.order.indexOf(a.team));g.act(a.id,{...g.actions(a).find(m=>m.op==='shoot'),turn:g.turn})
+  assert.equal(b.chariot,false);assert.equal(g.chariotDrops['0,0'],1);assert.match(Art.board(g.view()),/data-object="chariot"/)
+  g.lobby();const count=()=>Object.values(g.map.items).filter(t=>t==='chariot').length
+  for(const bad of [-1,21,2.5,'3'])assert.throws(()=>g.admin({op:'config',cfg:{chariotCount:bad}}))
+  g.admin({op:'config',cfg:{chariots:true}});assert.equal(count(),2)
+  g.admin({op:'config',cfg:{chariotCount:9,bows:true,bowCount:4,boostCount:20,boosts:true}});assert.equal(count(),9)
+  assert.equal(Object.keys(g.map.items).length,33)
+  g.admin({op:'config',cfg:{chariotCount:0}});assert.equal(count(),0);assert.equal(g.cfg.chariots,false)
 })
 test('portal colors stay clear of every team color and all twelve pairs differ',()=>{
   // Oklab distance. Matching or similar shades score below .12.
