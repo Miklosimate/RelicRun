@@ -166,6 +166,40 @@ test('all portal pairs are traversable and visibly distinct without numeric labe
   assert.equal(new Set(icons.map(svg=>svg.match(/<circle r="20" stroke="(.*?)"/)[1])).size,6)
   assert(icons.every((icon,i)=>icon.includes(H.gates[i])&&!/<text|<path|<image|<use/.test(icon)&&icon.match(/<circle/g).length===1&&icon.includes('fill="none"')))
 })
+test('the host sets the number of bows, spread fairly and off every other object',()=>{
+  const count=m=>Object.values(m.items).filter(t=>t==='bow').length
+  for(const teams of [2,3,4,6])for(const goal of ['hunt','vault'])for(const bowCount of [1,2,5,6,12]){
+    const cfg={radius:5,count:4,goal,seed:70+teams,portals:3,density:33,bows:true,bowCount,boosts:true,assist:true}
+    const m=M.build(cfg,Array(teams).fill(3)),again=M.build(cfg,Array(teams).fill(3))
+    assert.equal(count(m),bowCount);assert.deepEqual(m.items,again.items)
+    const taken=new Set([...m.camps.flat(),...m.portals.flat(),...m.sites,...(goal==='vault'?[m.vault]:[])])
+    assert(!Object.keys(m.items).some(x=>taken.has(x)))
+    for(const t of ['x2','x3','dash'])assert(Object.values(m.items).includes(t))
+    const spots=Object.keys(m.items).filter(x=>m.items[x]==='bow').map(H.xy)
+    if(bowCount<=6)for(const [q,r] of spots)for(const [u,v] of spots)assert(q===u&&r===v||H.dist(H.key(q-u,r-v))>1,'Bows sit side by side')
+    if(bowCount===1&&teams===2){
+      const d=M.graph(5,m.walls,m.portals).bfs(Object.keys(m.items).find(x=>m.items[x]==='bow'))
+      assert(Math.abs(d[m.bases[0]]-d[m.bases[1]])<=2)
+    }
+  }
+  const g=two({bows:true});assert.equal(count(g.map),2)
+  g.lobby();for(const bad of [-1,21,2.5,'3'])assert.throws(()=>g.admin({op:'config',cfg:{bowCount:bad}}))
+  g.admin({op:'config',cfg:{bowCount:9}});assert.equal(count(g.map),9)
+  g.admin({op:'config',cfg:{bowCount:0}});assert.equal(count(g.map),0);assert.equal(g.cfg.bows,false)
+})
+test('portal colors stay clear of every team color and all twelve pairs differ',()=>{
+  // Oklab distance. Matching or similar shades score below .12.
+  const lab=hex=>{
+    const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+    const l=Math.cbrt(.41222*r+.53633*g+.05145*b),m=Math.cbrt(.2119*r+.6807*g+.1074*b),s=Math.cbrt(.0883*r+.28172*g+.62998*b)
+    return [.21045*l+.79362*m-.00407*s,1.978*l-2.42859*m+.45059*s,.0259*l+.78277*m-.80868*s]
+  }
+  const gap=(a,b)=>{const q=lab(b);return Math.hypot(...lab(a).map((v,i)=>v-q[i]))}
+  for(const gate of Art.gateColors)H.teams.forEach((team,t)=>assert(gap(gate,Art.colors[t])>.12,gate+' is too close to '+team))
+  const looks=H.gates.map((_,i)=>Art.portal(i+1).match(/<circle.*?>/)[0])
+  assert.equal(H.gates.length,12);assert.equal(H.gatesHU.length,12)
+  assert.equal(new Set(looks).size,12);assert.equal(new Set(H.gates).size,12)
+})
 test('profile changes preserve the current move and gear, allow a hen and reject duplicate animals',()=>{
   const g=two(),[a,b]=g.p
   a.bow=true;a.boost='x2'

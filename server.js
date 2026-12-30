@@ -47,7 +47,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
   // Phones ping while open. seen holds the last time a phone was connected, pings the last ping.
   const seen=new Map(), pings=new Map()
   let dirty=false,lastTick=0
-  const awayAfter=8000, silentAfter=45000
+  const awayAfter=8000, silentAfter=25000
   let rev=0
   const urls=ips.map(ip=>'http://'+ip+':'+port+'/')
   const hostNames=['127.0.0.1:'+port,'localhost:'+port]
@@ -122,7 +122,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       if(!m||typeof m.op!=='string')throw Error('Missing action.')
       const id=sessions.get(key)
       let reply={ok:true}
-      if(m.op==='ping'){if(id&&game.who(id))pings.set(id,Date.now());return respond(200,{ok:true})}
+      if(m.op==='ping'){if(id&&game.who(id))pings.set(id,Date.now());return respond(200,{ok:true,rev,session:sessionId})}
       if(game.tick())emit()
       if(m.op==='join'){
         if(id&&game.who(id))throw Error('Already joined.')
@@ -177,7 +177,8 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       if(m.op==='preview')return respond(200,reply)
       if(m.op==='tip')dirty=true
       else emit()
-      respond(200,reply)
+      // Lets the page notice that its live updates have stopped.
+      respond(200,{...reply,rev,session:sessionId})
     }catch(e){respond(400,{error:e.message||'Invalid action.'})}
   }
   function presence(now=Date.now()){

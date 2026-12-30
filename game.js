@@ -66,6 +66,8 @@ const Game = ((H,M,S,K)=>{
   // Duels that whole teams can answer together from their phones.
   const questions=['quiz','text','math','history','estimate']
   const GRACE=10000
+  // How long every screen shows the correct answer. At least five seconds, plus a little for slow Wi-Fi.
+  const REVEAL=6000
   // Identifies a question in the asked list, across games and restarts.
   const questionKey=q=>q[0]+'|'+q[1]
   class Room {
@@ -81,7 +83,7 @@ const Game = ((H,M,S,K)=>{
     removeDuel(id){
       this.duels=this.duels.filter(d=>d.id!==id)
       if(!this.duels.length&&this.turnLeft){
-        this.turnDeadline=Date.now()+this.turnLeft
+        this.turnDeadline=Date.now()+this.hold()+this.turnLeft
         this.turnLeft=0
       }
       this.refreshDeadline()
@@ -91,9 +93,10 @@ const Game = ((H,M,S,K)=>{
     }
     dueling(id){return this.duels.some(d=>d.a===id||d.b===id)}
     constructor(){
-      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,boosts:true,open:false,density:33,assist:true,portals:0,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,bowCount:null,boosts:true,open:false,density:33,assist:true,portals:0,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
         ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
       this.p=[];this.banks=cleanBanks(defaultBanks);this.bank=this.banks.filter(b=>b.enabled&&!b.category).flatMap(b=>b.bank);this.seq=0;this.ticket=0;this.serial=0;this.asked=new Set();this.recentSums=[];this.requests=[]
+      this.revealMs=REVEAL // Simulations set this to 0.
       this.lobby()
     }
     lobby(){
@@ -101,7 +104,7 @@ const Game = ((H,M,S,K)=>{
       this.round=0;this.tactics=null;this.log=[];this.freeze=0;this.deadline=0;this.turnDeadline=0;this.turnLeft=0;this.order=[];this.turn=0
       this.mapReady=false;this.requests=[]
       this.autoTeams=true
-      this.lastResult=null;this.reviews=new Map();this.outcome=null;this.outcomes=[]
+      this.lastResult=null;this.reviews=new Map();this.outcome=null;this.outcomes=[];this.reveals=[]
       this.layout()
     }
     layout(cfg=this.cfg,custom=this.custom){
@@ -269,7 +272,7 @@ const Game = ((H,M,S,K)=>{
     begin(index){
       if(!index)this.round++
       this.active=this.order[index];this.turn=++this.ticket
-      this.turnDeadline=this.duels.length?0:this.cfg.seconds?Date.now()+1000*this.cfg.seconds:0
+      this.turnDeadline=this.duels.length?0:this.cfg.seconds?Date.now()+this.hold()+1000*this.cfg.seconds:0
       if(this.duels.length)this.turnLeft=this.cfg.seconds?1000*this.cfg.seconds:0
       this.refreshDeadline()
       this.p.forEach(p=>p.done=false)
@@ -443,7 +446,7 @@ const Game = ((H,M,S,K)=>{
         this.turnLeft=this.turnDeadline?Math.max(3000,this.turnDeadline-Date.now()):0
         this.turnDeadline=0
       }
-      const duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',followup,entry,votes:{},prompt:b.name+' chooses the contest.',deadline:Date.now()+15000}
+      const duel={id:++this.ticket,a:p.id,b:b.id,type:'choose',followup,entry,votes:{},prompt:b.name+' chooses the contest.',...this.opening(15000)}
       this.replaceDuel(duel)
       this.record(p.name+' challenged '+b.name+'.','duel','Párbaj · '+p.name+' és '+b.name)
     }
@@ -516,19 +519,32 @@ const Game = ((H,M,S,K)=>{
           promptHU='Néma mutogatással add elő a szót! A csapattársaid beírják a tippjeiket.'
         }
       }
-      const duel={id:++this.ticket,a:a.id,b:b.id,type,category,prompt,promptHU,answer,answerHU,options,optionsHU,votes:{},guesses:{},tips:{},started:Date.now(),deadline:Date.now()+(type==='physical'||type==='charades'?60000:questions.includes(type)?1000*this.cfg.duelSeconds:25000),entry}
+      const span=type==='physical'||type==='charades'?60000:questions.includes(type)?1000*this.cfg.duelSeconds:25000
+      const duel={id:++this.ticket,a:a.id,b:b.id,type,category,prompt,promptHU,answer,answerHU,options,optionsHU,votes:{},guesses:{},tips:{},started:Date.now(),...this.opening(span),entry}
       if(speed.includes(type))duel.botAt=duel.started+6000+Math.random()*8000
       if(type==='ttt')Object.assign(duel,{grid:Array(9).fill(null),x:pick([a.id,b.id]),round:1})
       if(type==='ttt')duel.next=duel.x
       // Three kicks each and no more. A draw goes to rock, paper, scissors like any other tie.
-      if(type==='penalty'){Object.assign(duel,{penalty:new K.Penalty({kicks:3,extra:0}),bots:[new K.Bot(),new K.Bot()]});this.kickClock(duel)}
+      if(type==='penalty'){Object.assign(duel,{opens:0,penalty:new K.Penalty({kicks:3,extra:0}),bots:[new K.Bot(),new K.Bot()]});this.kickClock(duel)}
       const oldId=duelId??this.duels.find(d=>[d.a,d.b].includes(a.id)||[d.a,d.b].includes(b.id))?.id??duel.id
       this.replaceDuel(duel,oldId)
       this.record(a.name+' vs '+b.name+' • Contest started.','duel',a.name+' és '+b.name+' párbaja elkezdődött.')
     }
+    // Every screen shows the correct answer for a few seconds. Bots and clocks wait for it.
+    reveal(d,winner){
+      if(!this.revealMs||![...questions,'charades'].includes(d.type))return
+      const now=Date.now(),quiz=d.type==='quiz'
+      this.reveals=this.reveals.filter(r=>r.until>now&&r.id!==d.id)
+      this.reveals.push({id:d.id,a:d.a,b:d.b,type:d.type,category:d.category,prompt:d.prompt,promptHU:d.promptHU,
+        correct:quiz?d.options[d.answer]:d.answer,correctHU:quiz?d.optionsHU?.[d.answer]:d.answerHU,winner,until:now+this.revealMs,span:this.revealMs})
+    }
+    hold(){return Math.max(0,...this.reveals.map(r=>r.until-Date.now()))}
+    // A duel that starts while an answer is on screen gets its full time afterwards.
+    opening(ms){const at=Date.now()+this.hold();return {opens:this.hold()?at:0,deadline:at+ms}}
     // Reveal a solution only after both responses are final or the deadline passes.
     // Each seat receives only its own submission, even after reconnecting.
     review(d,winner,expired=false){
+      this.reveal(d,winner)
       if(!['quiz','history','math','estimate','text'].includes(d.type))return
       const value=v=>d.type==='quiz'?d.options[v]:v
       const hu=v=>d.type==='quiz'?d.optionsHU?.[v]:v
@@ -557,9 +573,10 @@ const Game = ((H,M,S,K)=>{
         this.reviews.delete(d.a);this.reviews.delete(d.b)
       }
       this.review(d,null)
+      Object.assign(this.reveals.find(r=>r.id===d.id)||{},{next:'rps',tiebreak:reason})
       // RPS is the universal tiebreaker even when its normal category is off.
       // Keep the contested tile and remaining movement clock until it is settled.
-      this.replaceDuel({id:++this.ticket,a:d.a,b:d.b,type:'rps',prompt:'Choose a hand in secret.',votes:{},round:1,tiebreak:reason,deadline:Date.now()+25000,entry:d.entry},d.id)
+      this.replaceDuel({id:++this.ticket,a:d.a,b:d.b,type:'rps',prompt:'Choose a hand in secret.',votes:{},round:1,tiebreak:reason,...this.opening(25000),entry:d.entry},d.id)
       this.outcome=null
       this.record('Tied duel. Rock, paper, scissors decides the winner.','duel','Döntetlen párbaj. Kő, papír, olló dönti el a győztest.')
     }
@@ -623,10 +640,11 @@ const Game = ((H,M,S,K)=>{
     verdict(d,team){
       this.lastResult=null;this.reviews.delete(d.a);this.reviews.delete(d.b)
       this.review(d,null)
+      Object.assign(this.reveals.find(r=>r.id===d.id)||{},{next:'verdict',team})
       const solution=d.type==='quiz'?d.options[d.answer]:d.answer
       const solutionHU=d.type==='quiz'?d.optionsHU?.[d.answer]:d.answerHU
       this.outcome=null
-      this.replaceDuel({id:++this.ticket,a:d.a,b:d.b,type:'verdict',team,picks:{},votes:{},prompt:'Choose who wins this duel.',promptHU:'Válasszátok ki, ki nyerje a párbajt!',solution,solutionHU,deadline:Date.now()+20000,entry:d.entry},d.id)
+      this.replaceDuel({id:++this.ticket,a:d.a,b:d.b,type:'verdict',team,picks:{},votes:{},prompt:'Choose who wins this duel.',promptHU:'Válasszátok ki, ki nyerje a párbajt!',solution,solutionHU,...this.opening(20000),entry:d.entry},d.id)
       this.record(this.label(team)+' got it! They choose who wins the duel.','duel',this.label(team,true)+' eltalálta! Ők döntik el, ki nyeri a párbajt.')
     }
     pick(p,m){
@@ -742,6 +760,7 @@ const Game = ((H,M,S,K)=>{
       const d=this.duelFor(duelId),a=this.who(d.a),b=this.who(d.b)
       const entry=d.entry??this.contested??b.at
       if(this.contested===entry)this.contested=null
+      if(d.type==='charades'&&!['void','skipped'].includes(reason))this.reveal(d,winner)
       this.removeDuel(d.id)
       const loser=winner?(winner===a.id?b.id:a.id):null
       const hands=d.type==='rps'&&Object.keys(d.votes).length===2?[d.votes[d.a],d.votes[d.b]]:undefined
@@ -769,6 +788,7 @@ const Game = ((H,M,S,K)=>{
         why.penalties=['Won the shootout '+score+'.','A tizenegyespárbaj eredménye: '+score+'.']
       }
       const [text,hu]=why[reason]
+      Object.assign(this.reveals.find(r=>r.id===d.id)||{},{winner,loser,text,hu})
       this.outcome={id:d.id,type:d.type,category:d.category,a:d.a,b:d.b,winner,loser,reason,text,hu,hands,grid:d.grid,x:d.x,shootout}
       this.outcomes=this.outcomes.filter(o=>![a.id,b.id].includes(o.a)&&![a.id,b.id].includes(o.b))
       this.outcomes.push(this.outcome)
@@ -793,7 +813,9 @@ const Game = ((H,M,S,K)=>{
       const c={...this.cfg}
       for(const k of Object.keys(c))if(Object.hasOwn(changes,k))c[k]=changes[k]
       c.sums=S.clean(c.sums)
-      check(valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
+      // An empty count follows the number of teams. Zero turns bows off.
+      if(c.bowCount===0){c.bows=false;c.bowCount=null}
+      check((c.bowCount===null||valid(c.bowCount,1,H.maxBows))&&valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
         [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
         this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&valid(c.portals,0,H.gates.length)&&valid(c.density,10,55)&&['bows','boosts','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
       return c
@@ -837,7 +859,8 @@ const Game = ((H,M,S,K)=>{
         if(!this.paused){this.paused=true;this.freeze=Date.now()}
         else{
           const elapsed=Date.now()-this.freeze
-          for(const d of this.duels){d.deadline+=elapsed;if(d.botAt)d.botAt+=elapsed;d.penalty?.shift(elapsed)}
+          for(const r of this.reveals)r.until+=elapsed
+          for(const d of this.duels){d.deadline+=elapsed;if(d.opens)d.opens+=elapsed;if(d.botAt)d.botAt+=elapsed;d.penalty?.shift(elapsed)}
           if(this.turnDeadline)this.turnDeadline+=elapsed
           if(this.tactics)this.tactics.deadline+=elapsed
           this.refreshDeadline()
@@ -994,8 +1017,10 @@ const Game = ((H,M,S,K)=>{
         return true
       }
       // Bots never wait. Each tick plays one bot action so every step reaches the screens.
-      if(this.skipAbsent())return true
+      const showing=this.reveals.some(r=>r.until>now)
+      if(!showing&&this.skipAbsent())return true
       for(const d of this.duels){
+        if(now<d.opens)continue
         if(d.type==='choose'){
           const defender=this.who(d.b)
           if(!auto(defender))continue
@@ -1033,6 +1058,7 @@ const Game = ((H,M,S,K)=>{
         }
         return true
       }
+      if(showing)return false
       const p=this.p.find(p=>(p.kind==='bot'||p.auto)&&this.allowed(p))
       if(!p)return false
       this.autoMove(p);return true
@@ -1055,7 +1081,7 @@ const Game = ((H,M,S,K)=>{
           ...(roles.has(x)?{role:roles.get(x)}:{}),
           ...(roles.get(x)==='crowd'&&questions.includes(x.type)?{tips:Object.entries(x.tips).filter(([id])=>this.who(+id)?.team===seat.team).map(([id,t])=>({id:+id,value:t.value})),teamTip:this.teamAnswer(x,seat.team)?.value}:{}),
           ...(x.type==='verdict'?{team:x.team,solution:x.solution,solutionHU:x.solutionHU,voted:Object.keys(x.picks).length,judges:this.helpers(x,'judge').length,picks:roles.get(x)==='judge'?x.picks:undefined}:{}),
-          followup:x.followup,fallback:['choose','physical'].includes(x.type)?this.fallback(x):undefined}
+          held:x.opens>(this.paused?this.freeze:Date.now()),followup:x.followup,fallback:['choose','physical'].includes(x.type)?this.fallback(x):undefined}
       }
       const activeClock=d?.deadline??this.tactics?.deadline??this.turnDeadline
       const personalOutcome=forId&&this.outcomes.slice().reverse().find(o=>[o.a,o.b].includes(forId))
@@ -1068,6 +1094,7 @@ const Game = ((H,M,S,K)=>{
         ms:activeClock?Math.max(0,activeClock-(this.paused?this.freeze:Date.now())):null,
         categoryNames:Object.fromEntries(this.banks.filter(b=>b.category).map(b=>[this.categoryKey(b),b.name])),categoryTypes:this.categoryTypes(),
         available:this.available(),outcome:recentOutcome,result:this.resultView(forId,host),mapReady:this.mapReady,
+        reveals:this.reveals.map(({until,...r})=>({...r,ms:until-(this.paused?this.freeze:Date.now())})).filter(r=>r.ms>0),
         duels:this.duels.map(mapDuel),duel:d?mapDuel(d):null,
         askedCounts:host&&this.phase==='lobby'?Object.fromEntries(this.banks.map(b=>[b.id,b.bank.filter(q=>this.asked.has(questionKey(q))).length])):undefined,
         me:forId,host,requests:host?this.requests:undefined,banks:host&&this.phase==='lobby'?this.banks:undefined,bank:host&&this.phase==='lobby'?this.bank:undefined}

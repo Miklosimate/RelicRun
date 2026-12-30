@@ -110,13 +110,14 @@ const Art=(H=>{
     const [shape,shadow,light]=cuts[i]
     return '<g data-shape="'+names[i]+'" stroke-linejoin="round"><path d="'+shape+'" fill="'+gems[i]+'" stroke="#071225" stroke-width="6"/><path d="'+shadow+'" fill="#320055" opacity=".35"/><path d="'+light+'" fill="white" opacity=".76"/><path d="'+shape+'" fill="none" stroke="#fffde8" stroke-width="2"/></g>'
   }
-  const gateColors=['#21edff','#ff65bf','#ffe248','#87fc46','#be96ff','#ff803d','#ffffff','#ff3b4e','#4c86ff','#9fb0c0','#b8733f','#a8a832']
+  // Same order as H.gates. Keep these away from the six team colors above.
+  const gateColors=['#ffffff','#ff3fa8','#e3122f','#9a9a94','#a3602c','#05080c']
   const magyar=()=>typeof document!=='undefined'&&document.documentElement?.lang==='hu'
   function portal(n){
     const label=H.gates[n-1]
     return '<g data-gate="'+label+'"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
-      '<circle r="20" stroke="'+gateColors[n-1]+'" stroke-width="8" fill="none"'+(n>6?' stroke-dasharray="15.7 5.2"':'')+'/>'+
-      // The second set of colors is dashed, so similar shades stay distinct.
+      '<circle r="20" stroke="'+gateColors[(n-1)%gateColors.length]+'" stroke-width="8" fill="none"'+(n>gateColors.length?' stroke-dasharray="15.7 5.2"':'')+'/>'+
+      // The second set repeats the colors, so only the dashes tell it apart.
       '</g>'
   }
   const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
@@ -329,6 +330,6 @@ const Art=(H=>{
     }
     return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'"'+style+' viewBox="'+box.join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
   }
-  return {portal,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,cue,exits}
+  return {portal,gateColors,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,cue,exits}
 })(typeof require==='function'?require('./hex'):Hex)
 if(typeof module!=='undefined')module.exports=Art

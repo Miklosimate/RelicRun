@@ -47,7 +47,7 @@ function changeLanguage(value){
 }
 let s,practice,storedAsked,key=phone?storage.get('seat')||'':'',source,previous={},deadline=0,localSeat,selected,mode='move',sheet='',busy=false,muted=true,audioCtx,selectedDuel=null
 let libraryDraft=null,bankIndex=0,importName=null
-let laneDir=null,enabledDraft,sumsDraft,spotlightUntil=0,spotlightTimer,dismissedDuel=null
+let laneDir=null,enabledDraft,sumsDraft,spotlightUntil=0,spotlightTimer,revealTimer,dismissedDuel=null
 let inspect=null,portraitDraft=null,importDraft=null,pendingImport=null,languageTarget='',profileId=null
 const duelDeadlines=new Map()
 let pressing=false,renderPending=null,pressTimer
@@ -92,6 +92,27 @@ function sound(kind){
     o.connect(v);v.connect(audioCtx.destination);o.start(t);o.stop(t+.22)
   })
 }
+// On lost Wi-Fi a request can hang for minutes and block every later tap, so phones give up early.
+// Joining is the exception: the server may already have made the seat.
+async function post(m){
+  const stop=phone&&m.op!=='join'&&typeof AbortController==='function'?new AbortController():null
+  const timer=stop&&setTimeout(()=>stop.abort(),8000)
+  try{
+    const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,m}),signal:stop?.signal})
+    return {ok:response.ok,reply:await response.json()}
+  }catch(e){throw e.name==='AbortError'?Error('Connection lost. Try again!'):e}
+  finally{clearTimeout(timer)}
+}
+// The server says which update is the latest. If it does not arrive, the live connection is dead: open a new one.
+function checkStream(reply){
+  if(reply.rev===undefined)return
+  const old=source
+  setTimeout(()=>{if(source===old&&(s?.session!==reply.session||s.rev<reply.rev))connect()},1500)
+}
+async function ping(){
+  if(!key||!s?.me)return
+  try{checkStream((await post({op:'ping'})).reply)}catch{}
+}
 async function send(m){
   if(busy)return false
   busy=true
@@ -101,11 +122,11 @@ async function send(m){
       else practice.admin(m)
       receive(JSON.parse(JSON.stringify(practice.view(null,true))))
     }else{
-      const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,m})})
-      const reply=await response.json()
-      if(!response.ok)throw Error(reply.error)
+      const {ok,reply}=await post(m)
+      if(!ok)throw Error(reply.error)
       if(reply.snapshot)receive(reply.snapshot)
       if(reply.key){key=reply.key;storage.set('seat',key);connect()}
+      else if(phone)checkStream(reply)
     }
     return true
   }catch(e){toast(e.message);return false}
@@ -145,11 +166,14 @@ function receive(packet){
   s=packet
   duelDeadlines.clear()
   for(const d of packet.duels||[])duelDeadlines.set(d.id,Date.now()+d.ms)
-  if(projectorOnly&&(s.duels||[]).length&&sheet)closePanel()
+  clearTimeout(revealTimer)
+  for(const r of s.reveals||[])r.until=Date.now()+r.ms
+  if(!s.paused)nextReveal()
+  if(projectorOnly&&((s.duels||[]).length||revealing().length)&&sheet)closePanel()
   if(projectorOnly&&before&&before.session===s.session&&s.outcome&&s.outcome.id!==before.outcome?.id&&!s.duel){
-    spotlightUntil=Date.now()+3800
+    spotlightUntil=Date.now()+5000
     clearTimeout(spotlightTimer)
-    spotlightTimer=setTimeout(()=>{spotlightUntil=0;if(projectorOnly)render()},3800)
+    spotlightTimer=setTimeout(()=>{spotlightUntil=0;if(projectorOnly)render()},5000)
   }
   if(oldActor!==who()?.id){answerDraft='';laneDir=null;selected=null}
   if(inspect&&(!player(inspect)||player(inspect).done||player(inspect).team!==s.active||s.phase!=='play'||(s.duels||[]).some(d=>[d.a,d.b].includes(inspect))||s.paused))inspect=null
@@ -170,6 +194,17 @@ function receive(packet){
   else redraw(before)
   previous=Object.fromEntries(s.p.map(p=>[p.id,p.at]))
 }
+// Correct answers that are on every screen right now.
+const revealing=()=>(s.reveals||[]).filter(r=>s.paused||r.until===undefined||r.until>Date.now())
+const waiting=d=>d.held&&revealing().length>0
+function nextReveal(){
+  const ends=revealing().map(r=>r.until)
+  if(ends.length)revealTimer=setTimeout(()=>{
+    if(pressing)renderPending??={before:s}
+    else redraw(s)
+    nextReveal()
+  },Math.max(20,Math.min(...ends)-Date.now()+20))
+}
 function redraw(before){
   if(sheet==='seats')seats()
   if((phone&&!s.me)||sheet==='local'||sheet==='profile'){
@@ -179,7 +214,8 @@ function redraw(before){
   if(before?.cfg.requirePhotos!==s.cfg.requirePhotos&&$('#appearanceFields'))$('#appearanceFields').outerHTML=appearanceForm()
   if(phone&&!s.me&&!s.pending&&$('#join')&&joinable(s)&&before&&joinable(before)){refreshJoinForm();return}
   render()
-  if(phone&&s.outcome&&!s.duel&&[s.outcome.a,s.outcome.b].includes(s.me)&&s.outcome.id!==before?.outcome?.id){
+  if(phone&&revealing().some(r=>!before?.reveals?.some(x=>x.id===r.id)))$('.reveal')?.scrollIntoView?.({block:'nearest'})
+  else if(phone&&s.outcome&&!s.duel&&[s.outcome.a,s.outcome.b].includes(s.me)&&s.outcome.id!==before?.outcome?.id){
     $('.review')?.scrollIntoView?.({block:'nearest'})
   }
 }
@@ -263,23 +299,37 @@ function updateClock(){
   })
 }
 
+const answerText=v=>esc(typeof v==='number'&&language==='hu'?String(v).replace('.',','):v)
+const revealTitle=r=>r.winner?esc(player(r.winner)?.name)+' '+tr('wins!'):r.next==='verdict'?verdictTitle(r):
+  r.next==='rps'?(r.tiebreak==='bothWrong'?localize('Both answers were wrong','Mindkét válasz hibás'):tr('Tie'))+'.':localize('No winner','Nincs győztes')
+const revealNext=r=>r.next==='rps'?localize('Rock, paper, scissors decides the winner.','Kő, papír, olló dönti el a győztest.'):''
+// Pages are rebuilt while the bar runs, so it always starts from the time that is left.
+const revealBar=r=>`<div class="returnProgress" aria-hidden="true" style="animation-duration:${r.span}ms;animation-delay:${Math.round((r.until===undefined?r.ms:r.until-Date.now())-r.span)}ms${s.paused?';animation-play-state:paused':''}"></div>`
+function revealCard(r){
+  const own=s.result?.id===r.id?s.result.own:null,given=own&&localize(own.given,own.givenHU)
+  return `<section class="review reveal" role="status">
+    <div class="spread"><small>${contestName(r.category||r.type)}</small>${own&&r.winner?`<b>${tr(own.id===r.winner?'You won':'You lost')}</b>`:''}</div>
+    <div class="asked">${esc(localize(r.prompt,r.promptHU))}</div>
+    <div class="solution"><small>${tr('Correct answer')}</small><strong>${answerText(localize(r.correct,r.correctHU))}</strong></div>
+    ${own?`<div class="submission ${own.right?'right':'miss'}"><small>${tr('Your answer')}${given!=null?' · '+tr(own.right?'Correct':'Incorrect'):''}</small><strong>${given==null?tr('No answer'):answerText(given)}</strong></div>`:''}
+    ${r.next?`<div class="asked"><b>${revealTitle(r)}</b> ${revealNext(r)}</div>`:outcomeSummary(r)}${revealBar(r)}</section>`
+}
 // Keep the solution in reach until the player dismisses it or finishes another question.
 function resultCard(){
   const r=s.result
   if(!r||dismissed===r.id)return ''
   const answers=projectorOnly?[]:r.own?[r.own]:r.local||[]
-  const fmt=v=>esc(typeof v==='number'&&language==='hu'?String(v).replace('.',','):v)
   const title=!r.winner?tr(r.expired?'Time expired':'Tie'):r.own?tr(r.own.id===r.winner?'You won':'You lost'):tr('Question result')
   return `<section class="review" role="status">
     <div class="spread"><b>${r.own?localize('Last question','Legutóbbi kérdés')+' · ':''}${title}${r.expired&&r.winner?' · '+tr('Time expired'):''}</b>${ib('dismiss','close',tr('Dismiss result'),'quiet')}</div>
     ${s.outcome?.id===r.id?outcomeSummary(s.outcome):''}
     <div class="asked">${esc(localize(r.prompt,r.promptHU))}</div>
-    <div class="solution"><small>${tr('Correct answer')}</small><strong>${fmt(localize(r.correct,r.correctHU))}</strong></div>
+    <div class="solution"><small>${tr('Correct answer')}</small><strong>${answerText(localize(r.correct,r.correctHU))}</strong></div>
     ${answers.map(a=>{
       const label=r.own?tr('Your answer'):esc(player(a.id)?.name)
       const given=localize(a.given,a.givenHU)
-      const detail=a.right?tr('Correct'):a.error!=null?tr('Off by')+' '+fmt(a.error):tr('Incorrect')
-      return `<div class="submission ${a.right?'right':'miss'}"><small>${label}${given!=null?' · '+detail:''}</small><strong>${given==null?tr('No answer'):fmt(given)}</strong></div>`
+      const detail=a.right?tr('Correct'):a.error!=null?tr('Off by')+' '+answerText(a.error):tr('Incorrect')
+      return `<div class="submission ${a.right?'right':'miss'}"><small>${label}${given!=null?' · '+detail:''}</small><strong>${given==null?tr('No answer'):answerText(given)}</strong></div>`
     }).join('')}
   </section>`
 }
@@ -306,8 +356,8 @@ function fallbackMessage(d){
   if(!d.fallback)return localize('When time expires, both players stay put.','Ha lejár az idő, mindketten a helyükön maradnak.')
   return localize('After the countdown','Az idő lejártakor')+' · '+contestName(d.fallback)
 }
-function projectedDuel(live=s.duel){
-  const d=live||s.outcome
+function projectedDuel(live=s.duel,shown=s.outcome){
+  const d=live||shown,reveal=!live&&d.span?d:null
   const side=(id,attacking)=>{
     const p=player(id),locked=live?.locked.includes(id),done=live?.shootout&&live.shootout.phase!=='aim'
     let state=locked?tr('Locked in'):tr(attacking?'Attacker':'Defender')
@@ -315,7 +365,7 @@ function projectedDuel(live=s.duel){
       const kicks=d.shootout.kicker===(attacking?0:1)
       if(d.shootout.phase!=='aim'||!locked)state=kicks?localize('Kicks','Rúg'):localize('Keeps goal','Véd')
     }
-    if(!live)state=d.winner==null?localize('No move','Helyben marad'):d.winner===id?localize('Winner','Győztes'):localize('Back to base','Vissza a rajthoz')
+    if(!live&&!d.next)state=d.winner==null?localize('No move','Helyben marad'):d.winner===id?localize('Winner','Győztes'):localize('Back to base','Vissza a rajthoz')
     const hand=d.hands?tr(['Rock','Paper','Scissors'][d.hands[attacking?0:1]]):''
     return `<section class="fighter ${!live&&d.winner===id?'champion':''}" style="--team:${colors[p.team]}">
       <div class="fighterFace">${person(p,196)}</div>
@@ -339,6 +389,12 @@ function projectedDuel(live=s.duel){
     if(d.type==='verdict')center=`${solutionText(d)}<div class="showQuestion">${verdictTitle(d)}</div><div class="showHint">${localize('Votes','Szavazatok')} · ${d.voted} / ${d.judges}</div>`
     if(d.type==='ttt')center=ticBoard(d)
     if(d.shootout)center=kickBoard(d)
+  }else if(reveal){
+    const question=String(localize(d.prompt,d.promptHU))
+    center=`<div class="showQuestion long">${esc(question)}</div>
+      <div class="showSolution"><small>${tr('Correct answer')}</small><strong>${answerText(localize(d.correct,d.correctHU))}</strong></div>
+      <div class="showReason"><b>${revealTitle(d)}</b> ${d.next?revealNext(d):esc(eventText(d))}</div>
+      ${d.next?'':`<div class="showHint">${d.loser?esc(player(d.loser).name)+localize(' returns to base.',' visszakerül a rajthoz.'):localize('Both stay put.','Mindketten a helyükön maradnak.')}</div>`}`
   }else{
     const r=s.result?.id===d.id?s.result:null
     center=`<div class="showQuestion">${d.winner?esc(player(d.winner).name)+' '+tr('wins!'):localize('No winner','Nincs győztes')}</div>
@@ -349,7 +405,7 @@ function projectedDuel(live=s.duel){
   return `<main class="showdown" style="--left:${colors[player(d.a).team]};--right:${colors[player(d.b).team]}">
     <div class="showHeading">${icon('swords',38)}${contestName(d.category||d.type)}${d.category?' · '+tr(types[d.type]):''}${live?(s.paused?`<b>${tr('Paused')}</b>`:`<span class="${live.shootout&&live.shootout.phase!=='aim'?'noClock':''}">${clock(live.ms,live.id)}</span>`):''}</div>
     <div class="showStage ${live?.shootout?'pitchStage':''}">${side(d.a,true)}<section class="showContent" role="status">${center}</section>${side(d.b,false)}</div>
-    ${live?'':`<div class="returnProgress" aria-hidden="true"></div>`}
+    ${live?'':reveal?revealBar(d):`<div class="returnProgress" aria-hidden="true"></div>`}
   </main>`
 }
 
@@ -609,7 +665,7 @@ function gamePanel(p){
   return `<div class="spread"><div><small>${tr('Round')} ${s.round} · ${goal()}</small><h2>${s.paused?tr('Paused'):activeLabel()+' '+tr('to move')}</h2></div>${!duels.length&&(!p||p.team!==s.active||p.done)?clock():''}</div>
     ${!s.paused&&(duels.length?duels.map(d=>duelBox(duelActor(d)||p,d)).join('')+(host&&p&&p.team===s.active&&!p.done&&!duels.some(d=>[d.a,d.b].includes(p.id))?controller(p):''):p?controller(p):'')||''}
     ${s.log[0]&&s.log[0].kind!=='duel'?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}
-    ${duels.length?'':recentDuel()}<div class="list">${scoreboard()}</div>
+    ${duels.length?revealing().filter(r=>r.next!=='verdict').map(revealCard).join(''):recentDuel()}<div class="list">${scoreboard()}</div>
     ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('skip')+(duels.length?' '+tr('Void'):' '+tr('Skip')),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
 }
 
@@ -746,20 +802,23 @@ function phoneTactics(p){
     ${readyTeams()}`
 }
 function phoneView(p){
-  const locked=s.phase!=='lobby'
+  const locked=s.phase!=='lobby',shown=p&&locked&&!s.paused?revealing():[]
+  // The answer takes over the phone, except for players who are busy with another duel.
+  const cover=shown.length>0&&!(s.duels||[]).some(d=>d.role&&!waiting(d)),answers=shown.map(revealCard).join('')
   return `<main class="phone"><div class="spread">${brand()}${languageMenu()}${ib('help','help',tr('How to play'),'quiet')}</div><small id="network">${esc(tr(connection))}</small><div class="panel">
-  ${p&&!s.duel?recentDuel():''}
+  ${p&&!s.duel&&!cover?recentDuel():''}
   ${!p&&s.pending?`<h2>${localize('Waiting for the host','Várakozás a játékvezetőre')}</h2><p><b>${esc(s.pending.name)}</b> · ${localize('Your request was sent. Keep this page open; your controls appear as soon as the host lets you in.','Elküldtük a kérésedet. Hagyd nyitva ezt az oldalt, és amint a játékvezető beenged, megjelenik az irányítás!')}</p>${btn('withdraw',localize('Cancel request','Kérés visszavonása'),'soft wide')}`:
     !p?!joinable(s)?`<h2>${tr('Game in progress')}</h2><p>${tr('The lobby will open again after the match.')}</p>${returningSeats()}`:
     `<div class="spread"><h2>${tr('Join the maze')}</h2><small id="joinedCount">${joinedText()}</small></div>
     ${locked?`<p>${s.cfg.lateJoin==='ask'?localize('The game is on. Ask the host to let you in!','Már tart a játék. Kérd meg a játékvezetőt, hogy engedjen be!'):localize('The game is on. You can still jump in!','Már tart a játék, de még beszállhatsz!')}</p>`:''}<div id="returning">${returningSeats()}</div>${joinForm()}`:
     !locked?phoneLobby(p):
+    cover?answers:
     s.phase==='won'?`<div class="victory">${art('chest',90)}<h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${tr('Round')} ${s.round}</p></div>`:
     s.paused?`<h2>${tr('Game paused')}</h2>`:
     s.tactics?phoneTactics(p):
     `<div class="spread"><small>${tr('Round')} ${s.round} · ${goal()}</small>${laneDir!=null||fighting(p)||teamDuel(p)?'':btn('phoneMap',icon('maze',16)+(phoneMap?' '+tr('Hide'):' '+tr('Map')),'text')}</div>
-    ${p.idle?`<div class="idleNotice"><b>${localize('You missed two turns, so your team plays on without you.','Két kör kimaradt, ezért a csapatod nélküled játszik tovább.')}</b>${btn('back',localize('I’m back','Itt vagyok!'),'primary wide')}</div>`:''}
-    ${phonePlay(p)}
+    ${p.idle&&!p.auto?`<div class="idleNotice"><b>${localize('You missed two turns, so your team plays on without you.','Két kör kimaradt, ezért a csapatod nélküled játszik tovább.')}</b>${btn('imBack',localize('I’m back','Itt vagyok!'),'primary wide')}</div>`:''}
+    ${phonePlay(p)}${answers}
     ${s.log[0]?.kind!=='duel'?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}` }
     ${locked?teammates(p):''}
     ${locked&&p&&(!s.duel||![s.duel.a,s.duel.b].includes(p.id))?btn('profile:'+p.id,icon('edit',16)+' '+tr('Edit profile'),'text'):''}</div></main>`
@@ -783,9 +842,10 @@ function render(){
   const drafts=new Map(inputs().map(n=>[inputKey(n),{value:n.value,focus:n===document.activeElement,caret:n.type==='text'?n.selectionStart:null}]))
   const oldLane=$('.laneMap'),offset=oldLane&&[oldLane.scrollLeft,oldLane.scrollTop]
   if(phone)stage.innerHTML=phoneView(p)
-  else if(projectorOnly&&((s.duels||[]).length||s.outcome&&spotlightUntil>Date.now())){
-    const views=(s.duels||[]).map(d=>projectedDuel(d)).join('')
-    stage.innerHTML=`<div class="shell project theatre">${header()}<div class="showdowns ${(s.duels||[]).length>1?'dual':''}">${views||projectedDuel(null)}</div></div>`
+  else if(projectorOnly&&((s.duels||[]).length||revealing().length||s.outcome&&spotlightUntil>Date.now())){
+    // Two scenes fit. An answer comes before a duel that can wait for it.
+    const scenes=[...revealing().map(r=>projectedDuel(null,r)),...(s.duels||[]).filter(d=>!waiting(d)).map(d=>projectedDuel(d))].slice(0,2),views=scenes.join('')
+    stage.innerHTML=`<div class="shell project theatre">${header()}<div class="showdowns ${scenes.length>1?'dual':''}">${views||projectedDuel(null)}</div></div>`
     fitProjector()
   }else if(s.phase==='lobby'){
     stage.innerHTML=`<div class="shell">${header()}<main class="main lobbyMain"><aside class="panel">${lobbyPanel()}</aside></main></div>`
@@ -828,14 +888,17 @@ function settingsValues(data){
   const cfg={goal:data.goal,turnOrder:data.turnOrder,open:data.open==='1',portals:Number(data.portals)}
   for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
   for(const k of ['bowRange','duelSeconds','tacticSeconds'])if(data[k]!==undefined)cfg[k]=+data[k]
+  if(data.bowCount!==undefined){cfg.bowCount=data.bowCount===''?null:+data.bowCount;cfg.bows=cfg.bowCount!==0}
   if(data.lateJoin)cfg.lateJoin=data.lateJoin
   if(data.density)cfg.density=+data.density
-  for(const k of ['boosts','bows','assist','requirePhotos','crowd','autoPass'])cfg[k]=!!data[k]
+  for(const k of ['boosts','assist','requirePhotos','crowd','autoPass'])cfg[k]=!!data[k]
   return cfg
 }
 // The setup dialog works on a draft. Every change asks the engine for the board it
 // would give, so the picture is always the one that Save locks in.
 let draft=null,draftTimer,draftAsk=0
+const bowsOn=map=>Object.values(map.items).filter(t=>t==='bow').length
+const autoBows=map=>localize('Automatic','Automatikus')+(bowsOn(map)?' · '+bowsOn(map):'')
 const rosterKey=x=>x.cfg.teams+':'+x.p.map(p=>p.id+'.'+p.team).join()
 async function askPreview(m){
   if(offline)return JSON.parse(JSON.stringify(practice.preview(m)))
@@ -869,6 +932,13 @@ async function refreshDraft(){
       const field=form?.elements?.portals;if(field)field.value=draft.cfg.portals
       draft.note=localize('This board size fits '+draft.cfg.portals+' portal pairs.','Erre a táblára '+draft.cfg.portals+' kapupár fér.')
     }else draft.note=''
+    const bows=bowsOn(result.map),bowField=form?.elements?.bowCount
+    if(cfg.bowCount>bows){
+      draft.cfg.bowCount=bows
+      if(bowField)bowField.value=bows
+      draft.note+=(draft.note?' ':'')+localize('This board fits '+bows+' bows.','Erre a táblára '+bows+' íj fér.')
+    }
+    if(bowField&&cfg.bows&&cfg.bowCount===null)bowField.placeholder=autoBows(result.map)
     walls=new Set(draft.map.walls)
   }catch(e){
     if(!draft||ask!==draftAsk)return false
@@ -941,10 +1011,11 @@ function settings(from=null){
     <label>${tr('Maze size')} ${picklist('radius',[3,4,5,6,7].map(r=>[r,Hex.cells(r).length+localize(' tiles',' mező')]),c.radius)}</label>
     ${timingFields(c)}
     <label>${localize('Tactic discussion at the start, seconds (0 = off)','Taktikai megbeszélés a játék elején, másodpercben (0 = nincs)')}<input name="tacticSeconds" type="number" min="0" max="900" step="1" required value="${c.tacticSeconds}"></label>
+    <label>${localize('Bows (0 = none, empty = automatic)','Íjak száma (0 = nincs, üres = automatikus)')}<input name="bowCount" type="number" min="0" max="${Hex.maxBows}" step="1" placeholder="${c.bows&&c.bowCount===null?autoBows(draft.map):localize('Automatic','Automatikus')}" value="${c.bows?c.bowCount??'':0}"></label>
     <label>${localize('Arrow range (tiles)','Nyíl hatótávja (mező)')}<input name="bowRange" type="number" min="1" max="15" step="1" required value="${c.bowRange}"></label>
     <label>${localize('Turn order','Körsorrend')} ${picklist('turnOrder',[['fixed',localize('Same circle every round','Minden körben ugyanaz')],['rotate',localize('Same circle, next team starts each round','Ugyanaz a kör, mindig a következő csapat kezd')],['shuffle',localize('Random shuffle every round','Minden körben újrakeverve')]],c.turnOrder)}</label>
     <label>${localize('Joining after the game has started (team games)','Belépés a játék kezdete után (csapatjátékban)')} ${picklist('lateJoin',[['ask',localize('Ask the host first','A játékvezető engedélyével')],['open',localize('Anyone can join','Bárki beléphet')],['no',localize('Not allowed','Nem lehet')]],c.lateJoin)}</label></div>
-    ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['bows',localize('Bows','Íjak')],['crowd',localize('Other teams answer duels too, and choose the winner if they beat both players','A többi csapat is válaszol a párbajokban, és ha jobbak, ők döntenek')],['autoPass',localize('Skip players who are offline or missed two turns','Az offline vagy két kört kihagyó játékosok automatikus passza')],['boosts',tr('Speed tiles · ×2, ×3 and dash')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
+    ${[['requirePhotos',localize('Require photos for human players (bots exempt)','Kötelező fénykép a játékosoknak (a botok kivételek)')],['assist',tr('Treasure Run · shorter routes for smaller teams')],['crowd',localize('Other teams answer duels too, and choose the winner if they beat both players','A többi csapat is válaszol a párbajokban, és ha jobbak, ők döntenek')],['autoPass',localize('Skip players who are offline or missed two turns','Az offline vagy két kört kihagyó játékosok automatikus passza')],['boosts',tr('Speed tiles · ×2, ×3 and dash')]].map(([k,t])=>`<label class="check"><input name="${k}" type="checkbox" ${c[k]?'checked':''}> ${t}</label>`).join('')}
     <small>${localize('Changing the number of teams reassigns seats. Use Challenges to choose duel games.','A csapatszám módosítása újraosztja a helyeket. A párbajjátékokat a Kihívások menüben választhatod ki.')}</small>
     </form></div><div class="setupSave"><small id="pending" role="status"></small><button id="saveSetup" class="primary" form="config">${icon('tick')} ${localize('Save this board','Tábla mentése')}</button></div>`,'editor setupDialog')
   drawEditor()
@@ -1169,7 +1240,7 @@ function help(){
     <h3>${art('chest')} ${tr('Treasure Run')}</h3><p>${tr('Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.')}</p>
     <h3>${icon('users')} ${tr('Turns')}</h3><p>${tr('Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Avatar rings and flags match your team color. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.')}</p>
     <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. In mental math and closest guess, the faster player wins if both are exactly right. Every other tied result, including two wrong answers, switches to rock-paper-scissors. Matching rock-paper-scissors hands start another RPS round. The loser returns to base. With no available game, players may share the tile.')}</p><small>${tr('You can have two duels at once.')}</small>
-    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a colored ring to jump immediately to the other ring of the same color. Passing over a ring skips the jump. Rivals can defend either end.')}</p>
+    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a ring to jump immediately to the matching ring: same color, solid or dashed. Passing over a ring skips the jump. Rivals can defend either end.')}</p>
     <h3>${art('bow')} ${tr('Bow')}</h3><p>${localize('Shoot once in a straight line, up to '+(s?.cfg.bowRange??5)+' clear tiles. The first player blocks the shot. Recover the bow where it lands.','Lőj egyenes vonalban legfeljebb '+(s?.cfg.bowRange??5)+' mezőre! Az első játékos megállítja a nyilat. Az íj a találat helyén marad.')}</p>
     <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p></div>`)
 }
@@ -1237,7 +1308,7 @@ async function handleButton(name,v){
     case 'decline':await send({op:'decline',id:+v});break
     case 'withdraw':await send({op:'withdraw'});break
     case 'rejoin':await send({op:'rejoin',id:+v});break
-    case 'back':act({op:'back'});break
+    case 'imBack':await act({op:'back'});break
     case 'tip':act({op:'tip',value:+v});break
     case 'pick':act({op:'pick',value:+v});break
     case 'auto':await hostUpdate({op:'takeover',id:+v});break
@@ -1419,7 +1490,7 @@ document.addEventListener('change',async e=>{
     if(n.id==='readMap'){
       const data=JSON.parse(raw)
       if(!data.cfg||!Array.isArray(data.walls))throw Error('Pick a maze export.')
-      const cfg={...draft.cfg,open:false,assist:true,portals:0,...data.cfg}
+      const cfg={...draft.cfg,open:false,assist:true,portals:0,bowCount:null,...data.cfg}
       const result=await askPreview({cfg,walls:data.walls})
       historyStack=[];settings({...result,walls:data.walls,dirty:true,error:null})
     }
@@ -1493,8 +1564,11 @@ async function init(){
     }
     connect()
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)connect()})
+    window.addEventListener?.('online',connect)
+    // Browsers stop retrying after some errors. Start again, also on the projector.
+    setInterval(()=>{if(source?.readyState===2)connect()},3000)
     // Tells the server this phone is still here, even if the Wi-Fi drops without a goodbye.
-    if(phone)setInterval(()=>{if(key&&s?.me)fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,m:{op:'ping'}})}).catch(()=>{})},10000)
+    if(phone)setInterval(ping,10000)
   }
 }
 init().catch(err=>{stage.innerHTML=`<main class="phone"><div class="panel">${esc(err.message)}</div></main>`})

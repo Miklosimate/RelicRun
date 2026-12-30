@@ -83,7 +83,7 @@ The lobby accepts 2–15 unique names and avatars or photos, with either free-fo
 
 **Setup preview.** `{"op":"preview","cfg":{},"walls":[]}` returns the board a `config` command with the same values would build, without changing the room. The setup dialog sends it after each edit and saves the same values with `"lock":true`.
 
-**Presence.** Phones send `{"op":"ping"}` every 10 seconds. A stream silent for 45 seconds is closed. A phone offline for 8 seconds is `away`, and one that misses two timed turns is `idle`; with `cfg.autoPass` both are skipped. Nobody is marked away if every phone drops at once. `{"op":"rejoin","id":n}` reissues the session for a seat no phone is using. In a trusted room, anyone can tap an offline name.
+**Presence.** Phones send `{"op":"ping"}` every 10 seconds. Replies carry the latest `rev`; if that update has not arrived 1.5 seconds later, the phone opens a new stream. Phones also abandon a request after 8 seconds and reconnect when the browser reports a network or closes the stream. A stream silent for 25 seconds is closed. A phone offline for 8 seconds is `away`, and one that misses two timed turns is `idle`; with `cfg.autoPass` both are skipped. Nobody is marked away if every phone drops at once. `{"op":"rejoin","id":n}` reissues the session for a seat no phone is using. In a trusted room, anyone can tap an offline name.
 
 **Ties.** The server records the first valid submission in `duel.first` after checking the seat, duel ID and answer format. Correctness, numerical accuracy or cyclic hand dominance decides first. Equal scores go to this seat, including two incorrect submissions, identical hands and equal absolute errors. A small relative tolerance handles decimal roundoff. Commands run serially even within the same millisecond. The host ignores device clocks. Network delays and taking turns on one shared Mac can affect close calls. When both bots are ready, the engine chooses the first respondent randomly.
 
@@ -119,7 +119,7 @@ Team A–F labels repeat on flags, tokens, the scoreboard and controllers. A·3 
 
 **Boosts.** The phone filters the current player’s legal moves by direction. If there are multiple choices, the board shows step counts on the legal hexes. The controller opens a cropped, scrollable map at the player’s end of the lane. Each target has a localized accessible name and accepts tap, Enter or Space. A guarded destination requires confirmation. The server validates the chosen destination and defender again when the action arrives.
 
-**Projector.** The duel takes over the map during choice and play. The view shows both portraits, team labels, countdown, lock status and current prompt. Multiple-choice letters agree with each phone. If the content exceeds the available height, the layout tightens to fit longer questions. A 3.8-second result scene names the winner, explains the decision and reveals the solution or hands. The live game clock resumes independently. If a second guard challenges at a portal exit, the entrance result appears during the next defender’s choice.
+**Projector.** The duel takes over the map during choice and play. The view shows both portraits, team labels, countdown, lock status and current prompt. Multiple-choice letters agree with each phone. If the content exceeds the available height, the layout tightens to fit longer questions. After a question or Charades, the answer scene shows the prompt, the correct answer and the winner or next step for six seconds. Other duels end with a five-second result scene. If a second guard challenges at a portal exit, the entrance result appears during the next defender’s choice.
 
 ### Phone team list
 
@@ -141,6 +141,8 @@ After the second lock or a deadline, the engine publishes `outcome` with the sea
 | Projector | Winner, reason, return to base and correct answer or both hand choices |
 | Host | Same public solution, plus responses from seats sharing the Mac |
 | Practice | Same as the host, with all game data available locally |
+
+**Timed answer.** When a question or Charades ends, `Room.reveal()` adds an entry to `reveals` with the prompt, the solution and the winner or next step (`rps`, `verdict`). Every snapshot carries it for `revealMs` (6000 ms, so at least five seconds after network delay). It never contains anybody's submission. Phones show it in place of the controls, except for a player with a part in another running duel, who gets it below that duel. The next duel, vote or turn gets its full time after the answer closes, bots wait, and a pause stops the countdown. Skipped duels reveal nothing. The simulations set `revealMs` to 0.
 
 The server suppresses cards during a new unanswered question. It holds each seat’s latest review in memory through respawn and reconnection. Dismissal is local to the open page. Returning to the lobby clears all reviews. The turn clock continues independently.
 
@@ -173,11 +175,15 @@ loss = 10 × gap(C) + 3 × gap(N)
 
 The weights are playtest choices. The first two terms penalize unequal finishing and opening distances. The others discourage clumps, adjacent giveaways and unusually short or long routes. The dynamic programs are exact for the stated assumptions. Candidate selection is a limited search. Every team may collect the same relic once, so an opponent cannot remove a required objective.
 
+### Number of bows
+
+`bowCount` is `null` for the automatic number (one ring: one bow per side for two, three or six sides, otherwise three) or 1–20. Zero switches `bows` off. Above the automatic number the builder adds whole rotational rings. For the rest it compares 240 random layouts that keep bows apart, and takes the one with the most equal trip to the nearest bow and the most equal share of bows near each base. Fewer bows than a ring, and all bows for four, five or more than six sides, are placed that way. If a small board has no free tile left, it holds fewer, and Setup shows the number that fits.
+
 ### Portals and the vault handicap
 
 The setup accepts `portals` from 0 to 12 pairs, capped at 6 on radius 3 and 9 on radius 4. Candidate pairs use distinct cells away from bases and the center. Placement prefers endpoints at least four walking steps apart. The builder samples 36 layouts and penalizes differences in nearest portal access, actual center distance with automatic travel, and gates too close to home. For the selected layout it recomputes the full distance table, including combinations of portals. The generator excludes endpoints from ordinary item and objective placement. A dropped item can still land on a gate.
 
-The first six portal pairs are hollow circles in cyan, pink, yellow, green, purple and orange. Pairs 7–12 are dashed. A smaller circle remains visible when an occupant or drop covers the gate. The projected exit markers include defenders at the far end. The phone names portal colors for screen readers. A player who has difficulty distinguishing the colors can use the labels on the controller.
+The first six portal pairs are hollow circles in white, pink, red, gray, brown and black, chosen to stay clear of the six team colors. Pairs 7–12 repeat those colors as dashed circles. A smaller circle remains visible when an occupant or drop covers the gate. The projected exit markers include defenders at the far end. The phone names portal colors for screen readers. A player who has difficulty distinguishing the colors can use the labels on the controller.
 
 The server issues a normal `move` with `to` for the landing hex and `exit` for its partner. Entering a gate resolves both landings in the same action. Arrival at the partner never retriggers the jump. If both endpoints have opponents, the entrance defender chooses first. Clearing the entrance can start a second defender choice at the exit. A remaining defender blocks travel. The actor advances and can recover drops from both ends only after clearing the path. Boosts trigger a gate only at the end of the move. Arrows always follow physical neighbors.
 

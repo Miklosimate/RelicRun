@@ -4,7 +4,7 @@ const Hex = (() => {
   const names = ['E','SE','SW','W','NW','NE']
   const species=['Fox','Frog','Owl','Bear','Rabbit','Cat','Panda','Wolf','Penguin','Bat','Koala','Tiger','Mouse','Otter','Lynx','Hen']
   species.push('Lion','Elephant','Pig','Monkey','Cow','Sheep','Unicorn','Deer','Hedgehog','Duck','Octopus','Dragon','Bee','Shark')
-  const maxPlayers=30
+  const maxPlayers=30,maxBows=20
   function playerPlan(n){
     if(!Number.isInteger(n)||n<2||n>maxPlayers)throw Error('Use 2–30 joined players.')
     const maxTeams=Math.min(6,Math.max(2,Math.floor(n/2)))
@@ -17,7 +17,9 @@ const Hex = (() => {
   }
   // Small boards run out of room for portals, so they take fewer pairs.
   const portalLimit=R=>({3:6,4:9})[R]||12
-  const gates=['cyan','pink','yellow','green','purple','orange','white','red','blue','gray','brown','olive']
+  // No portal shares a team color. Pairs 7–12 repeat the six colors as dashed rings.
+  const gates=['white','pink','red','gray','brown','black']
+  gates.push(...gates.map(c=>'dashed '+c))
   const contests=['rps','ttt','penalty','math','history','estimate','quiz','text','physical','charades']
   // Games that need no question bank and are never written into one.
   const builtIn=['rps','ttt','penalty']
@@ -27,7 +29,8 @@ const Hex = (() => {
   const canFight=(available,a,b,types={})=>available.some(t=>(types[t]||[t]).some(kind=>!['physical','charades'].includes(kind)||human(a)&&human(b)))
   const teams=['Orange','Cyan','Purple','Yellow','Blue','Green']
   const teamsHU=['Narancssárga','Türkiz','Lila','Sárga','Kék','Zöld']
-  const gatesHU=['türkiz','rózsaszín','sárga','zöld','lila','narancssárga','fehér','piros','kék','szürke','barna','olíva']
+  const gatesHU=['fehér','rózsaszín','piros','szürke','barna','fekete']
+  gatesHU.push(...gatesHU.map(c=>'szaggatott '+c))
   const namesHU=['K','DK','DNy','Ny','ÉNy','ÉK']
   const xy = id => id.split(',').map(Number)
   const key = (q,r) => q+','+r
@@ -52,6 +55,6 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {sumKinds,sumLevels,portalLimit,maxPlayers,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {sumKinds,sumLevels,portalLimit,maxPlayers,maxBows,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex

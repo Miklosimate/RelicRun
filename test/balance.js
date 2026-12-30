@@ -4,6 +4,7 @@ const fixed=process.argv.includes('--fixed')
 const N=Number(process.argv[2]||60)
 function experiment(teams,players,goal){
   const g=new Game()
+  g.revealMs=0
   g.admin({op:'config',cfg:{teams,goal,seconds:0,turnOrder:fixed?'fixed':'rotate'}})
   for(let i=0;i<players;i++)g.add(null,null,'bot')
   const wins=g.map.bases.map(()=>0),places=wins.slice(),turns=[]

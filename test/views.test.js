@@ -153,7 +153,7 @@ test('phone and host display photos, blocked directions, available portal and im
   g.p[0].at=g.graph.adj.get(g.map.portals[0][0])[0]
   b.context.packet=g.view(1)
   const near=b.run('s=packet;phoneView(who())')
-  assert.match(near,/via cyan portal/)
+  assert.match(near,/via white portal/)
   assert.doesNotMatch(near,/Use portal|data-do="warp"/)
   g.lobby()
   b.context.packet=g.view(null,true)
@@ -285,7 +285,12 @@ test('language changes are local to each device, preserve drafts and display fee
   assert.doesNotMatch(a.main(),/Helyes válasz/)
   assert.doesNotMatch(b.main(),/Correct answer/)
   g.act(2,{op:'answer',duel,value:g.duel.answer});render()
-  assert.match(a.main(),/Vesztettél.*?Helyes válasz.*?Tavasz.*?A válaszod.*?Tél/s)
+  for(let i=0;i<2;i++){
+    // First the timed answer screen, then the card that stays until it is dismissed.
+    assert.equal(/class="review reveal"/.test(a.main()),!i)
+    assert.match(a.main(),/Vesztettél.*?Helyes válasz.*?Tavasz.*?A válaszod.*?Tél/s)
+    g.reveals=[];render()
+  }
   assert.match(b.main(),/You won.*?Correct answer.*?Spring.*?Your answer.*?Spring/s)
   a.run('changeLanguage("en")')
   assert.match(a.main(),/Your answer.*?Winter/s)
@@ -326,8 +331,10 @@ test('projector replaces the map during the duel and briefly shows the winner, t
   assert.match(see(),/showOptions/);assert.match(b.main(),/Locked in/)
   assert.doesNotMatch(b.main(),/showSolution|Correct answer/)
   g.act(1,{op:'answer',duel,value:(answer+1)%4})
-  assert.match(see(),/Mira wins!.*Only correct answer.*Correct answer/s)
+  assert.match(see(),/Correct answer.*Mira wins!.*Only correct answer/s)
   b.run('spotlightUntil=0;render()')
+  assert.match(b.main(),/Correct answer/)
+  g.reveals=[];see()
   assert.match(b.main(),/class="board"/)
   b.context.packet=g.view(3)
   assert.match(b.run('s=packet;phone=true;projectorOnly=false;phoneView(who())'),/Mira wins!.*Only correct answer/s)
@@ -466,9 +473,9 @@ test('import as category adds a selectable bank and safely renders its mixed-for
 // A stand-in for the setup form: named fields that FormData reads back.
 function setupForm(b,values){
   const base=JSON.parse(b.run('JSON.stringify(s.cfg)')),fields={}
-  const set={goal:base.goal,turnOrder:base.turnOrder,open:String(+base.open),portals:base.portals,radius:base.radius,count:base.count,teams:base.teams,seconds:base.seconds,density:base.density,bowRange:base.bowRange,duelSeconds:base.duelSeconds,tacticSeconds:base.tacticSeconds,...values}
+  const set={goal:base.goal,turnOrder:base.turnOrder,open:String(+base.open),portals:base.portals,radius:base.radius,count:base.count,teams:base.teams,seconds:base.seconds,density:base.density,bowCount:base.bows?base.bowCount??'':0,bowRange:base.bowRange,duelSeconds:base.duelSeconds,tacticSeconds:base.tacticSeconds,...values}
   for(const [k,v] of Object.entries(set))fields[k]={value:String(v)}
-  for(const k of ['bows','boosts','assist','crowd','autoPass'])fields[k]={value:'on'}
+  for(const k of ['boosts','assist','crowd','autoPass'])fields[k]={value:'on'}
   const form={id:'config',elements:fields}
   b.nodes['#config']=form;b.nodes['#metrics']={};b.nodes['#saveSetup']={}
   b.context.FormData=class{constructor(f){return Object.entries(f.elements).map(([k,v])=>[k,v.value])}}
@@ -488,6 +495,17 @@ test('setup shows every change at once and saves exactly the board on screen',as
   const board=shown(b)
   await setup.save()
   assert.equal(saved(b),board);assert.equal(b.run('s.cfg.radius'),6);assert.equal(b.run('s.mapReady'),true)
+})
+test('the number of bows is set in the setup form, from none to more than fit',async()=>{
+  const b=sandbox();b.run("practice.admin({op:'config',cfg:{teams:3}});receive(practice.view(null,true));settings()")
+  assert.match(b.nodes['#overlay'].innerHTML,/name="bowCount"[^>]*placeholder="Automatic · 3" value=""/)
+  const setup=setupForm(b),bows=()=>(b.nodes['#canvas'].innerHTML.match(/data-object="bow"/g)||[]).length
+  for(const n of [7,1,0]){await setup.change('bowCount',n);assert.equal(bows(),n)}
+  await setup.save();assert.equal(b.run('s.cfg.bows'),false)
+  b.run('settings()');assert.match(b.nodes['#overlay'].innerHTML,/name="bowCount"[^>]*value="0"/)
+  await setup.change('bowCount','');assert.equal(bows(),3)
+  await setup.change('radius',3);await setup.change('teams',6);await setup.change('bowCount',20)
+  assert.equal(+setup.fields.bowCount.value,bows());assert(bows()<20);assert.match(b.run('draft.note'),/This board fits \d+ bows/)
 })
 test('setup keeps drawn walls, undoes them, and closing discards the draft',async()=>{
   const b=sandbox();b.run('settings()')

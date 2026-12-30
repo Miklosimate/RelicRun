@@ -127,6 +127,37 @@ const Maps = (H => {
     }
     return best
   }
+  // Tiles between two hexes in a straight line, ignoring walls.
+  const hops=(a,b)=>{const [q,r]=a.split(','),[u,v]=b.split(',');return dist(key(q-u,r-v))}
+  // The host's own number of bows. Whole rings keep two, three or six sides equal. Other
+  // bows are spread over the board with the nearest one about as far from every base.
+  function setBows(items,empty,want,n,bases,D,rand){
+    let bows=Object.keys(items).filter(x=>items[x]==='bow')
+    const put=x=>{items[x]='bow';empty.delete(x);bows.push(x)}
+    const even=bases.length===n
+    if(bows.length>want||!even){for(const x of bows){delete items[x];empty.add(x)};bows=[]}
+    for(const a of shuffle([...empty],rand)){
+      if(!even||want-bows.length<n)break
+      const ring=Array.from({length:n},(_,i)=>{let x=a;for(let j=0;j<i*6/n;j++)x=rotate(x);return x})
+      if(ring.every(x=>empty.has(x))&&ring.every(x=>bows.every(b=>hops(x,b)>1)))ring.forEach(put)
+    }
+    if(bows.length>=want)return
+    // Compare random layouts that keep bows apart: equal trips first, then equal shares of the board.
+    let best=[],loss=Infinity
+    for(let t=0;t<240;t++){
+      const pool=shuffle([...empty],rand),set=bows.slice()
+      for(const apart of [4,3,2,1])for(const x of pool)if(set.length<want&&set.every(b=>hops(x,b)>=apart))set.push(x)
+      const share=bases.map(()=>0)
+      for(const x of set){
+        const trips=bases.map(b=>D[b][x]),low=Math.min(...trips),owners=trips.filter(d=>d===low).length
+        trips.forEach((d,k)=>{if(d===low)share[k]+=1/owners})
+      }
+      const near=bases.map(b=>Math.min(...set.map(x=>D[b][x])))
+      const score=4*spread(near)+2*spread(share)+3*Math.max(0,2-Math.min(...near))+5*(want-set.length)
+      if(score<loss){loss=score;best=set}
+    }
+    for(const x of best)if(!bows.includes(x))put(x)
+  }
   function build(cfg,sizes,custom) {
     const {radius:R,seed,goal,count}=cfg, rand=rng(seed^0x67812)
     const walls=cfg.open?[]:custom??maze(R,seed,goal,cfg.density), legal=new Set(edges(R))
@@ -187,6 +218,7 @@ const Maps = (H => {
       }
       if(!Object.values(items).includes(type))for(const x of available.slice(0,n)){items[x]=type;empty.delete(x)}
     }
+    if(cfg.bows&&cfg.bowCount!=null)setBows(items,empty,cfg.bowCount,n,bases,D,rand)
     return {walls:[...new Set(walls)],bases,camps:bases.map(b=>campOf.get(b)),sites,items,costs,first,portals,vault:vault.tile,assisted:vault.assisted}
   }
   return {graph,maze,homes,makespan,build}

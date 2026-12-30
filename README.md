@@ -95,6 +95,8 @@ Players who are offline or miss two turns in a row are skipped until they return
   a duel, the defender chooses an available game. Both players submit an answer
   or move before the result is revealed. The loser returns to their base; the
   winner stays. Collected relics are not lost.
+- **Correct answer:** After a question, the projector and every phone show the
+  correct answer for six seconds. The next step starts when it closes.
 - **Speed:** In Mental math and Closest guess, if both answers are exactly right,
   the player who locked theirs in first wins.
 - **Mental math:** In **Challenges**, under Mental math, the host ticks the kinds of
@@ -159,8 +161,8 @@ already have a seat can always take it back.
 you press **Save this board**; closing the window discards the changes. **Fit to
 players** fills in teams, board size and gems for everyone who joined.
 
-**Setup** also has the tactic time, the turn timer, the time to discuss a question, the arrow range
-(1–15, about 10 suits the largest board), up to 12 portal pairs (6 on 37 tiles, 9 on
+**Setup** also has the tactic time, the turn timer, the time to discuss a question, the number of
+bows (0–20, empty = automatic), the arrow range (1–15, about 10 suits the largest board), up to 12 portal pairs (6 on 37 tiles, 9 on
 61), and switches for other teams answering and for skipping absent players. The two
 timers can also be changed during a match with the gear button.
 

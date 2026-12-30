@@ -215,6 +215,9 @@ test('Charades reveals bilingual words only to the host and lets either team win
   g.act(allyA.id,{op:'answer',duel,value:'ALMA'})
   assert.equal(g.outcome.winner,a.id)
   assert.equal(g.outcome.reason,'guessed')
+  // Everybody sees the word for a few seconds. Then it is gone from every screen.
+  assert.equal(g.view(b.id).reveals[0].correct,'apple');assert.equal(g.view().reveals[0].correctHU,'alma')
+  g.reveals[0].until=Date.now()
   assert.equal(JSON.stringify(g.view(null,true)).includes('apple'),false)
   assert.equal(JSON.stringify(g.view(null,true)).includes('alma'),false)
 })

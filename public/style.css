@@ -388,7 +388,12 @@ html[lang=hu] .phone h2{font-size:22px}
 .tight .showOptions span{padding:.44em .55em}
 .tight .fighter h2{font-size:clamp(19px,2.4vw,46px)}
 .tight .fighterFace svg{width:clamp(54px,min(11vw,18vh),195px)}
-.returnProgress{position:absolute;height:5px;bottom:0;left:0;width:100%;background:var(--sun);transform-origin:left;animation:backToMap 3.8s linear forwards}
+.returnProgress{position:absolute;height:5px;bottom:0;left:0;width:100%;background:var(--sun);transform-origin:left;animation:backToMap 5s linear forwards}
+/* The correct answer on a phone. */
+.reveal{position:relative;overflow:hidden;padding:18px 16px 22px;gap:12px}
+.reveal .asked{font-size:18px;border-top:0;padding-top:0}
+.reveal .solution{border:2px solid #6de6cf88;border-radius:14px;background:#123937d9;padding:14px;text-align:center}
+.reveal .solution strong{font-size:clamp(26px,8vw,40px);line-height:1.15}
 @keyframes backToMap{to{transform:scaleX(0)}}
 @media(max-width:740px) and (orientation:portrait){
   .showStage{grid-template-columns:1fr 1fr;gap:2vh 5vw;align-content:center}

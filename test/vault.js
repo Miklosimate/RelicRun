@@ -3,6 +3,7 @@ const H=require('../public/hex'),Game=require('../game')
 const N=Number(process.argv[2]||100),original=Math.random
 function run(assist){
   const game=new Game()
+  game.revealMs=0
   game.admin({op:'config',cfg:{teams:2,goal:'vault',seconds:0,portals:2,assist}})
   for(let i=0;i<5;i++)game.add(null,null,'bot')
   let shorter=0,gap=0,smallWins=0,largeWins=0,unfinished=0
