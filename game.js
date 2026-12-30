@@ -93,7 +93,7 @@ const Game = ((H,M,S,K)=>{
     }
     dueling(id){return this.duels.some(d=>d.a===id||d.b===id)}
     constructor(){
-      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,bowCount:null,boosts:true,open:false,density:33,assist:true,portals:0,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
+      this.cfg={radius:5,seed:934,goal:'hunt',count:4,teams:3,seconds:30,turnOrder:'rotate',bows:true,bowCount:null,boosts:true,open:false,density:33,assist:true,portals:null,requirePhotos:false,bowRange:5,duelSeconds:40,crowd:true,autoPass:true,tacticSeconds:0,lateJoin:'ask',sums:{kinds:['mixed'],level:'medium'},
         ...Object.fromEntries(H.contests.map(t=>[t,t!=='physical']))}
       this.p=[];this.banks=cleanBanks(defaultBanks);this.bank=this.banks.filter(b=>b.enabled&&!b.category).flatMap(b=>b.bank);this.seq=0;this.ticket=0;this.serial=0;this.asked=new Set();this.recentSums=[];this.requests=[]
       this.revealMs=REVEAL // Simulations set this to 0.
@@ -817,7 +817,7 @@ const Game = ((H,M,S,K)=>{
       if(c.bowCount===0){c.bows=false;c.bowCount=null}
       check((c.bowCount===null||valid(c.bowCount,1,H.maxBows))&&valid(c.radius,3,7)&&valid(c.count,1,7)&&valid(c.seed,0,999999)&&
         [0,2,3,4,5,6].includes(c.teams)&&['hunt','vault'].includes(c.goal)&&
-        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&valid(c.portals,0,H.gates.length)&&valid(c.density,10,55)&&['bows','boosts','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
+        this.validTiming(c)&&valid(c.bowRange,1,15)&&['rotate','shuffle','fixed'].includes(c.turnOrder)&&['ask','open','no'].includes(c.lateJoin)&&(c.portals===null||valid(c.portals,0,H.gates.length))&&valid(c.density,10,55)&&['bows','boosts','open','assist','requirePhotos','crowd','autoPass',...H.contests].every(k=>typeof c[k]==='boolean'),'Check the game settings.')
       return c
     }
     // What a setup change would give, without touching the room.

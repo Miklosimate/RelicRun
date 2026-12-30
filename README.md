@@ -67,6 +67,7 @@ duel and returns to base. The first team to complete its set wins.
 ### Treasure Run
 
 Bring the shared chest from the middle of the maze to your own team's home row.
+A soft golden light marks the chest, also while a player carries it.
 The host can enable shorter routes for smaller teams. If the chest carrier is
 defeated, the chest is dropped where the duel happened. The first team to
 deliver the chest wins.
@@ -116,7 +117,8 @@ Players who are offline or miss two turns in a row are skipped until they return
   to that player; if neither responds, both stay where they are.
 - **Two duels at once:** Separate encounters can resolve in parallel, so other
   ready teammates do not have to wait for them.
-- **Portals:** Finish your move on a portal to jump to its matching portal.
+- **Portals:** Tiles filled and edged in one color. Finish your move on a portal
+  to jump to its match: same color, solid or dashed edge.
   Moving past a portal during a boost does not activate it. An opponent may
   defend the exit.
 - **Boosts:** A boost powers your next walk. Pick a direction and then choose
@@ -137,6 +139,10 @@ Players who are offline or miss two turns in a row are skipped until they return
 3. Open **Projector** on the host and move that window to the TV or projector.
    The host controls stay on the computer.
 4. Players join using the QR code. In the lobby, adjust teams or game settings.
+   Select **Show Wi-Fi password** under the code to add your network's name and
+   password. Players then scan one code for the Wi-Fi and a second for the game.
+   Anyone who can see the lobby can read the password, so a guest network is best.
+   It is saved only on this Mac, in `quiz/wifi.json`.
    The map stays hidden while players join. When everyone is ready, select
    **Set up map**, then **Start game**.
 5. To use a themed question bank, import its bilingual XLSX under
@@ -152,7 +158,9 @@ developer and troubleshooting details.
 When only robots are playing, they make one move a second, so there is time to watch and
 join. As soon as a person is in the game they play at full speed.
 
-**Latecomers:** In a running team game, a request to join appears at the top of the host
+**Latecomers:** The host page keeps the QR code (and the Wi-Fi, if you added it) on
+screen during the match. **Hide** folds it away; the projector shows only the game.
+In a running team game, a request to join appears at the top of the host
 panel. Tap a team to let the player in, or **Decline**. In **Setup**, *Joining after the
 game has started* can instead let anyone in or close the game to newcomers. Players who
 already have a seat can always take it back.
@@ -162,8 +170,8 @@ you press **Save this board**; closing the window discards the changes. **Fit to
 players** fills in teams, board size and gems for everyone who joined.
 
 **Setup** also has the tactic time, the turn timer, the time to discuss a question, the number of
-bows (0–20, empty = automatic), the arrow range (1–15, about 10 suits the largest board), up to 12 portal pairs (6 on 37 tiles, 9 on
-61), and switches for other teams answering and for skipping absent players. The two
+bows (0–20, empty = automatic), the arrow range (1–15, about 10 suits the largest board), the number of portal pairs
+(empty = by map size, 3 on the smallest board to 7 on the largest; at most 12, or 6 on 37 tiles and 9 on 61), and switches for other teams answering and for skipping absent players. The two
 timers can also be changed during a match with the gear button.
 
 In **Setup**, the **Amount of walls** slider sets how many tile edges are blocked,

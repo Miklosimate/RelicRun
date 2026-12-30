@@ -342,7 +342,7 @@ test('projector replaces the map during the duel and briefly shows the winner, t
 })
 test('boost direction opens a numbered selection on the phone map, with legal tiles only and a duel confirmation',async()=>{
   const b=sandbox()
-  b.run(`phone=true;practice.lobby();practice.admin({op:'config',cfg:{open:true,teams:2}});practice.start();practice.order=[0,1];practice.begin(0)
+  b.run(`phone=true;practice.lobby();practice.admin({op:'config',cfg:{open:true,teams:2,portals:0}});practice.start();practice.order=[0,1];practice.begin(0)
     practice.p[0].at='0,0';practice.p[0].boost='x3';practice.p[1].at='3,0';s=practice.view(1);render()`)
   await b.run("handleButton('dir','0')")
   assert.match(b.main(),/class="laneMap"/)
@@ -473,7 +473,7 @@ test('import as category adds a selectable bank and safely renders its mixed-for
 // A stand-in for the setup form: named fields that FormData reads back.
 function setupForm(b,values){
   const base=JSON.parse(b.run('JSON.stringify(s.cfg)')),fields={}
-  const set={goal:base.goal,turnOrder:base.turnOrder,open:String(+base.open),portals:base.portals,radius:base.radius,count:base.count,teams:base.teams,seconds:base.seconds,density:base.density,bowCount:base.bows?base.bowCount??'':0,bowRange:base.bowRange,duelSeconds:base.duelSeconds,tacticSeconds:base.tacticSeconds,...values}
+  const set={goal:base.goal,turnOrder:base.turnOrder,open:String(+base.open),portals:base.portals??'',radius:base.radius,count:base.count,teams:base.teams,seconds:base.seconds,density:base.density,bowCount:base.bows?base.bowCount??'':0,bowRange:base.bowRange,duelSeconds:base.duelSeconds,tacticSeconds:base.tacticSeconds,...values}
   for(const [k,v] of Object.entries(set))fields[k]={value:String(v)}
   for(const k of ['boosts','assist','crowd','autoPass'])fields[k]={value:'on'}
   const form={id:'config',elements:fields}
@@ -486,7 +486,9 @@ const shown=b=>b.run('JSON.stringify(draft.map)'),saved=b=>b.run('JSON.stringify
 test('setup shows every change at once and saves exactly the board on screen',async()=>{
   const b=sandbox();b.run("practice.admin({op:'config',cfg:{teams:2}});receive(practice.view(null,true));settings()")
   const setup=setupForm(b),before=saved(b)
-  await setup.change('portals',4)
+  assert.equal(b.run('draft.map.portals.length'),5)
+  await setup.change('radius',7);assert.equal(b.run('draft.map.portals.length'),7);assert.match(setup.fields.portals.placeholder,/7/)
+  await setup.change('radius',5);await setup.change('portals',4)
   assert.equal(b.run('draft.map.portals.length'),4)
   assert.equal(new Set(b.nodes['#canvas'].innerHTML.match(/data-gate="\w+"/g)).size,4)
   assert.equal(saved(b),before);assert.match(b.nodes['#pending'].textContent,/not saved/)

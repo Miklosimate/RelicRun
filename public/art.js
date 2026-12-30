@@ -113,13 +113,32 @@ const Art=(H=>{
   // Same order as H.gates. Keep these away from the six team colors above.
   const gateColors=['#ffffff','#ff3fa8','#e3122f','#9a9a94','#a3602c','#05080c']
   const magyar=()=>typeof document!=='undefined'&&document.documentElement?.lang==='hu'
-  function portal(n){
-    const label=H.gates[n-1]
+  const tileShape='0,-33 28.58,-16.5 28.58,16.5 0,33 -28.58,16.5 -28.58,-16.5'
+  // A portal colors its whole tile, so a player standing on it never hides it. The edge
+  // is left out along walls: the color then runs straight up to the wall.
+  function portal(n,walled=[]){
+    const label=H.gates[n-1],k=(n-1)%gateColors.length,color=gateColors[k],dashed=n>gateColors.length
+    // Black needs a light edge to show on the dark board.
+    const black=k===5,edge=black?'#d5e4ea':'#04121b'
+    // Side i runs clockwise from corner i. Neighboring open sides share one line, whose
+    // ends reach a little further so they finish under the wall.
+    const corners=tileShape.split(' '),clear=corners.map((_,i)=>!walled.includes((i+5)%6)),first=clear.indexOf(false)+1,tuck=3.5
+    const beyond=(from,to)=>{const [a,b]=[from,to].map(c=>c.split(',').map(Number));return b.map((v,k)=>+(v+(v-a[k])*tuck/33).toFixed(2)).join()}
+    let path=first?'':'M'+corners.join('L')+'Z'
+    if(first)for(let j=0;j<6;j++){
+      const i=(first+j)%6,a=corners[i],b=corners[(i+1)%6]
+      if(clear[i])path+=(clear[(i+5)%6]?'':'M'+beyond(b,a))+'L'+(clear[(i+1)%6]?b:beyond(a,b))
+    }
+    const outline=(color,width,extra='')=>path&&'<path d="'+path+'" transform="scale(.86)" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linejoin="round"'+extra+'/>'
     return '<g data-gate="'+label+'"><title>'+(magyar()?H.gatesHU[n-1]+' kapu':label+' portal')+'</title>'+
-      '<circle r="20" stroke="'+gateColors[(n-1)%gateColors.length]+'" stroke-width="8" fill="none"'+(n>gateColors.length?' stroke-dasharray="15.7 5.2"':'')+'/>'+
+      '<polygon points="'+tileShape+'" transform="scale(.86)" fill="'+color+'" fill-opacity="'+(black?.9:.82)+'"/>'+
       // The second set repeats the colors, so only the dashes tell it apart.
-      '</g>'
+      outline(edge,12)+outline(color,7.5,dashed?' stroke-dasharray="19 14" stroke-dashoffset="'+(first?9.5-tuck:9.5)+'"':'')+'</g>'
   }
+  // A soft light under the treasure, also while a player carries it. It fades out
+  // inside the tile, so the floor, a portal and the neighbors stay visible.
+  const gold='<g data-gold=""><radialGradient id="treasureGlow"><stop stop-color="#fff0a0" stop-opacity=".85"/><stop offset=".55" stop-color="#ffd34d" stop-opacity=".5"/><stop offset="1" stop-color="#ffc233" stop-opacity="0"/></radialGradient>'+
+    '<circle class="shine" r="33" fill="url(#treasureGlow)"/></g>'
   const bow='<g stroke-linejoin="round" stroke-linecap="round"><path d="M-20-16Q14-14 17 21Z" fill="none" stroke="#fff1bc" stroke-width="2"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#3b241b" stroke-width="10"/><path d="M-20-16Q15-16 17 21" fill="none" stroke="#ffac40" stroke-width="6"/><path d="M-20-17Q15-17 18 21" fill="none" stroke="#ffe18b" stroke-width="2.6"/><path d="M-18 19 18-17" stroke="#fff1c8" stroke-width="3"/><path d="M8-18 22-21 19-7ZM-18 10l-6 7v7h7l7-7-7 1Z" fill="#ffd46a" stroke="#58332a" stroke-width="1.5"/></g>'
   const chest='<g stroke="#642e18" stroke-width="3"><rect x="-24" y="-17" rx="8" width="48" height="37" fill="#b14e23"/><path d="M-24-2v-7q0-11 11-11h26q11 0 11 11v7Z" fill="#fc9429"/><path d="M-23-6h46v7h-46zM-19-18h6v36h-6zM13-18h6v36h-6z" fill="#ffd856" stroke-width="1.6"/><path d="M-6-6h12V7H-6Z" fill="#fff492"/><circle r="2"/></g>'
   const flag='<path d="M-12 19v-40" stroke="#fff3cd" stroke-width="5" stroke-linecap="round"/><path d="M-10-20H19L11-9 19 1H-10Z" fill="currentColor" stroke="#152336" stroke-width="2"/>'
@@ -204,8 +223,8 @@ const Art=(H=>{
     const R=s.cfg.radius, scale=34, w=scale*(Math.sqrt(3)*R+1.6),h=scale*(1.5*R+1.65)
     const cells=H.cells(R),walls=new Set(edit||s.map.walls),rand=H.rng(1101)
     const point=id=>H.point(id).map(v=>+(v*scale).toFixed(2))
-    let floor='',edges='',bars='',loot='',tokens='',touch='',hints=''
-    const polygon='0,-33 28.58,-16.5 28.58,16.5 0,33 -28.58,16.5 -28.58,-16.5'
+    let floor='',edges='',bars='',loot='',tokens='',touch='',hints='',specials='',glow=''
+    const polygon=tileShape
     const palettes=['#194656','#1b4959','#194354','#194452','#1c495a','#1d4a57']
     const personal=s.p.find(p=>p.id===viewer)
     const focusId=inspect??(personal?.team===s.active?viewer:null)
@@ -215,31 +234,36 @@ const Art=(H=>{
       const group=s.p.filter(p=>p.at===a),pick=possible.filter(m=>m.to===a)
       const highlight=pick.length?(pick.some(m=>m.target)?'#ff767e':open):null
       const color=highlight||(camp>=0?colors[camp]:null)
+      const gate=(s.map.portals||[]).findIndex(pair=>pair.includes(a))+1
+      const golden=s.chest===a||group.some(p=>p.id===s.carrier)
       const isTarget=selected===a
+      // Portals keep the tile edge; other marks move inside it.
+      const mark=color?'<polygon points="'+polygon+'" fill="'+color+'" fill-opacity="'+(isTarget?.68:highlight?.37:.25)+'" transform="scale('+(gate?.62:.84)+')" stroke="'+color+'" stroke-width="'+(gate?5:3.5)+'"/>':''
       floor+='<g transform="'+tr+'"><polygon points="'+polygon+'" fill="#071f2b" stroke="#041729" stroke-width="2.4" transform="translate(0 10)"/>'+
         '<polygon points="'+polygon+'" stroke="#123543" fill="'+palettes[Math.floor(rand()*6)]+'" stroke-width="1.5"/>'+
         '<path d="M-27 14v-29L0-31 27-15" fill="none" stroke="#79c5cc" stroke-opacity=".16" stroke-width="1.5"/>'
       if(rand()>.59)floor+='<path d="M-10 5q0-5-4-7m4 7 3-10m-3 10 5-4M7 11l2-1" stroke="#78b8af" opacity=".18" stroke-linecap="round" stroke-width="2.6"/>'
-      if(color)floor+='<polygon points="'+polygon+'" fill="'+color+'" fill-opacity="'+(isTarget?.68:highlight?.37:.25)+'" transform="scale(.84)" stroke="'+color+'" stroke-width="3.5"/>'
+      if(!gate)floor+=mark
       const ready=showing&&group.some(p=>p.team===s.active&&!p.done&&(focusId==null||focusId===p.id))
       const here=group.some(p=>p.id===(inspect??viewer))
-      if(ready||here)floor+='<polygon points="'+polygon+'" fill="#fffddd" fill-opacity=".29" stroke="#fff" stroke-width="3" transform="scale(.87)"/>'
+      if((ready||here)&&!gate)floor+='<polygon points="'+polygon+'" fill="#fffddd" fill-opacity=".29" stroke="#fff" stroke-width="3" transform="scale(.87)"/>'
       floor+='</g>'
-      const gate=(s.map.portals||[]).findIndex(pair=>pair.includes(a))+1
+      // Drawn after every floor tile, so no neighbor covers the edge.
+      if(gate)specials+='<g transform="'+tr+'">'+portal(gate,H.dirs.map((_,d)=>d).filter(d=>walls.has(H.edge(a,H.next(a,d)))))+mark+'</g>'
+      if(golden)glow+='<g transform="'+tr+'">'+gold+'</g>'
       const objects=[]
       if(gem>=0)objects.push({kind:'gem',draw:jewel(gem),name:names[gem],claimed:s.bags[focus]?.includes(gem)})
       if(base>=0)objects.push({kind:'base',draw:item('base'),name:magyar()?H.teamsHU[base]||'Rajthely':H.teams[base]||'Base'})
       if(s.chest===a)objects.push({kind:'chest',draw:item('chest'),name:magyar()?'Kincs':'Treasure'})
       if(s.map.items[a])objects.push({kind:s.map.items[a],draw:item(s.map.items[a]),name:s.map.items[a]})
       if(s.drops[a]&&!objects.some(o=>o.kind==='bow'))objects.push({kind:'bow',draw:bow,name:magyar()?'Íj':'Bow'})
-      if(gate)objects.push({kind:'portal',draw:portal(gate),name:magyar()?'Kapu':'Portal'})
       // Every object gets a separate slot. Players use the upper part of an
       // occupied tile; its persistent objects remain visible along the bottom.
       function drawObjects(occupied=false){
         const n=objects.length,cols=n>3?2:n,rows=Math.ceil(n/cols)
         return objects.map((o,i)=>{
           const col=i%cols,row=Math.floor(i/cols)
-          const scale=occupied?(rows>1?.22:n>2?.29:.36):n===1?.86:n===2?.43:n===4?.38:.29
+          const scale=occupied?(rows>1?.22:n>2?.29:.36):n===1?(golden?.7:.86):n===2?.43:n===4?.38:.29
           const dx=n===1?0:(col-(cols-1)/2)*(occupied?(cols===2?18:18):cols===2?25:18)
           const dy=occupied?(rows>1?9+row*14:18):rows===1?0:(row-(rows-1)/2)*25
           return '<g data-object="'+o.kind+'" transform="translate('+dx+' '+dy+') scale('+scale+')" opacity="'+(o.claimed?.43:1)+'" style="color:'+(base>=0?colors[base]:'#ffd077')+'">'+o.draw+'</g>'
@@ -257,7 +281,7 @@ const Art=(H=>{
       }
       const shown=parties.slice(0,4)
       shown.forEach((ps,j)=>{
-        const p=ps[0],large=shown.length===1,occupied=objects.length>0,sub=(large?1:shown.length===2?.55:.45)*(occupied?.61:1)
+        const p=ps[0],large=shown.length===1,occupied=objects.length>0,sub=(large?1:shown.length===2?.55:.45)*(occupied?.61:gate||golden?.84:1)
         const ang=2*Math.PI*j/shown.length-(shown.length===3?Math.PI/2:Math.PI/4)
         const px=x+(large?0:Math.cos(ang)*(occupied?12:15)),py=y+(large?0:Math.sin(ang)*(occupied?5:15))-(occupied?(objects.length>3?14:9):0)
         const before=previous[p.id],[ox,oy]=before?point(before):[x,y]
@@ -290,8 +314,8 @@ const Art=(H=>{
         if(numbered){
           const accent=move.target?'#ff8b89':'#7affe1'
           hints+='<g data-steps="'+move.i+'" transform="'+tr+'">'+
-            '<polygon points="'+polygon+'" transform="scale(.89)" fill="'+(move.target?'#6e2536':'#063b3b')+'" stroke="'+accent+'" stroke-width="4"/>'+
-            '<text x="'+(move.target?-7:0)+'" y="'+(objects.length?'-5':'10')+'" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="'+(objects.length?21:30)+'" font-weight="900">'+move.i+'</text>'+
+            '<polygon points="'+polygon+'" transform="scale('+(gate?.64:.89)+')" fill="'+(move.target?'#6e2536':'#063b3b')+'" stroke="'+accent+'" stroke-width="4"/>'+
+            '<text x="'+(move.target?-7:0)+'" y="'+(objects.length?(gate?'1':'-5'):'10')+'" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="'+(objects.length?21:30)+'" font-weight="900">'+move.i+'</text>'+
             drawObjects(true)+
             (move.target?'<g transform="translate(13 -13) scale(.65)">'+swords+'</g>':'')+'</g>'
           label=(magyar()?H.namesHU:H.names)[move.d]+' · '+move.i+(magyar()?' lépés':move.i===1?' step':' steps')+
@@ -328,7 +352,7 @@ const Art=(H=>{
       box=[(x0+x1-width)/2,(y0+y1-height)/2,width,height]
       style=' style="min-width:'+Math.ceil(width*.8)+'px;aspect-ratio:'+width+'/'+height+'"'
     }
-    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'"'+style+' viewBox="'+box.join(' ')+'">'+floor+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
+    return '<svg class="board" xmlns="http://www.w3.org/2000/svg" aria-label="'+(magyar()?'Hatszögletű labirintus':'Hexagonal maze')+'"'+style+' viewBox="'+box.join(' ')+'">'+floor+specials+glow+loot+tokens+'<g stroke-linecap="round">'+edges+bars+'</g>'+hints+touch+'</svg>'
   }
   return {portal,gateColors,colors,species,gems,names,icon,logo,frame,item,avatar,face,board,forest,code,cue,exits}
 })(typeof require==='function'?require('./hex'):Hex)

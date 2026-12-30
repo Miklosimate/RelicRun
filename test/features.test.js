@@ -66,7 +66,7 @@ test('open board works for both objectives, allows a saved drawing and restores 
     config({},[]);assert(g.cfg.open)
     config({open:false});assert(g.map.walls.length>0)
   }
-  for(const portals of [-1,13,2.1])assert.throws(()=>config({portals}))
+  for(const portals of [-1,13,2.1,'3'])assert.throws(()=>config({portals}))
 })
 test('portal endpoints are distinct and never cover items, bases, vault or gems',()=>{
   const cfg={radius:4,count:6,bows:true,boosts:true}
@@ -163,8 +163,8 @@ test('all portal pairs are traversable and visibly distinct without numeric labe
   assert(routes.connected())
   for(const tile of routes.all)assert.equal(Object.keys(routes.bfs(tile)).length,routes.all.length)
   const icons=m.portals.map((_,i)=>Art.portal(i+1))
-  assert.equal(new Set(icons.map(svg=>svg.match(/<circle r="20" stroke="(.*?)"/)[1])).size,6)
-  assert(icons.every((icon,i)=>icon.includes(H.gates[i])&&!/<text|<path|<image|<use/.test(icon)&&icon.match(/<circle/g).length===1&&icon.includes('fill="none"')))
+  assert.equal(new Set(icons.map(svg=>svg.match(/<polygon [^>]*fill="(#\w+)" fill-opacity/)[1])).size,6)
+  assert(icons.every((icon,i)=>icon.includes(H.gates[i])&&!/<text|<image|<use/.test(icon)))
 })
 test('the host sets the number of bows, spread fairly and off every other object',()=>{
   const count=m=>Object.values(m.items).filter(t=>t==='bow').length
@@ -196,9 +196,62 @@ test('portal colors stay clear of every team color and all twelve pairs differ',
   }
   const gap=(a,b)=>{const q=lab(b);return Math.hypot(...lab(a).map((v,i)=>v-q[i]))}
   for(const gate of Art.gateColors)H.teams.forEach((team,t)=>assert(gap(gate,Art.colors[t])>.12,gate+' is too close to '+team))
-  const looks=H.gates.map((_,i)=>Art.portal(i+1).match(/<circle.*?>/)[0])
+  const looks=H.gates.map((_,i)=>Art.portal(i+1).match(/<(polygon|path).*?>/g).join(''))
   assert.equal(H.gates.length,12);assert.equal(H.gatesHU.length,12)
   assert.equal(new Set(looks).size,12);assert.equal(new Set(H.gates).size,12)
+})
+test('the number of portals follows the board size unless the host sets it',()=>{
+  const g=new Game(),count=cfg=>{g.admin({op:'config',cfg});return g.map.portals.length}
+  assert.equal(g.map.portals.length,5)
+  for(const goal of ['hunt','vault'])for(const teams of [2,3,6])assert.deepEqual([3,4,5,6,7].map(radius=>count({goal,teams,radius})),[3,4,5,6,7])
+  assert.equal(count({portals:2}),2);assert.equal(count({radius:3}),2);assert.equal(count({portals:0}),0)
+  assert.equal(count({portals:null}),3)
+})
+test('portals keep their full tile under a player and the treasure only adds a soft light',()=>{
+  const g=two({portals:1,goal:'vault'}),[a,b]=g.p,[x]=g.map.portals[0]
+  const part=(svg,name)=>svg.match(new RegExp('<g transform="[^"]*"><g data-'+name+'=.*?</g></g>'))?.[0]
+  a.at=g.map.bases[a.team];b.at=g.map.bases[b.team]
+  const free=Art.board(g.view()),color=svg=>part(svg,'gate')
+  assert(color(free));assert.equal(free.match(/data-gold/g).length,1)
+  const golden=svg=>svg.match(/<g transform="([^"]*)"><g data-gold/)[1]
+  const spot=tile=>'translate('+H.point(tile).map(v=>+(v*34).toFixed(2)).join(' ')+')'
+  assert.equal(golden(free),spot(g.chest))
+  for(const at of g.map.portals[0]){
+    b.at=at;const svg=Art.board(g.view())
+    assert.equal(svg.match(/data-gate/g).length,2);assert.equal(color(svg),color(free))
+    assert(!svg.includes('data-object="portal"'))
+  }
+  // The gold moves with the carrier and leaves the portal edge visible.
+  g.chest=null;g.carrier=b.id;b.at='0,0'
+  assert.equal(golden(Art.board(g.view())),spot('0,0'))
+  b.at=x;const both=Art.board(g.view())
+  assert.equal(golden(both),spot(x));assert.equal(both.match(/data-gate/g).length,2);assert.equal(color(both),color(free))
+  // The light is one see-through circle that ends inside the tile.
+  const light=both.match(/<g data-gold.*?<\/g>/)[0]
+  assert.equal(light.match(/<(circle|polygon|path)/g).length,1);assert(+light.match(/ r="(\d+)"/)[1]<=33);assert.match(light,/stop-opacity="0"/)
+  assert(!Art.board(two().view()).includes('data-gold'))
+})
+test('a portal drops its colored edge exactly on the sides that have a wall',()=>{
+  const g=two({portals:1}),[[x]]=g.map.portals
+  g.p.forEach(p=>p.at=g.map.bases[p.team])
+  const inner=H.cells(2).find(id=>id!==x&&!g.map.bases.includes(id));g.map.portals[0][0]=inner
+  const mid=H.dirs.map(([q,r])=>H.point(H.key(q,r)).map(v=>v*17))
+  const drawn=walls=>{
+    const svg=Art.board(g.view(),{edit:walls}),spot='translate('+H.point(inner).map(v=>+(v*34).toFixed(2)).join(' ')+')'
+    const part=svg.split('<g transform="'+spot+'"><g data-gate')[1].split('</g>')[0]
+    assert.match(part,/<polygon[^>]*scale\(.86\)"[^>]*fill-opacity/)
+    const path=part.match(/<path d="([^"]*)"/)?.[1]||''
+    const sides=path.split('M').filter(Boolean).flatMap(run=>{
+      const p=run.replace('Z','').split('L').map(c=>c.split(',').map(Number));if(run.endsWith('Z'))p.push(p[0])
+      return p.slice(1).map((b,i)=>[(b[0]+p[i][0])/2,(b[1]+p[i][1])/2])
+    })
+    return sides.map(([u,v])=>mid.findIndex(m=>Math.hypot(m[0]-u,m[1]-v)<4)).sort()
+  }
+  // Every combination of walls around the tile.
+  for(let mask=0;mask<64;mask++){
+    const on=H.dirs.map((_,d)=>d).filter(d=>mask>>d&1)
+    assert.deepEqual(drawn(on.map(d=>H.edge(inner,H.next(inner,d)))),[0,1,2,3,4,5].filter(d=>!on.includes(d)))
+  }
 })
 test('profile changes preserve the current move and gear, allow a hen and reject duplicate animals',()=>{
   const g=two(),[a,b]=g.p

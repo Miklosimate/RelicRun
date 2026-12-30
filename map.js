@@ -168,7 +168,7 @@ const Maps = (H => {
     const rows=camps(R,bases,Math.max(...sizes)),campOf=new Map(bases.map((b,i)=>[b,rows[i]])),home=new Set(rows.flat())
     const distances=graph=>Object.fromEntries(g.all.map(a=>[a,graph.bfs(a)]))
     const physical=distances(g)
-    const portals=portalSet(g,bases,Math.min(cfg.portals||0,H.portalLimit(R)),rand,physical,home)
+    const portals=portalSet(g,bases,cfg.portals===null?H.autoPortals(R):Math.min(cfg.portals||0,H.portalLimit(R)),rand,physical,home)
     const ends=new Set(portals.flat())
     const D=portals.length?distances(graph(R,walls,portals)):physical
     const vault=vaultLayout(g,D,bases,sizes,ends,goal==='vault'&&cfg.assist!==false,home)

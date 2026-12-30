@@ -17,7 +17,9 @@ const Hex = (() => {
   }
   // Small boards run out of room for portals, so they take fewer pairs.
   const portalLimit=R=>({3:6,4:9})[R]||12
-  // No portal shares a team color. Pairs 7–12 repeat the six colors as dashed rings.
+  // The automatic number grows with the board: 3 pairs on the smallest, 7 on the largest.
+  const autoPortals=R=>Math.min(R,portalLimit(R))
+  // No portal shares a team color. Pairs 7–12 repeat the six colors with a dashed edge.
   const gates=['white','pink','red','gray','brown','black']
   gates.push(...gates.map(c=>'dashed '+c))
   const contests=['rps','ttt','penalty','math','history','estimate','quiz','text','physical','charades']
@@ -55,6 +57,6 @@ const Hex = (() => {
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a
   }
-  return {sumKinds,sumLevels,portalLimit,maxPlayers,maxBows,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
+  return {sumKinds,sumLevels,portalLimit,autoPortals,maxPlayers,maxBows,playerPlan,dirs,names,namesHU,species,gates,gatesHU,teams,teamsHU,contests,builtIn,canFight,xy,key,next,edge,rotate,dist,point,cells,edges,rng,shuffle}
 })()
 if(typeof module!=='undefined')module.exports=Hex

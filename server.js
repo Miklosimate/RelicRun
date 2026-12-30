@@ -17,6 +17,20 @@ function qrSVG(text){
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+='M'+c+' '+r+'h1v1h-1z'
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><path fill="white" d="M-4 -4H'+(n+4)+'V'+(n+4)+'H-4Z"/><path fill="#071829" d="'+d+'"/></svg>'
 }
+// Phone cameras join a network from this text. An empty password means an open network.
+const wifiText=w=>{
+  const safe=v=>v.replace(/[\\;,:"]/g,'\\$&')
+  // The QR library writes one byte per character, so accents go in as UTF-8 bytes.
+  return Buffer.from('WIFI:T:'+(w.password?'WPA':'nopass')+';S:'+safe(w.name)+';'+(w.password?'P:'+safe(w.password)+';':'')+';').toString('latin1')
+}
+function readWifi(w){
+  const name=typeof w?.name==='string'?w.name.trim():'',password=typeof w?.password==='string'?w.password:''
+  if(!name)return null
+  if(Buffer.byteLength(name)>32||/[\0-\x1f]/.test(name))throw Error('The Wi-Fi name is too long.')
+  if(password&&!/^[\x20-\x7e]{8,63}$/.test(password))throw Error('A Wi-Fi password has 8–63 characters without accents.')
+  // A fresh id gives the changed code a new address, so no page shows an old one.
+  return {name,password,show:w.show!==false,id:token().slice(0,8)}
+}
 const staticFiles=new Map(['index.html','app.js','hex.js','art.js','csv.js','xlsx.full.min.js','locale.js','style.css'].map(f=>['/'+f,()=>fs.readFileSync(path.join(__dirname,'public',f))]))
 // The penalty shootout has its own folder and can also be played alone.
 for(const f of ['pitch.js','swipe.js','scene.js','sound.js'])staticFiles.set('/'+f,()=>fs.readFileSync(path.join(__dirname,'penalty','public',f)))
@@ -42,6 +56,21 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       fs.writeFileSync(askedFile+'.tmp',JSON.stringify([...game.asked]))
       fs.renameSync(askedFile+'.tmp',askedFile)
     }catch(error){console.error('Could not save the list of asked questions: '+error.message)}
+  }
+  // The Wi-Fi password stays in its own private file on this Mac, never in the question library.
+  const wifiFile=bankFile&&path.join(path.dirname(bankFile),'wifi.json')
+  let wifi=null
+  if(wifiFile&&fs.existsSync(wifiFile)){
+    try{wifi=readWifi(JSON.parse(fs.readFileSync(wifiFile,'utf8')))}
+    catch(error){console.error('Could not read the saved Wi-Fi: '+error.message)}
+  }
+  function setWifi(m){
+    const next=readWifi(m)
+    if(wifiFile){
+      if(next)fs.writeFileSync(wifiFile,JSON.stringify({name:next.name,password:next.password,show:next.show}),{mode:0o600})
+      else fs.rmSync(wifiFile,{force:true})
+    }
+    wifi=next
   }
   const sessionId=token().slice(0,12)
   // Phones ping while open. seen holds the last time a phone was connected, pings the last ping.
@@ -70,6 +99,8 @@ function service(port=4173,ips=ipv4(),bankFile=null){
         if(c.photos.get(player.id)===player.photoRev)player.photo=true
         else c.photos.set(player.id,player.photoRev)
       }
+      // Phones that are already playing have no use for the password.
+      if(wifi&&(c.host||c.board&&wifi.show))packet.wifi=wifi
       packet.urls=urls;packet.rev=rev;packet.session=sessionId
       c.res.write('data: '+JSON.stringify(packet)+'\n\n')
     }
@@ -93,8 +124,15 @@ function service(port=4173,ips=ipv4(),bankFile=null){
         if(route==='/host-key')return local?respond(200,{key:hostKey}):respond(403,{error:'Host controls are only on the laptop.'})
         if(route==='/qr.svg'){
           const u=urls[Number(q.get('i')||0)]
-          if(typeof u==='string')return respond(200,qrSVG(u),'image/svg+xml')
-          return respond(404,{error:'No LAN address available.'})
+          if(typeof u!=='string')return respond(404,{error:'No LAN address available.'})
+          // The page redraws often during a match. A cached picture does not flicker.
+          if(q.get('u')===u)res.setHeader('Cache-Control','private, max-age=3600')
+          return respond(200,qrSVG(u),'image/svg+xml')
+        }
+        if(route==='/wifi.svg'){
+          if(!wifi||!wifi.show&&!local)return respond(404,{error:'No Wi-Fi to show.'})
+          if(q.get('v')===wifi.id)res.setHeader('Cache-Control','private, max-age=3600')
+          return respond(200,qrSVG(wifiText(wifi)),'image/svg+xml')
         }
         if(route==='/events'){
           const key=q.get('t'), host=local&&key===hostKey,id=sessions.get(key)
@@ -104,7 +142,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
             res.end('event: removed\ndata: {}\n\n');return
           }
           res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive'})
-          const c={host,id,request,res,photos:new Map()}
+          const c={host,id,request,res,board:q.get('board')==='1',photos:new Map()}
           if(pings.has(id))pings.set(id,Date.now())
           res.on('close',()=>{listeners.delete(c);emit()})
           listeners.add(c);emit();return
@@ -149,7 +187,8 @@ function service(port=4173,ips=ipv4(),bankFile=null){
         if(m.as!==undefined){
           if(game.who(m.as)?.kind!=='local')throw Error('Pick a local seat.')
           game.act(m.as,m)
-        }else if(m.op==='preview')reply.preview=game.preview(m)
+        }else if(m.op==='wifi')setWifi(m)
+        else if(m.op==='preview')reply.preview=game.preview(m)
         else {
           const before=m.op==='bank'?{banks:game.banks,bank:game.bank,cfg:{...game.cfg},asked:game.asked}:null
           const result=game.admin(m)
@@ -171,7 +210,7 @@ function service(port=4173,ips=ipv4(),bankFile=null){
       for(const [k,v] of sessions)if(!game.who(v))sessions.delete(k)
       for(const [k,v] of applicants)if(!game.requests.some(r=>r.id===v))applicants.delete(k)
       if(local&&key===hostKey&&['config','add','team','remove','takeover','balance','generate','bank'].includes(m.op)){
-        reply.snapshot={...game.view(null,true,new Set([...listeners].map(c=>c.id))),urls,rev:rev+1,session:sessionId}
+        reply.snapshot={...game.view(null,true,new Set([...listeners].map(c=>c.id))),urls,...(wifi&&{wifi}),rev:rev+1,session:sessionId}
       }
       // Suggestions arrive in bursts from many phones. The clock sends them together.
       if(m.op==='preview')return respond(200,reply)
@@ -238,5 +277,5 @@ function start(port=4173,host='0.0.0.0',open=false,bankFile=path.join(__dirname,
   })
   return server
 }
-module.exports={service,start,qrSVG}
+module.exports={service,start,qrSVG,wifiText}
 if(require.main===module)start(Number(process.env.PORT||4173),'0.0.0.0',process.argv.includes('--open'))

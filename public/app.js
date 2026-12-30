@@ -134,7 +134,7 @@ async function send(m){
 }
 function connect(){
   source?.close()
-  source=new EventSource('/events'+(key?'?t='+encodeURIComponent(key):''))
+  source=new EventSource('/events'+(key?'?t='+encodeURIComponent(key):projectorOnly?'?board=1':''))
   source.onmessage=ev=>{connection='';receive(JSON.parse(ev.data))}
   source.addEventListener('removed',ev=>{
     source.close();key=''
@@ -230,12 +230,36 @@ function header(){
 function settingsLine(){
   return `<div class="spread rules"><div>${art(s.cfg.goal==='hunt'?0:'chest',40)}<div><strong>${goal()}</strong><small>${s.cfg.teams?s.cfg.teams+localize(' teams',' csapat'):tr('Free-for-all')} · ${s.cfg.goal==='hunt'?s.cfg.count+localize(' relics',' ereklye'):tr('Bring it home')} · ${s.cfg.seconds?s.cfg.seconds+localize('s',' mp'):tr('Untimed')}</small></div></div></div>`
 }
+const hostPage=()=>admin&&!projectorOnly
+// Two steps when the host shares the Wi-Fi: first the network, then the game.
 function qr(large=false){
   if(offline)return ''
   if(urlIndex>=s.urls.length)urlIndex=0
   if(!s.urls.length)return `<p>${tr('No LAN address. Connect the Mac to Wi-Fi and restart.')}</p>`
-  const url=s.urls[urlIndex]||s.urls[0]
-  return `<div class="joinBox ${large?'large':''}"><button type="button" data-do="qr" class="qr" aria-label="${tr('Enlarge join code')}"><img src="/qr.svg?i=${urlIndex}" alt="${tr('Join QR')}"></button><div><strong>${tr('Scan to join')}</strong><small>${tr('Use the same Wi-Fi')}</small>${btn('copy',url.replace(/^http:\/\//,'').replace(/\/$/,'')+icon('copy',15),'copy')}${s.urls.length>1&&admin&&!projectorOnly?btn('address',tr('Change network'),'text'):''}</div></div>`
+  const url=s.urls[urlIndex]||s.urls[0],wifi=s.wifi?.show?s.wifi:null
+  const code=(src,alt)=>`<button type="button" data-do="qr" class="qr" aria-label="${tr('Enlarge join code')}"><img src="${esc(src)}" alt="${alt}"></button>`
+  const network=!wifi?'':`<div class="joinBox wifiBox ${large?'large':''}">${code('/wifi.svg?v='+wifi.id,localize('Wi-Fi QR code','Wi-Fi QR-kód'))}<div><strong>1. ${localize('Join the Wi-Fi','Wi-Fi hálózat')}</strong>
+    <small>${localize('Network','Hálózat')}</small><b class="wifiText">${esc(wifi.name)}</b>${wifi.password?`<small>${localize('Password','Jelszó')}</small><b class="wifiText">${esc(wifi.password)}</b>`:`<small>${localize('No password needed','Nem kell jelszó')}</small>`}</div></div>`
+  return `<div class="joinCodes ${wifi?'both':''}">${network}<div class="joinBox ${large?'large':''}">${code('/qr.svg?i='+urlIndex+'&u='+encodeURIComponent(url),tr('Join QR'))}<div><strong>${wifi?'2. '+localize('Join the game','Lépj be a játékba'):tr('Scan to join')}</strong>${wifi?'':`<small>${tr('Use the same Wi-Fi')}</small>`}${btn('copy',url.replace(/^http:\/\//,'').replace(/\/$/,'')+icon('copy',15),'copy')}${s.urls.length>1&&hostPage()?btn('address',tr('Change network'),'text'):''}</div></div></div>`
+}
+const wifiButton=()=>offline||!hostPage()?'':btn('wifi',icon('wifi',16)+' '+(s.wifi?localize('Edit Wi-Fi','Wi-Fi módosítása'):localize('Show Wi-Fi password','Wi-Fi jelszó megjelenítése')),'text')
+// Latecomers scan the host's screen, so the projector can stay on the board.
+function lateJoinCard(){
+  if(offline||!hostPage())return ''
+  const open=storage.get('joinCard')!=='closed'
+  return `<section class="lateCard"><div class="spread"><b>${localize('Late joiners','Később érkezők')}</b><span>${open?wifiButton():''}${btn('joinCard',open?localize('Hide','Elrejtés'):icon('plus',15)+' '+localize('Show QR code','QR-kód mutatása'),'text',`aria-expanded="${open}"`)}</span></div>
+    ${open?`${joinable(s)?'':`<small>${s.cfg.teams?localize('New players cannot join this match. Players who lost their connection can return.','Ebbe a játékba már nem lehet belépni. Aki kiesett, visszatérhet.'):localize('New players can join in the next lobby. Players who lost their connection can return.','Új játékosok a következő előszobában léphetnek be. Aki kiesett, visszatérhet.')}</small>`}${qr()}`:''}</section>`
+}
+function wifiSettings(){
+  sheet='wifi'
+  const w=s.wifi||{name:'',password:'',show:true}
+  modal(localize('Wi-Fi for players','Wi-Fi a játékosoknak'),`<form id="wifiForm">
+    <p>${localize('Players scan one code to join the Wi-Fi and a second one to join the game.','A játékosok az első kóddal a Wi-Fihez, a másodikkal a játékhoz csatlakoznak.')}</p>
+    <label>${localize('Network name','Hálózat neve')}<input name="name" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(w.name)}"></label>
+    <label>${localize('Password (empty = open network)','Jelszó (üres = nyílt hálózat)')}<input name="password" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(w.password)}"></label>
+    <label class="check"><input type="checkbox" name="show" ${w.show?'checked':''}>${localize('Show it beside the join code','Megjelenítés a belépőkód mellett')}</label>
+    <small>${localize('Everyone who sees this page or the lobby on the projector can read the password. A guest network is the safest choice. It is saved on this Mac only. Clear the name to delete it.','A jelszót mindenki elolvashatja, aki látja ezt az oldalt vagy a kivetített előszobát. A legbiztonságosabb egy vendéghálózat. Csak ezen a Macen tároljuk. A név törlésével eltávolítod.')}</small>
+    <button class="primary wide">${icon('tick')} ${localize('Save','Mentés')}</button></form>`)
 }
 function rosterRow(p,edit=false){
   const playing=s.phase==='play',turn=playing&&p.team===s.active
@@ -258,7 +282,7 @@ function lobbyPanel(){
     `<div class="lobbyTeams">${s.map.bases.map((_,t)=>lobbyTeam(t)).join('')}</div>`:
     `<div class="list">${num?s.p.map(p=>rosterRow(p)).join(''):`<div class="empty"><div class="buddies">${[3,0,1].map((v,i)=>avatar(v,i,58)).join('')}</div><b>${tr('Waiting for players')}</b><small>${tr('Join by phone or add bots to play.')}</small></div>`}</div>`
   return `<div class="spread"><h2>${tr('Game lobby')}</h2><span class="live"><i></i>${offline?tr('Local'):num===Hex.maxPlayers?tr('Full'):tr('Open')}</span></div>
-    <div class="lobbyGrid"><section class="lobbyConnect">${qr(projectorOnly)}${settingsLine()}
+    <div class="lobbyGrid"><section class="lobbyConnect">${qr(projectorOnly)}${wifiButton()}${settingsLine()}
     ${s.map.assisted&&s.mapReady?`<small class="trip">`+tr('Assisted round trips')+' · '+s.map.costs.map((n,i)=>esc(team(i))+' '+n).join('  /  ')+localize(' turns',' kör')+'</small>':''}</section><section class="lobbyRoster">
     <div class="spread"><h3>${icon('users')}${tr('Players')} <span>${num} / ${Hex.maxPlayers}</span></h3>${s.cfg.teams?`<small class="teamMode" aria-label="${s.autoTeams!==false?localize('Automatic team sizing','Automatikus csapatbeosztás'):localize('Manual team assignments','Kézi csapatbeosztás')}">${s.autoTeams!==false?localize('Auto','Automatikus'):localize('Manual','Kézi')}</small>`:''}${!projectorOnly?btn('seats',num?tr('Manage'):tr('Add player')+' '+icon('plus',15),'text'):''}</div>
     ${roster}
@@ -659,13 +683,13 @@ function gamePanel(p){
   if(s.phase==='won')return `<div class="victory">${art('chest',108)}<small>${tr('Victory')} · ${tr('Round')} ${s.round}</small><h2>${teamText(s.winner)} ${tr('wins!')}</h2><p>${esc(eventText(s.log[1]))}</p>${host?btn('return',tr('Back to lobby'),'primary wide'):''}</div>${recentDuel()}${scoreboard()}`
   if(s.tactics)return `<div class="spread"><h2>${s.paused?tr('Paused'):localize('Tactic time','Taktikai idő')}</h2>${clock()}</div>
     <p>${localize('Plan your first moves. The game starts when every team is ready or time runs out.','Tervezzétek meg az első lépéseket! A játék akkor indul, ha minden csapat kész, vagy lejár az idő.')}</p>
-    ${readyTeams()}<p>${localize('Starting team','Kezdő csapat')} · ${activeLabel()}</p><div class="list">${scoreboard()}</div>
+    ${readyTeams()}<p>${localize('Starting team','Kezdő csapat')} · ${activeLabel()}</p><div class="list">${scoreboard()}</div>${lateJoinCard()}
     ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('play')+' '+localize('Start now','Indítás most'),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
   const duels=s.duels||[]
   return `<div class="spread"><div><small>${tr('Round')} ${s.round} · ${goal()}</small><h2>${s.paused?tr('Paused'):activeLabel()+' '+tr('to move')}</h2></div>${!duels.length&&(!p||p.team!==s.active||p.done)?clock():''}</div>
     ${!s.paused&&(duels.length?duels.map(d=>duelBox(duelActor(d)||p,d)).join('')+(host&&p&&p.team===s.active&&!p.done&&!duels.some(d=>[d.a,d.b].includes(p.id))?controller(p):''):p?controller(p):'')||''}
     ${s.log[0]&&s.log[0].kind!=='duel'?`<div class="event">${esc(eventText(s.log[0]))}</div>`:''}
-    ${duels.length?revealing().filter(r=>r.next!=='verdict').map(revealCard).join(''):recentDuel()}<div class="list">${scoreboard()}</div>
+    ${duels.length?revealing().filter(r=>r.next!=='verdict').map(revealCard).join(''):recentDuel()}<div class="list">${scoreboard()}</div>${lateJoinCard()}
     ${host?`<div class="hostbar">${btn('pause',icon(s.paused?'play':'pause')+(s.paused?' '+tr('Resume'):' '+tr('Pause')))}${btn('skip',icon('skip')+(duels.length?' '+tr('Void'):' '+tr('Skip')),'',s.paused?'disabled':'')}${ib('manage','gear',tr('Manage match'))}</div>`:''}`
 }
 
@@ -676,7 +700,7 @@ function legend(){
     <span style="color:#ffb963">${art('base')} ${tr('Base')}</span>
     <span>${s.cfg.goal==='hunt'?art(0)+' '+tr('Relic'):art('chest')+' '+tr('Treasure')}</span>
     ${s.cfg.bows?`<span>`+art('bow')+' '+tr('Bow')+'</span>':''}${s.cfg.boosts?`<span>`+art('dash')+' '+tr('Boost')+'</span>':''}
-    ${s.cfg.portals?`<span>`+frame(Art.portal(1),28)+' '+tr('Portal')+'</span>':''}</div>`
+    ${s.map.portals.length?`<span>`+frame(Art.portal(1),28)+' '+tr('Portal')+'</span>':''}</div>`
 }
 
 
@@ -885,7 +909,7 @@ function closePanel(){
   importDraft=null;pendingImport=null;sheet='';overlay.innerHTML=''
 }
 function settingsValues(data){
-  const cfg={goal:data.goal,turnOrder:data.turnOrder,open:data.open==='1',portals:Number(data.portals)}
+  const cfg={goal:data.goal,turnOrder:data.turnOrder,open:data.open==='1',portals:data.portals===''?null:Number(data.portals)}
   for(const k of ['radius','count','seconds','teams'])cfg[k]=+data[k]
   for(const k of ['bowRange','duelSeconds','tacticSeconds'])if(data[k]!==undefined)cfg[k]=+data[k]
   if(data.bowCount!==undefined){cfg.bowCount=data.bowCount===''?null:+data.bowCount;cfg.bows=cfg.bowCount!==0}
@@ -898,6 +922,7 @@ function settingsValues(data){
 // would give, so the picture is always the one that Save locks in.
 let draft=null,draftTimer,draftAsk=0
 const bowsOn=map=>Object.values(map.items).filter(t=>t==='bow').length
+const autoGates=radius=>localize('Automatic','Automatikus')+' · '+Hex.autoPortals(radius)
 const autoBows=map=>localize('Automatic','Automatikus')+(bowsOn(map)?' · '+bowsOn(map):'')
 const rosterKey=x=>x.cfg.teams+':'+x.p.map(p=>p.id+'.'+p.team).join()
 async function askPreview(m){
@@ -932,6 +957,7 @@ async function refreshDraft(){
       const field=form?.elements?.portals;if(field)field.value=draft.cfg.portals
       draft.note=localize('This board size fits '+draft.cfg.portals+' portal pairs.','Erre a táblára '+draft.cfg.portals+' kapupár fér.')
     }else draft.note=''
+    if(form?.elements?.portals)form.elements.portals.placeholder=autoGates(cfg.radius)
     const bows=bowsOn(result.map),bowField=form?.elements?.bowCount
     if(cfg.bowCount>bows){
       draft.cfg.bowCount=bows
@@ -1005,7 +1031,7 @@ function settings(from=null){
     <label>${tr('Objective')} ${picklist('goal',[['hunt',tr('Relic Hunt · collect the set')],['vault',tr('Treasure Run · return the chest')]],c.goal)}</label>
     <div class="two"><label>${tr('Board')} ${picklist('open',[[0,tr('Maze')],[1,tr('Open · no walls')]],+c.open)}</label>
     <label id="density" ${c.open?'hidden':''}><span>${localize('Amount of walls','Falak mennyisége')} · <output>${c.density}%</output></span><input name="density" type="range" min="10" max="55" step="1" value="${c.density}"><small class="spread"><span>${localize('Fewer','Kevesebb')}</span><span>${localize('More','Több')}</span></small></label>
-    <label>${localize('Portal pairs (0–12; up to 6 on 37 tiles, 9 on 61)','Kapupárok (0–12; 37 mezőn legfeljebb 6, 61-en 9)')}<input name="portals" type="number" min="0" max="${Hex.gates.length}" required step="1" value="${c.portals}"></label>
+    <label>${localize('Portal pairs (0 = none, empty = by map size)','Kapupárok (0 = nincs, üres = a tábla méretéhez)')}<input name="portals" type="number" min="0" max="${Hex.gates.length}" step="1" placeholder="${autoGates(c.radius)}" value="${c.portals??''}"></label>
     <label>${tr('Teams')} ${picklist('teams',[[0,tr('Free-for-all')],...[2,3,4,5,6].map(n=>[n,n+localize(' teams',' csapat')])],c.teams)}</label>
     <label>${tr('Relics in Hunt')} ${picklist('count',[1,2,3,4,5,6,7].map(i=>[i,i]),c.count)}</label>
     <label>${tr('Maze size')} ${picklist('radius',[3,4,5,6,7].map(r=>[r,Hex.cells(r).length+localize(' tiles',' mező')]),c.radius)}</label>
@@ -1240,7 +1266,7 @@ function help(){
     <h3>${art('chest')} ${tr('Treasure Run')}</h3><p>${tr('Bring the chest back to your starting flag. The host can give smaller teams a shorter route. A defeat drops it on the spot.')}</p>
     <h3>${icon('users')} ${tr('Turns')}</h3><p>${tr('Every teammate moves once, in any order. Go one hex, pass or fire. Striped yellow bars block travel. Green arrows mark open steps. Red swords mean a duel. Avatar rings and flags match your team color. Allies may share a tile. A stacked defense loses one player per duel, starting with the carrier. All starting flags are safe and can be shared.')}</p>
     <h3>${icon('swords')} ${tr('Duels')}</h3><p>${tr('The defender has 15 seconds to pick an enabled game. The correct answer or closer guess wins. In mental math and closest guess, the faster player wins if both are exactly right. Every other tied result, including two wrong answers, switches to rock-paper-scissors. Matching rock-paper-scissors hands start another RPS round. The loser returns to base. With no available game, players may share the tile.')}</p><small>${tr('You can have two duels at once.')}</small>
-    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a ring to jump immediately to the matching ring: same color, solid or dashed. Passing over a ring skips the jump. Rivals can defend either end.')}</p>
+    <h3>${frame(Art.portal(1),32)} ${tr('Portals')}</h3><p>${tr('Land on a colored tile to jump immediately to the matching tile: same color, solid or dashed edge. Passing over a portal skips the jump. Rivals can defend either end.')}</p>
     <h3>${art('bow')} ${tr('Bow')}</h3><p>${localize('Shoot once in a straight line, up to '+(s?.cfg.bowRange??5)+' clear tiles. The first player blocks the shot. Recover the bow where it lands.','Lőj egyenes vonalban legfeljebb '+(s?.cfg.bowRange??5)+' mezőre! Az első játékos megállítja a nyilat. Az íj a találat helyén marad.')}</p>
     <h3>${art('dash')} ${tr('Speed tiles')}</h3><p>${tr('Choose a direction, then tap a numbered hex on the map. The number tells you how many steps you will take. Only the landing tile pays out.')}</p></div>`)
 }
@@ -1295,6 +1321,8 @@ async function handleButton(name,v){
     case 'back':projectorOnly=false;render();break
     case 'help':help();break
     case 'qr':sheet='qr';modal(tr('Join on your phone'),qr(true));break
+    case 'wifi':wifiSettings();break
+    case 'joinCard':storage.set('joinCard',storage.get('joinCard')==='closed'?'open':'closed');render();break
     case 'copy':
       try{await navigator.clipboard.writeText(s.urls[urlIndex]);toast('Join address copied')}
       catch{toast(s.urls[urlIndex])}break
@@ -1501,6 +1529,12 @@ document.addEventListener('submit',async e=>{
   e.preventDefault()
   const f=e.target,data=Object.fromEntries(new FormData(f))
   if(f.id==='profile')return saveProfile()
+  if(f.id==='wifiForm'){
+    if(await send({op:'wifi',name:data.name,password:data.password,show:!!data.show})){
+      closePanel();toast(data.name.trim()?localize('Wi-Fi saved','Wi-Fi mentve'):localize('Wi-Fi removed','Wi-Fi törölve'))
+    }
+    return
+  }
   if(['join','local'].includes(f.id)){
     const local=f.id==='local'
     if(await send({op:local?'add':'join',name:data.name,avatar:formAvatar,team:+data.team,photo:portraitDraft})){

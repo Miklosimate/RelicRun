@@ -2,7 +2,8 @@ const {test}=require('node:test')
 const {Readable}=require('node:stream')
 const {EventEmitter}=require('node:events')
 const assert=require('node:assert/strict')
-const {service}=require('../server')
+const {service,wifiText}=require('../server')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 function mock(r){
   const run=async (url,m,local=false,origin)=>{
     const req=Readable.from(m?[Buffer.from(JSON.stringify(m))]:[])
@@ -139,4 +140,38 @@ test('LAN clients can load UI translations and cannot request the question bank'
   const get=mock(service(4173,['192.168.10.1']))
   assert.match((await get('/locale.js')).raw.toString(),/Helyes válasz/)
   for(const file of ['/examples/challenges.json','/game.js','/RelicRun.html'])assert.equal((await get(file)).status,404)
+})
+test('the Wi-Fi reaches the host and the projector only, survives a restart and can be hidden or removed',async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'relic-wifi-')),bankFile=path.join(dir,'saved-banks.json'),file=path.join(dir,'wifi.json')
+  try{
+    const open=async()=>{
+      const request=mock(service(4173,['192.168.10.1'],bankFile)),key=(await request('/host-key',null,true)).data.key
+      return {request,key,save:(m,local=true)=>request('/api',{key,m:{op:'wifi',...m}},local),host:await request('/events?t='+key,null,true),board:await request('/events?board=1')}
+    }
+    const a=await open(),join=(await a.request('/api',{m:{op:'join',name:'Zita',avatar:0}})).data
+    const seat=await a.request('/events?t='+join.key),visitor=await a.request('/events')
+    assert.equal(a.host.latest.wifi,undefined);assert.equal((await a.request('/wifi.svg',null,true)).status,404)
+    const home={name:'Vendég háló',password:'titok;1234',show:true}
+    assert.equal((await a.save(home,false)).status,403)
+    assert.equal((await a.request('/api',{key:join.key,m:{op:'wifi',...home}})).status,400)
+    assert.equal((await a.save(home)).status,200)
+    for(const stream of [a.host,a.board]){assert.equal(stream.latest.wifi.name,home.name);assert.equal(stream.latest.wifi.password,home.password)}
+    for(const stream of [seat,visitor])assert(!JSON.stringify(stream.latest).includes('titok'))
+    assert.match((await a.request('/wifi.svg')).raw,/<svg/)
+    for(const bad of [{name:'Net',password:'short'},{name:'Net',password:'jelszó123'},{name:'x'.repeat(33),password:''}])assert.equal((await a.save(bad)).status,400)
+    assert.equal(a.host.latest.wifi.name,home.name)
+    // The host's own replies carry it too, so the card does not blink away.
+    assert.equal((await a.request('/api',{key:a.key,m:{op:'add',bot:true}},true)).data.snapshot.wifi.name,home.name)
+    assert.equal(fs.statSync(file).mode&0o777,0o600)
+    const b=await open();assert.equal(b.board.latest.wifi.password,home.password)
+    await b.save({...home,show:false})
+    assert.equal(b.board.latest.wifi,undefined);assert.equal(b.host.latest.wifi.show,false)
+    assert.equal((await b.request('/wifi.svg')).status,404)
+    await b.save({name:' ',password:''});assert.equal(b.host.latest.wifi,undefined);assert(!fs.existsSync(file))
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})
+test('the Wi-Fi code escapes special characters and keeps accents',()=>{
+  const read=w=>Buffer.from(wifiText(w),'latin1').toString()
+  assert.equal(read({name:'Vendég;1',password:'a:b,c\\"d9'}),'WIFI:T:WPA;S:Vendég\\;1;P:a\\:b\\,c\\\\\\"d9;;')
+  assert.equal(read({name:'Open',password:''}),'WIFI:T:nopass;S:Open;;')
 })
